@@ -1,0 +1,40 @@
+{
+  "schema": "rosuno-grant/v1",
+  "grant_id": "STG-001",
+  "profile": "STG",
+  "status": "active",
+  "repository": "NatthanPrevot/Rosuno",
+  "base": "main",
+  "source_repository": "RosunoBackup/Rosuno",
+  "owner_login": "NatthanPrevot",
+  "pr_authors": [
+    "NatthanPrevot",
+    "RosunoBackup"
+  ],
+  "purpose": "Capability S for the Builder on Rosuno Staging only: Supabase project mxjlvmowmodzdtdfgqpb (class staging), Replit app Rosuno-Staging 82a999bc-4c3e-4761-aaa8-9c486c417215, Stripe test mode, Daily rosuno.daily.co, and the Resend Staging webhook and QA inbox. Delegations D2-D6 of AUT-1 revision 3: merged registered migrations through the Staging connector execute_sql (channel A, logical-snapshot recovery point); deployment from exact owner-main commits, including asking the Replit agent to move the workspace to that commit, verified against owner main; staff-UI configuration with DEV_ test values and synthetic identities; provider test mode; read-only diagnostics. G3 revision 4 sections 5.7 and 5.9-5.11 apply. Never production, OLD Supabase, live mode or real personal data.",
+  "decision_ref": "Owner adoption of Builder autonomy amendment AUT-1 revision 3 (delegation by message) with option E2 in Rosuno New Build oversight chat, 2026-11-29 PST: Staging grant STG-001 for one year, revocable at owner discretion. Approval and merge of every PR, production, the release procedure, OLD Supabase, Auth dashboard settings, provider keys and secrets, rosuno-grants and business or regulatory decisions stay with the owner.",
+  "effects": [
+    "staging-release",
+    "staging-deploy",
+    "staging-config",
+    "provider-test-mode",
+    "synthetic-accounts",
+    "staging-test-data",
+    "staging-sql"
+  ],
+  "exclusions": [
+    "production",
+    "old-supabase",
+    "live-mode",
+    "real-personal-data",
+    "data-deletion",
+    "unmerged-code",
+    "provider-secrets",
+    "replit-agent-edits",
+    "supabase-branching",
+    "owner-accounts",
+    "regulatory-decisions"
+  ],
+  "issued_at": "2026-11-29T19:48:37Z",
+  "expires_at": "2027-11-29T19:48:37Z"
+}

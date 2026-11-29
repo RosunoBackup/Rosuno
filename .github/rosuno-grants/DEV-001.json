@@ -8,10 +8,11 @@
   "source_repository": "RosunoBackup/Rosuno",
   "owner_login": "NatthanPrevot",
   "pr_authors": [
-    "NatthanPrevot"
+    "NatthanPrevot",
+    "RosunoBackup"
   ],
-  "purpose": "Broad Rosuno engineering, including UI/UX integration, backend improvements, forward-only schema development and defect corrections. No production changes, persistent database application or unresolved regulatory decisions. Existing protected PR, CI, human review and environment boundaries remain mandatory.",
-  "decision_ref": "Owner instruction in Rosuno New Build oversight chat, 2026-11-24 PST: Capability E active indefinitely unless explicitly revoked; initial DEV-001 grant valid for 10 years, revocable at owner discretion. Preserve all substantive safeguards and existing guard implementation.",
+  "purpose": "Broad Rosuno engineering, including UI/UX integration, backend and architectural improvements, forward-only schema development, dependency updates and defect corrections. No production changes and no unresolved regulatory decisions. Persistent Staging operations only under STG-001. Existing protected PR, CI, designated human review, owner merge and environment boundaries remain mandatory.",
+  "decision_ref": "Owner instruction in Rosuno New Build oversight chat, 2026-11-24 PST: Capability E active indefinitely; DEV-001 valid for 10 years, revocable at owner discretion. Amended by owner adoption of Builder autonomy amendment AUT-1 revision 3, option E1, 2026-11-29 PST: Builder login RosunoBackup added as PR author under capability P. Preserve all substantive safeguards and existing guard implementation.",
   "effects": [
     "code",
     "schema",
