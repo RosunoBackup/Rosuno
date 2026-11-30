@@ -1842,7 +1842,7 @@
         "Supabase, OLD, Production, migration/history/authority changes, real-fork synchronization and any Claude Code session.",
         "Any repository path outside the five reviewed files and two existing governance registries."
       ],
-      "status": "approved",
+      "status": "in_progress",
       "owner": "NatthanPrevot",
       "reviewer": {
         "identity": "Rosuno",
@@ -1860,7 +1860,8 @@
         "Exactly the two additive registry records exist; no earlier entry or unrelated path changes.",
         "Existing full Fast-Control, protected required CI and clean staged/tree binding pass without weakening checks.",
         "Exact-head independent Backup PR PASS and designated Rosuno reviewer approval precede separately owner-authorized merge-commit.",
-        "No database, product, authority, policy, fork or Claude session mutation is performed by this work item."
+        "No database, product, authority, policy, fork or Claude session mutation is performed by this work item.",
+        "Post-merge record (MVP-001 S1 records, Packet REC-1): implemented and merged to owner main together with P2-901 through PR #69, two-parent merge commit 572bc7127a741d30c9245ca6ae04c0da014eee08 (committed 2026-10-14T07:51:55Z; merge tree equals the head tree; nine paths changed). The designated approval, required-check and independent audit facts of PR #69 are not evidenced in this repository and are not claimed; closure (DL-ENG-2 G4) waits for the owner-supplied approval facts."
       ],
       "validation_commands": [
         "bash -n .github/scripts/rosuno-guard.sh .github/scripts/rosuno-guard-trust.sh",
@@ -1881,7 +1882,7 @@
       "migration_refs": [],
       "rollback_reference": "governance/rollback-recovery.md",
       "created_at": "2026-10-13T04:21:28Z",
-      "updated_at": "2026-10-13T06:20:08Z"
+      "updated_at": "2026-11-17T01:40:55Z"
     },
     {
       "work_item_id": "WI-P2-901-P2900-CONTROLS-COMPATIBILITY",
@@ -1899,7 +1900,7 @@
         "P2-005, C1, Claude/local Builder or cloud sessions, fork synchronization, Supabase/OLD/Production changes or unapproved later-phase capabilities.",
         "Any repository path outside tools/p0/lib/controls.mjs, tools/p0/tests/p0-controls.test.mjs and the two shared additive governance registries for this corrective work item."
       ],
-      "status": "proposed",
+      "status": "in_progress",
       "owner": "NatthanPrevot",
       "reviewer": {
         "identity": "Rosuno",
@@ -1917,7 +1918,8 @@
         "Exact positive and negative regression tests pass in both pre-application and web-application surface states without disabling the live validateRepository test.",
         "Both original P2-900 registrations and 24 earlier work items plus 35 earlier decisions retain exactly their approved values, identities, and ordering; only two new P2-901 records are appended.",
         "The single final nine-path candidate retains all five reviewed kit SHA-256s/modes, passes complete Fast-Control on unstaged bytes, preserves three existing required CI checks, and passes exact-head Backup PR audit and designated human review before separately authorized merge.",
-        "No new migration, policy, database, application, fork, remote Cloud execution, unrelated file, or unapproved Git change occurs."
+        "No new migration, policy, database, application, fork, remote Cloud execution, unrelated file, or unapproved Git change occurs.",
+        "Post-merge record (MVP-001 S1 records, Packet REC-1): the combined nine-path candidate was merged to owner main through PR #69, two-parent merge commit 572bc7127a741d30c9245ca6ae04c0da014eee08 (committed 2026-10-14T07:51:55Z; merge tree equals the head tree), with the compatibility change in tools/p0/lib/controls.mjs and tools/p0/tests/p0-controls.test.mjs. The designated approval, required-check and independent audit facts of PR #69 are not evidenced in this repository and are not claimed; closure (DL-ENG-2 G4) waits for the owner-supplied approval facts."
       ],
       "validation_commands": [
         "node --test --test-name-pattern='^(?:P2-900 exact Cloud Builder paths reject near-misses|neutral P0 control foundation validates successfully)$' tools/p0/tests/p0-controls.test.mjs (separately authorized targeted two-test check; full P0 suite only through Fast-Control)",
@@ -1937,7 +1939,7 @@
       "migration_refs": [],
       "rollback_reference": "governance/rollback-recovery.md",
       "created_at": "2026-10-13T08:04:39Z",
-      "updated_at": "2026-10-13T08:04:39Z"
+      "updated_at": "2026-11-17T01:40:55Z"
     },
     {
       "work_item_id": "WI-P2-903-FORWARD-MIGRATION-FAST-CONTROL-COMPATIBILITY",
@@ -2272,7 +2274,8 @@
         "Three retained P3-002 limitations are recorded, not resolved: (1) a User-state race between the active-User eligibility read and the applicant insert, where P3-001 access checks active state again and an initial applicant profile confers no attorney privileges; (2) generic presentation of failed-start and unconfirmed errors, with a safe fresh read and retry; (3) the entry may present the start form when privileged provisioning is unconfigured, while submission fails closed. They are not production-readiness proof, and any established defect needs separately authorized forward-only correction.",
         "Attorney professional verification, license and evidence review, eligibility, bookability, marketplace activation, consultation, scheduling and payment workflows, and the deployment HOLD remain open without separate owner authorization; the owner-accepted Independent Backup A1-A15 PASS covers the exact source head and final PR verification, relying on accepted Builder validation, not live operation.",
         "Dependency WI-P2-912-P3-001-GOVERNANCE-CLOSURE records the protected-merged P3-001 repository implementation whose attorney-principal resolution and restricted /attorney workspace P3-002 links to and preserves; no operational gate is recorded as closed.",
-        "The P2-913 closure candidate appends only one work-item and one reciprocal decision record, preserving all 31 previous work items and 42 previous decisions in original order with original values (32 and 43 records after the append); reviewer Rosuno/approved records the completed PR #86 exact-head review only, and the P2-913 closure PR, its independent Backup audit, its Rosuno review and its protected merge remain separately gated."
+        "The P2-913 closure candidate appends only one work-item and one reciprocal decision record, preserving all 31 previous work items and 42 previous decisions in original order with original values (32 and 43 records after the append); reviewer Rosuno/approved records the completed PR #86 exact-head review only, and the P2-913 closure PR, its independent Backup audit, its Rosuno review and its protected merge remain separately gated.",
+        "Limitation closure (MVP-001 S1 records, Packet REC-1): limitations (2) and (3) were corrected by P3-003 commit 4425c5f5f3be59bdb08b14c20eb4afa5f6701893; limitation (1) was closed by P3-904 migration 20261106090000_p3_904_professional_write_boundary, whose attorney_start_application() locks the caller's User FOR SHARE, requires account_state active and inserts the applicant profile in the same transaction, with service-role writes to attorney_profiles revoked. Both were merged to owner main through PR #93 (fc31ed34763c44d5ada0c0d749e0a3e901e96519) and the migration was applied to Rosuno Staging (release REL-20261114-P3-904-STAGING-APPLICATION)."
       ],
       "validation_commands": [
         "pnpm install --frozen-lockfile",
@@ -2293,7 +2296,7 @@
       "migration_refs": [],
       "rollback_reference": "Repository-only closure. Before protected acceptance, discard only the authorized unmerged P2-913 closure candidate under separate authorization if needed; after acceptance, make forward-only corrections under a separately authorized work item. This closure does not revert the merged P3-002 implementation. Never rewrite accepted records, Git history or migration history. No database rollback applies.",
       "created_at": "2026-11-04T06:12:13Z",
-      "updated_at": "2026-11-04T06:12:13Z"
+      "updated_at": "2026-11-17T01:40:55Z"
     },
     {
       "work_item_id": "WI-P2-P3-904-P3-003-SECURITY-CORRECTION",
@@ -2365,11 +2368,11 @@
         "Application to Staging, Production or any persistent database, publication of any question-set version to a persistent environment, and any release or deployment.",
         "AI Suggestions, voice memos and Storage, privacy and help surfaces, intake notices and disclosures (RMS REG-CA-035), intake expiry, post-submission revision, discovery and referral, and attorney or staff access to intake data."
       ],
-      "status": "in_progress",
+      "status": "completed",
       "owner": "NatthanPrevot",
       "reviewer": {
         "identity": "Rosuno",
-        "status": "pending"
+        "status": "approved"
       },
       "priority": "P2",
       "authority_refs": [
@@ -2392,7 +2395,9 @@
       "acceptance_criteria": [
         "The P5-001 disposable PostgreSQL proof passes on the final head, including isolation, immutability, publication authority and digest, version selection, the practice-area Not sure contract, concurrency, rate limits, atomic audit, historical meaning, rollback and catalog reconciliation, and the application end-to-end flow.",
         "The re-pinned M4, P3-904 and registration abuse-control proofs, p0:validate, the P0 suite, typecheck and build pass on the final head, and the guard self-check prints ROSUNO-GUARD PASS.",
-        "Designated human review approves the exact head before merge."
+        "Designated human review approves the exact head before merge.",
+        "Post-merge record (MVP-001 S1 records, Packet REC-1): merged to owner main through PR #95, two-parent merge commit 91af560f2654f63ea20b19da75a166ca274d0ddf (committed 2026-11-15T17:25:23Z; merge tree equals the head tree). The PR #95 designated approval facts have not been supplied by the owner and are not recorded; the migration is not applied to any persistent environment. The PS-A1 Lock Condition is complete and its register status is active. Closure (DL-ENG-2 G4) waits for the approval facts and for Staging application or an owner decision not to apply yet.",
+        "Post-merge record (REC-1): PR #95 approved by Rosuno (2026-11-15T17:06:06Z) and merged as 91af560; the unchanged migration was applied to Rosuno Staging at an unknown time between 2026-11-15T19:48:26Z and 2026-11-16T06:24:40Z after rollback-only validation, and verified read-only by 2026-11-16T06:24:40Z (release REL-20261115-20261116-P5-001-STAGING-APPLICATION). Production, hosting deployment and question-set publication remain separate owner gates."
       ],
       "validation_commands": [
         "pnpm install --frozen-lockfile",
@@ -2408,12 +2413,621 @@
         "node apps/web/tests/m4-db-proof.mjs",
         "node apps/web/tests/registration-abuse-db-proof.mjs"
       ],
+      "environment": "staging",
+      "release_refs": ["REL-20261115-20261116-P5-001-STAGING-APPLICATION"],
+      "migration_refs": ["20261115140653_p5_001_client_intake_foundation"],
+      "rollback_reference": "Applied to Rosuno Staging only. A verified defect requires a separately authorized, reviewed forward-only corrective migration; no intake revision, question-set version, jurisdiction assessment or audit row is removed.",
+      "created_at": "2026-11-15T04:30:26Z",
+      "updated_at": "2026-11-23T13:38:21Z"
+    },
+    {
+      "work_item_id": "WI-P2-MVP-001-TECHNICAL-COMPLETION",
+      "title": "MVP-001 Technical Completion Program (S1 to S11); slices S1 to S10 merged; slice S11 completion, reviews, complaints, operations surfaces and readiness evidence",
+      "objective": "Register entry of the MVP-001 Program Packet (register name recorded under this priority-prefixed identifier because the register format requires WI-P0, WI-P1 or WI-P2). Under the owner-adopted Packet (blob 8117636923918a482ed580ef0408ae72bc2f9e96), DL-ENG-3 and PS-A2, reach the technical-complete MVP through eleven bounded slices delivered one PR at a time. Merged: S1 (PR #96, b7dc44758db05f4492a7d87d17448fcd062e853c) platform controls; S2 (PR #97, 3490dbdf6618e11e0d6a4a74a66292a32990bd80) durable jobs, step-up and PS-A4 abuse control; S3 (PR #98, f7f6bbdffc78a28748a5bcb8b889a2ae198a3eef) Storage, voice memo, AI Suggestions and the Intake lifecycle; S4 (PR #99, e4ee0837d7c3af7536a29937edd3c7b9ad6dc01e) scheduling; S5 (PR #100, 3372bb425f35606529d4991e6eb19bda3e3367af) discovery and Referrals; S6 (PR #101, 8dfeaf6698067808275dfd86cb655d88148b7660) Requests, pricing and PS-A3 offers; S7 (PR #102, 210a99e30e850747256ebf299f7e7839f9a55c5d) payments (Stripe; signed webhook L4 outstanding); S8 (PR #103, f5973d6326b47a2eca709efebc3c7c62e6c515c0) the attorney decision and booking; S9 (PR #104, d3e62969bfa1fdaedb843b1c873fbcb0040f0ede) the Consultation lifecycle and Daily media (real join and webhook L4 outstanding); S10 (PR #105, b3205cdb0c2792801714be6c67a758e4c7bf11de) messages, documents with PS-A5 versioning and notifications (Resend; webhook L4 outstanding). S11: completion types, reviews, the complaint foundation, operations, compliance and the remaining workspace surfaces, and the technical-verification and readiness evidence.",
+      "in_scope": [
+        "S1 to S11 forward-only migrations within the Packet: environment identity (PS-A2); job protocol and session assurance; authentication abuse counters (PS-A4); protected resources and Intake; scheduling; discovery and Referral; offers and Requests (PS-A3); payments; attorney decisions; Consultations and media; communications and document versioning (PS-A5); completion, reviews, complaints, Legal Holds, operations, administration and workspace reads.",
+        "Application changes, tests, disposable PostgreSQL proofs, explicit-run sandbox and browser scripts, the S11 readiness pack and records within the Packet ALLOWED_SCOPE."
+      ],
+      "out_of_scope": [
+        "Application to Staging, Production or any persistent database; recording any persistent environment's identity; any release or deployment; any Replit change.",
+        "Any slice before its predecessor is merged (S1 to S10 are merged); M14 activation; the M15 production decision; physical-model additions without an adopted amendment (PS-A6 is Owner-approved, DEC-20261122-PS-A6-BREAK-GLASS-DATA-REQUESTS-COMPLAINTS, and implemented in S11; its Lock Condition completes with the protected S11 merge)."
+      ],
+      "status": "in_progress",
+      "owner": "NatthanPrevot",
+      "reviewer": {
+        "identity": "Rosuno",
+        "status": "approved"
+      },
+      "priority": "P2",
+      "authority_refs": [
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED",
+        "MVP-BUILD-SPECIFICATION-V1.0-LOCKED",
+        "TECHNICAL-ARCHITECTURE-V0.2-LOCKED",
+        "PHYSICAL-SUPABASE-POSTGRES-V1.0-LOCKED",
+        "PHYSICAL-SPECIFICATION-AMENDMENT-PS-A2-LOCKED",
+        "DOMAIN-MODEL-V1.4-LOCKED",
+        "RELATIONAL-OBJECT-SPEC-V1.0-LOCKED",
+        "PHYSICAL-SPECIFICATION-AMENDMENT-PS-A4-LOCKED",
+        "PHYSICAL-SPECIFICATION-AMENDMENT-PS-A3-LOCKED",
+        "PHYSICAL-SPECIFICATION-AMENDMENT-PS-A5-LOCKED",
+        "PHYSICAL-SPECIFICATION-AMENDMENT-PS-A6-LOCKED"
+      ],
+      "decision_refs": [
+        "DEC-20261116-DL-ENG-3-PROGRAM-PACKETS",
+        "DEC-20261116-PS-A2-DEPLOYMENT-ENVIRONMENT-IDENTITY",
+        "DEC-20261117-MVP-001-TECHNICAL-COMPLETION-PROGRAM",
+        "DEC-20261117-PS-A4-AUTHENTICATION-ABUSE-COUNTERS",
+        "DEC-20261117-S2-AUTHENTICATION-PROTECTION-UNAVAILABLE-BEHAVIOR",
+        "DEC-20261118-PS-A3-CONSULTATION-OFFERS",
+        "DEC-20261119-PS-A5-DOCUMENT-VERSION-LINEAGE",
+        "DEC-20261122-PS-A6-BREAK-GLASS-DATA-REQUESTS-COMPLAINTS"
+      ],
+      "dependencies": [
+        "WI-P1-003-JURISDICTION-POLICY-LAUNCH-FOUNDATION",
+        "WI-P1-011-COMPLIANCE-FOUNDATION",
+        "WI-P2-P3-904-P3-003-SECURITY-CORRECTION",
+        "WI-P2-P5-001-CLIENT-INTAKE-FOUNDATION"
+      ],
+      "acceptance_criteria": [
+        "The MVP-001 S1 disposable PostgreSQL proof passes on the final head, including every PS-A2 positive and negative test of the Packet's S1 acceptance list.",
+        "The P5-001, P3-904, M4 and registration abuse-control proofs, p0:validate, the P0 suite, typecheck and build pass on the final head, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "Designated human review approves the exact head before merge.",
+        "S2: the MVP-001 S2 disposable PostgreSQL proof passes on the final head: pending jobs survive restart, attempts are bounded and exhaustion escalates visibly with a system-actor audit row, duplicate execution has no duplicate effect, expired leases are reclaimed without the sweeper, and aal1 or claim-less sessions are refused staff operations and attorney professional writes.",
+        "S2 (PS-A4): sign-in and recovery reserve before the provider call; concurrent attempts never overspend a maximum; throttled answers do not reveal whether an account exists; suspicious sign-ins are audited and end the account's other sessions; missing or invalid configuration refuses sign-in and recovery, a runtime failure permits sign-in temporarily and refuses recovery, and every unavailable outcome is audited when the database accepts it and always logged with its audit persistence.",
+        "S2: the earlier proofs, the application tests (worker runner, worker route, staff job view, MFA enrollment and step-up gating), p0:validate, the P0 suite, typecheck and build pass on the final head, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "S3: the MVP-001 S3 disposable PostgreSQL proof passes on the final head: guessing or reusing an object path yields no access, access needs the database's authorization and is refused under legal hold, the voice-memo limit is enforced on the server, AI functions change no protected state (only suggestions, unreviewed assessments and audit rows), an Intake survives decline and retry and is never deleted, ambiguous jurisdiction is surfaced and never guessed, and jurisdiction review requires aal2 and the grant's scope.",
+        "S3: the earlier proofs, the application tests (protected resources, voice memo, AI suggestion, jurisdiction review, public entry points), p0:validate, the P0 suite, typecheck and build pass on the final head, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "S4: the MVP-001 S4 disposable PostgreSQL proof passes on the final head, including the seven IMP section 20 concurrency tests under real concurrency (two clients for one slot, overlapping holds, hold versus current booking, overlapping confirmed bookings, hold expiration race, booking currentness, timezone boundary) and MBS section 9 invariants 1 to 6; Instant mode never survives sign-out and a new session starts with it off; unset policy values refuse holds and Instant mode.",
+        "S4: the earlier proofs, the application tests (attorney schedule), p0:validate, the P0 suite, typecheck and build pass on the final head, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "S5: the MVP-001 S5 disposable PostgreSQL proof passes on the final head, including the MBS section 10 failure tests: an ineligible attorney is never listed, presented or referred; a Referral cannot commit without point-in-time eligibility, bookability, pool and presentation evidence; an unbookable attorney is never shown as bookable for the selected path; banned recommendation claims are never shown; an unknown and an unlisted attorney answer alike; anon executes only the three public reads and holds no table privilege; concurrent selections for one Intake get distinct attempt ordinals; and outcomes refuse until the taxonomy is configured.",
+        "S5: the earlier proofs, the application tests (discovery, public site, sign-in continuation), p0:validate, the P0 suite, typecheck and build pass on the final head, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "S6: the MVP-001 S6 and S6 offers disposable PostgreSQL proofs pass on the final head, including the MBS section 11 failure tests (quote expiry expires the Request and releases the Hold; an expired quote cannot be revived; failed request creation leaves no orphan Hold; later attorney price changes do not alter the Fee Calculation), no zero-price or fallback price (no current offer, or one not permitted or out of bounds, refuses and writes nothing), currency-specific offer selection across jurisdictions, configuration changes that keep offers, Requests and Fee Calculations unchanged, approval-time parameter validation, the configured message maximum within the 20,000-character ceiling, and real-concurrency tests for one Referral, one slot, withdrawal against expiry, the hold cap and concurrent price changes.",
+        "S6: the earlier proofs, the application tests (consultation offers, request review, confirmation, duration, message and withdrawal, public offers), p0:validate, the P0 suite, typecheck and build pass on the final head, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "S7: the MVP-001 S7 disposable PostgreSQL proof passes on the final head, including the IMP section 23 exit list (success, authorization failure, capture failure, duplicate webhook, out-of-order webhook, refund, reconciliation), the MBS section 12 failure tests, FP-1 provenance and the production gate, release on withdrawal and expiry, no funds silently retained after a Request ends, an append-only idempotent ledger, and real-concurrency tests for duplicate webhooks, capture against release, concurrent refunds and withdrawal against authorization; tests cite PM rows.",
+        "S7: the earlier proofs, the application tests (Stripe adapter and webhook contract tests, payments, finance workspace), p0:validate, the P0 suite, typecheck and build pass on the final head, the L4 Stripe test-mode runner passes against real Stripe test mode, any L4 item not run is recorded as outstanding, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "S8: the MVP-001 S8 disposable PostgreSQL proof passes on the final head, including the MBS section 13 failure tests and IMP section 11 invariants, serialized acceptance with a deterministic loser, atomic Hold-to-Booking conversion or release, payment and engagement transitions only as configured with unset configuration refusing, eligibility and jurisdiction changes routed to review without changing a Request, Consultation, Booking or payment, attorney authorization and visibility, and real-concurrency tests of acceptance against acceptance, withdrawal, Request and Hold expiry, decline, the authorization webhook, an offer price change and a licence change; tests cite PM rows.",
+        "S8: the earlier proofs, the application tests (attorney requests, the client decision view and the amended fences), p0:validate, the P0 suite, typecheck and build pass on the final head, the local browser journey (accept and decline) passes, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "S9: the MVP-001 S9 disposable PostgreSQL proof passes on the final head, including the MBS section 14 failure tests (provider outage leaves canonical state unchanged, a reconnect never creates a second Consultation or Media Room, conflicting provider evidence opens a reconciliation exception, unauthorized room access is denied), configured timing with unset configuration refusing, start and end preconditions and transitions, idempotent participation evidence, and real-concurrency tests (double start, two starts by one attorney, start against end, the sweep and evidence, access against end, mixed load).",
+        "S9: the earlier proofs, the application tests (Daily adapter and webhook contract tests, consultations and the amended fences), p0:validate, the P0 suite, typecheck and build pass on the final head, the L4 Daily runner passes against the real Daily API with any L4 item not run recorded as outstanding, the local browser journey passes, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "S10: the MVP-001 S10 disposable PostgreSQL proof passes on the final head, including the MBS section 15 failure tests for 12A to 12C (consultation-scoped messages with the configured window and no default, storage-object guessing fails, a revoked grant prevents new access, another attorney cannot read a shared resource, an active Legal Hold blocks deletion, duplicate provider events do not duplicate notification state, bounded durable retries, restart-safe pending jobs, observable permanent failure), outbox notifications that never roll back a business event, and real-concurrency tests.",
+        "S10: the earlier proofs, the application tests (Resend adapter and webhook contract tests, communications and the amended fences), p0:validate, the P0 suite, typecheck and build pass on the final head, the L4 Resend runner passes against the real Resend API with any L4 item not run recorded as outstanding, the local browser journey passes, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "S11: the MVP-001 S11 and S11 operations disposable PostgreSQL proofs pass on the final head, including completion types with their payment-matrix treatments, the server-qualified review flow, complaints, Legal Holds, audit and operations reads, attorney lifecycle operations (waitlist, rejoin prevention, audited suspension, reinstatement and removal), client administration, workspace reads with own-data-only and guessed-identifier refusals, and the four-way gate matrix with a production-class negative test for every gated operation; the non-production backup/restore proof passes.",
+        "S11: the earlier proofs, the application tests (completion, operations, workspaces and the amended fences), p0:validate, the P0 suite, typecheck and build pass on the final head, the local browser journeys (completion, operations, workspaces) pass, the readiness pack is recorded under governance/readiness, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "S11 (PS-A6): the MVP-001 S11 PS-A6 disposable PostgreSQL proof passes on the final head, covering break-glass grants (PS-A6 section 2: request, approval by another capability holder within 24 hours, revocation, derived states, the single audited read-only access path, guards for every role), data requests (PS-A6 section 3: client submission and withdrawal, staff assignment and decision, the Legal Hold rule for deletion, no executor), the complaint policy type (PS-A6 section 4: validation, selection, classify and resolve with configured codes) and the complaint statement (PS-A6 section 5: limits, immutability, restriction), with real concurrency; the S6 proof covers the offered-start containment (20261127220000); the PS-A6 local browser journey passes, and the earlier proofs, application tests and journeys pass on the final head.",
+        "Post-merge record: all eleven slice PRs (#96-#106) approved by Rosuno and merged; migrations 17-76 applied to Rosuno Staging only on 2026-11-23 under the owner's separate authorizations and verified read-only at every checkpoint (release REL-20261123-MVP-001-S1-S11-STAGING-APPLICATION); Staging's environment class recorded once as staging. Open items stay in governance/readiness/outstanding-items.md (L4 sandbox runs, the L6 HOLD, owner and counsel gates)."
+      ],
+      "validation_commands": [
+        "pnpm install --frozen-lockfile",
+        "pnpm run format:check",
+        "pnpm run typecheck",
+        "pnpm run build",
+        "pnpm run p0:validate",
+        "pnpm run p0:test",
+        "pnpm run secrets:check",
+        "pnpm run dependency:check",
+        "node apps/web/tests/mvp-001-s1-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s2-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s3-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s4-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s5-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s6-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s6-offers-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s7-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s8-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s9-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s10-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s11-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s11-operations-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s11-ps-a6-db-proof.mjs",
+        "node apps/web/tests/mvp-001-s11-restore-proof.mjs",
+        "node apps/web/tests/p5-001-db-proof.mjs",
+        "node apps/web/tests/p3-904-db-proof.mjs",
+        "node apps/web/tests/m4-db-proof.mjs",
+        "node apps/web/tests/registration-abuse-db-proof.mjs"
+      ],
+      "environment": "staging",
+      "release_refs": ["REL-20261123-MVP-001-S1-S11-STAGING-APPLICATION"],
+      "migration_refs": [
+        "20261117010000_mvp_001_s1_environment_identity",
+        "20261117020000_mvp_001_s1_professional_conformance",
+        "20261117030000_mvp_001_s1_configuration_administration",
+        "20261117040000_mvp_001_s1_availability_checks",
+        "20261118010000_mvp_001_s2_operational_jobs",
+        "20261118020000_mvp_001_s2_job_scheduler",
+        "20261118030000_mvp_001_s2_session_assurance",
+        "20261118040000_mvp_001_s2_authentication_abuse_control",
+        "20261119010000_mvp_001_s3_protected_storage",
+        "20261119020000_mvp_001_s3_voice_memo_intake",
+        "20261119030000_mvp_001_s3_verification_artifacts",
+        "20261119040000_mvp_001_s3_intake_lifecycle",
+        "20261119050000_mvp_001_s3_ai_suggestions",
+        "20261119060000_mvp_001_s3_jurisdiction_assessment_review",
+        "20261119070000_mvp_001_s3_intake_lifecycle_correction",
+        "20261120010000_mvp_001_s4_scheduling_integrity",
+        "20261120020000_mvp_001_s4_availability_instant",
+        "20261120030000_mvp_001_s4_holds_bookability",
+        "20261121010000_mvp_001_s5_referral_integrity",
+        "20261121020000_mvp_001_s5_discovery",
+        "20261121030000_mvp_001_s5_referral",
+        "20261122010000_mvp_001_s6_request_integrity",
+        "20261122020000_mvp_001_s6_pricing",
+        "20261122030000_mvp_001_s6_requests",
+        "20261122040000_mvp_001_s6_consultation_offers",
+        "20261123010000_mvp_001_s7_payment_integrity",
+        "20261123020000_mvp_001_s7_payment_engine",
+        "20261124010000_mvp_001_s8_decision_integrity",
+        "20261124020000_mvp_001_s8_attorney_decision",
+        "20261124030000_mvp_001_s8_change_review",
+        "20261125010000_mvp_001_s9_media_integrity",
+        "20261125020000_mvp_001_s9_consultation_media",
+        "20261125030000_mvp_001_s9_media_evidence",
+        "20261126010000_mvp_001_s10_communication_integrity",
+        "20261126020000_mvp_001_s10_notifications",
+        "20261126030000_mvp_001_s10_messages",
+        "20261126040000_mvp_001_s10_documents",
+        "20261126050000_mvp_001_s10_document_versioning",
+        "20261127010000_mvp_001_s11_completion_integrity",
+        "20261127020000_mvp_001_s11_completion",
+        "20261127030000_mvp_001_s11_exception_families",
+        "20261127040000_mvp_001_s11_reviews",
+        "20261127050000_mvp_001_s11_legal_holds",
+        "20261127060000_mvp_001_s11_complaints",
+        "20261127070000_mvp_001_s11_notification_events",
+        "20261127080000_mvp_001_s11_operations_integrity",
+        "20261127090000_mvp_001_s11_audit_workspace",
+        "20261127100000_mvp_001_s11_operations_dashboard",
+        "20261127110000_mvp_001_s11_attorney_operations",
+        "20261127120000_mvp_001_s11_client_administration",
+        "20261127130000_mvp_001_s11_referral_finance_reads",
+        "20261127140000_mvp_001_s11_policy_corrections",
+        "20261127150000_mvp_001_s11_capture_gate",
+        "20261127160000_mvp_001_s11_definer_search_path",
+        "20261127170000_mvp_001_s11_workspace_reads",
+        "20261127180000_mvp_001_s11_review_corrections",
+        "20261127190000_mvp_001_s11_break_glass",
+        "20261127200000_mvp_001_s11_data_requests",
+        "20261127210000_mvp_001_s11_complaint_configuration",
+        "20261127220000_mvp_001_s11_offered_start_containment"
+      ],
+      "rollback_reference": "Migrations 17-76 are applied to Rosuno Staging only. A verified defect requires a separately authorized, reviewed forward corrective migration; no migration or history is rewritten and no historical row is removed.",
+      "created_at": "2026-11-17T00:50:55Z",
+      "updated_at": "2026-11-23T13:38:21Z"
+    },
+    {
+      "work_item_id": "WI-P2-005-EXISTING-ACCOUNT-AUTHENTICATION-ENTRY",
+      "title": "P2-005 Existing-Account Authentication Entry (V3): sign-in and current-session sign-out",
+      "objective": "Register entry of the P2-005 V3 Packet (docs/work-items/P2-005/PACKET.md, Git blob 84934698fbcefb192f60089d5123e37b919e7708, SHA-256 5a87a160f9d1eb802aa3239aa0060f403dc5044fe0c2e73ae3f0bc4445438cbe), recorded from repository evidence in the MVP-001 S1 records (Packet REC-1) because no register entry was made when it merged. Existing Supabase Auth accounts sign in through a server-owned Server Action and sign out of the current browser session only; authentication grants no application principal, role, capability, eligibility or business authorization.",
+      "in_scope": [
+        "The seven Packet ALLOWED_SCOPE paths: apps/web/app/page.tsx, apps/web/app/sign-in/page.tsx, apps/web/app/sign-in/actions.ts, apps/web/src/application/authentication-entry.ts, apps/web/tests/authentication-entry.test.mjs, apps/web/tests/application-shell.test.mjs and apps/web/tests/design-system.test.mjs.",
+        "Packet commit e7247123b89f3b6e0d4a9db1a266fe226fce5f0c and implementation commits 763e8bb2342acdc82606e407b128228155745795 and acc42aba7f7b268f1af822c62bb8f84b4ae6d21c on branch wi/P2-005-authentication-entry-v3, base ccffac6246c0550f39d0dcf41e00381f4c760f28."
+      ],
+      "out_of_scope": [
+        "Registration, recovery, onboarding, profile creation, roles, capabilities, attorney verification, jurisdiction policy, payments and full P3 or Milestone 2 completion.",
+        "Migrations, database or provider contact, Staging, Production, OLD Supabase, deployment and any path outside the seven ALLOWED_SCOPE paths (Packet MIGRATIONS: none; REAL_DATABASE_CONTACT: NO; PRODUCTION: NO)."
+      ],
+      "status": "in_progress",
+      "owner": "NatthanPrevot",
+      "reviewer": {
+        "identity": "Rosuno",
+        "status": "pending"
+      },
+      "priority": "P2",
+      "authority_refs": [
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED",
+        "MVP-BUILD-SPECIFICATION-V1.0-LOCKED",
+        "TECHNICAL-ARCHITECTURE-V0.2-LOCKED",
+        "PHYSICAL-SUPABASE-POSTGRES-V1.0-LOCKED"
+      ],
+      "decision_refs": [],
+      "dependencies": [
+        "WI-P2-002-DESIGN-SYSTEM",
+        "WI-P2-003-SECURITY-SHELL",
+        "WI-P2-004-AUTHENTICATION-SESSION-FOUNDATION"
+      ],
+      "acceptance_criteria": [
+        "Sign-in accepts only a validated email and password through the request-scoped server client, ignores client-supplied identity, role, capability and redirect, redirects only to / after verified success and returns generic non-disclosing errors; unconfigured, malformed, rejected, unavailable and uncertain cases fail closed.",
+        "Sign-out is a deliberate POST that ends the current browser session only (scope local); partial-session cleanup distinguishes success, failure and an unverifiable state, and a verification failure is never reported as a verified sign-out.",
+        "Tests use deterministic in-memory fixtures only, with no provider account, credential, network identity call or database access, and existing application-shell and design-system invariants are preserved.",
+        "Merged to owner main through PR #72, two-parent merge commit 5245fc23a1975ef8b468a9636d66f6768d7c70b4 (committed 2026-10-16T08:16:36Z; parents ccffac6246c0550f39d0dcf41e00381f4c760f28 and acc42aba7f7b268f1af822c62bb8f84b4ae6d21c; merge tree equals the head tree). The designated approval and required-check facts of PR #72 are not evidenced in this repository and are not claimed; closure (DL-ENG-2 G4) waits for the owner-supplied approval facts."
+      ],
+      "validation_commands": [
+        "pnpm install --frozen-lockfile",
+        "pnpm run p2:application-shell:test",
+        "pnpm run format:check",
+        "pnpm run typecheck",
+        "pnpm run build",
+        "pnpm run p0:validate",
+        "pnpm run p0:test",
+        "pnpm run secrets:check",
+        "pnpm run dependency:check",
+        "bash .github/scripts/rosuno-guard.sh ccffac6246c0550f39d0dcf41e00381f4c760f28 HEAD wi/P2-005-authentication-entry-v3 refs/rosuno/approved"
+      ],
       "environment": "none",
       "release_refs": [],
-      "migration_refs": ["20261115140653_p5_001_client_intake_foundation"],
-      "rollback_reference": "Before merge: forward-only correction commits on the work-item branch. After merge: a separately reviewed forward corrective migration; no destructive rollback, and no intake revision, question-set version, jurisdiction assessment or audit row is removed.",
-      "created_at": "2026-11-15T04:30:26Z",
-      "updated_at": "2026-11-15T04:30:26Z"
+      "migration_refs": [],
+      "rollback_reference": "Repository code only; no migration or database effect. A defect is corrected by forward commits under a separately authorized work item; merged history is never rewritten.",
+      "created_at": "2026-11-17T01:40:55Z",
+      "updated_at": "2026-11-17T01:40:55Z"
+    },
+    {
+      "work_item_id": "WI-P2-006-CLIENT-REGISTRATION",
+      "title": "P2-006 Client Registration and email confirmation (Option A, v2)",
+      "objective": "Register entry of the P2-006 v2 Packet (docs/work-items/P2-006/PACKET.md, Git blob 59d9ddb156573cf41cf442e0b4edc20b20ce4abf, SHA-256 dcb454d8fe1cc277a1a8b9084a9faa16070cba50db977fec9af2779e162d2d98), recorded from repository evidence in the MVP-001 S1 records (Packet REC-1) because no register entry was made when it merged. Client-first registration only: server-side D-01 validation, isolated privileged Admin account creation with a pending User and Client Profile pair, token-hash email confirmation by deliberate POST, conditional activation and a trusted Client-principal source; a missing, unavailable or denying abuse-control decision refuses registration before any privileged write.",
+      "in_scope": [
+        "The thirteen Packet ALLOWED_SCOPE paths: apps/web/app/sign-up/page.tsx, apps/web/app/sign-up/actions.ts, apps/web/app/auth/confirm/route.ts, apps/web/src/application/client-registration.ts, apps/web/src/infrastructure/identity/registration-provisioning.ts, apps/web/src/infrastructure/identity/client-principal-source.ts, apps/web/app/sign-in/page.tsx, apps/web/app/page.tsx, apps/web/tests/client-registration.test.mjs, apps/web/tests/client-principal-source.test.mjs, apps/web/tests/authentication-entry.test.mjs, apps/web/tests/application-shell.test.mjs and apps/web/tests/design-system.test.mjs.",
+        "Packet commit 0709fb3cd0a1ccec2813e80ff40e5dfc847bcff8 and implementation commit 35b36dca872212b54dba2873265c461410578b1f on branch wi/P2-006-client-registration-v2, base 5245fc23a1975ef8b468a9636d66f6768d7c70b4."
+      ],
+      "out_of_scope": [
+        "Attorney or Staff profiles, roles and capability grants; Supabase Auth settings, confirmation template, redirect or SMTP configuration; the later Staging live gate; registration activation and the trusted-ingress contract.",
+        "Migrations, schema, RLS, database or provider contact, Production, OLD Supabase, deployment and every FORBIDDEN_SCOPE path (Packet MIGRATIONS: none; REAL_DATABASE_CONTACT: NO; PRODUCTION: NO)."
+      ],
+      "status": "in_progress",
+      "owner": "NatthanPrevot",
+      "reviewer": {
+        "identity": "Rosuno",
+        "status": "pending"
+      },
+      "priority": "P2",
+      "authority_refs": [
+        "MASTER-BLUEPRINT-V1-LOCKED",
+        "DOMAIN-MODEL-V1.4-LOCKED",
+        "PHYSICAL-SUPABASE-POSTGRES-V1.0-LOCKED",
+        "TECHNICAL-ARCHITECTURE-V0.2-LOCKED",
+        "MVP-BUILD-SPECIFICATION-V1.0-LOCKED",
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED"
+      ],
+      "decision_refs": [],
+      "dependencies": [
+        "WI-P2-002-DESIGN-SYSTEM",
+        "WI-P2-003-SECURITY-SHELL",
+        "WI-P2-004-AUTHENTICATION-SESSION-FOUNDATION",
+        "WI-P2-005-EXISTING-ACCOUNT-AUTHENTICATION-ENTRY"
+      ],
+      "acceptance_criteria": [
+        "The owner-adopted D-01 rule (at least 15 Unicode code points, no emoji, exact Confirm Password match) is enforced server-side before an isolated auth.admin.createUser call with email_confirm false; no public auth.signUp is used.",
+        "GET /auth/confirm performs no confirmation work; a deliberate same-origin POST calls verifyOtp once with token_hash and type email and then requires fresh same-subject, email-confirmed Auth evidence; missing, mismatched or uncertain evidence grants nothing.",
+        "The pending User and Client Profile pair is created only by the validated flow and is never reconstructed on confirmation or resume; activation is a conditional update from pending_verification, and suspended, closed or unknown states are never activated.",
+        "Client context requires a confirmed Auth subject, an active User and its Client Profile through the trusted principal source; tests are deterministic and offline, with no real Auth, email, database or credential.",
+        "Merged to owner main through PR #73, two-parent merge commit cddb59e19a6cc69d1f9c4ee590698509bbadbe98 (committed 2026-10-17T11:26:11Z; parents 5245fc23a1975ef8b468a9636d66f6768d7c70b4 and 35b36dca872212b54dba2873265c461410578b1f; merge tree equals the head tree). The designated approval and required-check facts of PR #73 are not evidenced in this repository and are not claimed; closure (DL-ENG-2 G4) waits for the owner-supplied approval facts."
+      ],
+      "validation_commands": [
+        "pnpm install --frozen-lockfile",
+        "pnpm run p2:application-shell:test",
+        "pnpm run format:check",
+        "pnpm run typecheck",
+        "pnpm run build",
+        "pnpm run p0:validate",
+        "pnpm run p0:test",
+        "pnpm run secrets:check",
+        "pnpm run dependency:check"
+      ],
+      "environment": "none",
+      "release_refs": [],
+      "migration_refs": [],
+      "rollback_reference": "Repository code only; no migration or database effect. A defect is corrected by forward commits under a separately authorized work item; merged history is never rewritten.",
+      "created_at": "2026-11-17T01:40:55Z",
+      "updated_at": "2026-11-17T01:40:55Z"
+    },
+    {
+      "work_item_id": "WI-P2-922-REPLIT-STAGING-HOSTING",
+      "title": "Replit Staging hosting configuration (P2-922 PROCESS)",
+      "objective": "Make owner main deployable to a fresh private Replit Autoscale app as Rosuno Staging, without changing application code, the database, dependencies or secrets, and record the owner's Replit reconciliation.",
+      "in_scope": [
+        ".replit: keep modules, workflows and agent sections byte-for-byte; add an Autoscale deployment section (build: pnpm install --frozen-lockfile && pnpm run build; run: pnpm --filter @rosuno/web exec next start --hostname 0.0.0.0 --port 3000) and one port mapping (3000 to 80).",
+        ".replitignore: keep .local and exclude rosuno-authority/, .rosuno/, tmp/, .env and .env.* from deployment images.",
+        "replit.md: the hosting contract (Replit's role, clean owner-main checkouts only, no Replit edits or pushes, Staging-only secret names, build and run commands, worker schedule and webhook paths).",
+        "Records: this work item, its decision, and the two Replit rows of governance/readiness/outstanding-items.md."
+      ],
+      "out_of_scope": [
+        "Creating, importing, configuring or publishing any Replit app; entering secrets; changing the existing Replit workspace.",
+        "Supabase Staging configuration (Auth site URL, redirect allow-list, email template, TOTP), the worker scheduler app, provider webhook registration, custom domains, and any Production or OLD project.",
+        "Application code, dependencies, lockfile, migrations, validators, guard, CI, environment-contract files and locked authority."
+      ],
+      "status": "in_progress",
+      "owner": "NatthanPrevot",
+      "reviewer": {
+        "identity": "Rosuno",
+        "status": "pending"
+      },
+      "priority": "P2",
+      "authority_refs": [
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED",
+        "TECHNICAL-ARCHITECTURE-V0.2-LOCKED"
+      ],
+      "decision_refs": ["DEC-20261123-P2-922-REPLIT-STAGING-HOSTING"],
+      "dependencies": [],
+      "acceptance_criteria": [
+        "The net diff against owner main is limited to the Packet copy, .replit, .replitignore, replit.md, governance/decision-log.json, governance/work-items/index.json and governance/readiness/outstanding-items.md.",
+        "The original .replit bytes remain an exact prefix of the new file, which parses as TOML with deploymentTarget autoscale, the build and run commands above and one port mapping; no environment value, secret or project identifier is present.",
+        "The exact build and run commands pass a local production-mode smoke test with no secrets: the server answers on the configured port with the security headers, and an unconfigured worker route fails closed.",
+        "All validation commands pass and the guard self-check prints ROSUNO-GUARD PASS."
+      ],
+      "validation_commands": [
+        "pnpm install --frozen-lockfile",
+        "pnpm run format:check",
+        "pnpm run typecheck",
+        "pnpm run build",
+        "pnpm run p0:validate",
+        "pnpm run p0:test",
+        "pnpm run secrets:check",
+        "pnpm run dependency:check",
+        "bash .github/scripts/rosuno-guard.sh <owner main SHA> HEAD wi/P2-922-replit-staging-hosting refs/rosuno/approved"
+      ],
+      "environment": "none",
+      "release_refs": [],
+      "migration_refs": [],
+      "rollback_reference": "Before merge, close the PR. After merge, a forward-only PR restores the previous .replit, .replitignore and replit.md, and the owner unpublishes or deletes the new Replit app; no database or application change exists to undo.",
+      "created_at": "2026-11-23T16:29:13Z",
+      "updated_at": "2026-11-23T16:29:13Z"
+    },
+    {
+      "work_item_id": "WI-P2-923-HOSTED-REGISTRATION-INGRESS",
+      "title": "Hosted client registration: trusted ingress activation (P2-923 FEATURE)",
+      "objective": "Enable public client self-registration on the Replit Autoscale hosting by supplying the registration abuse control's client address from the evidenced trusted-ingress contract (DECISION C), with the implemented counter retention as live policy (DECISION R, R1), without changing quota SQL, limits, abuse controls, provisioning or Supabase Auth.",
+      "in_scope": [
+        "apps/web/src/infrastructure/identity/trusted-ingress.ts: the server-only DECISION C reader of X-Forwarded-For (fourth entry from the right behind 34.117.33.233 and 35.191.0.0/16, 4 to 20 entries), logging nothing and never throwing.",
+        "apps/web/app/sign-up/actions.ts: the abuse control's trustedClientAddress comes from the trusted ingress; nothing else changes.",
+        "Fence tests: client-registration.test.mjs test 35 and attorney-application.test.mjs test 22 amended with equal or stricter assertions; new trusted-ingress.test.mjs.",
+        "Records: this work item, its decision, and the hosted registration row of governance/readiness/outstanding-items.md."
+      ],
+      "out_of_scope": [
+        "Quota SQL, registration limits, the registration abuse control and its strict address parser, provisioning, Supabase Auth configuration, migrations, dependencies and every other route.",
+        "Replit deployment, Supabase mutations, provider changes, PR creation and merge, which need separate owner authorization.",
+        "Declaring registration operational before the P2-923 deployed proof passes."
+      ],
+      "status": "in_progress",
+      "owner": "NatthanPrevot",
+      "reviewer": {
+        "identity": "Rosuno",
+        "status": "pending"
+      },
+      "priority": "P2",
+      "authority_refs": [
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED",
+        "TECHNICAL-ARCHITECTURE-V0.2-LOCKED"
+      ],
+      "decision_refs": ["DEC-20261123-P2-923-HOSTED-REGISTRATION-INGRESS"],
+      "dependencies": [],
+      "acceptance_criteria": [
+        "The net diff against owner main is limited to the Packet copy, the two source files, the three test files and the three records files named in the Packet.",
+        "trustedClientAddressOf returns only the fourth entry from the right under the DECISION C conditions and null otherwise; forged left-hand entries never change the counted quota key; strict-parser refusals reach no quota call.",
+        "The sign-up action imports the trusted ingress, reads no header itself, and still refuses before any provider call when no address is established.",
+        "All validation commands pass, the registration abuse database proof passes, and the guard self-check prints ROSUNO-GUARD PASS.",
+        "Registration is declared operational only after the deployed proof (Packet section 6) passes at the Staging hostname."
+      ],
+      "validation_commands": [
+        "pnpm install --frozen-lockfile",
+        "pnpm run format:check",
+        "pnpm run typecheck",
+        "pnpm run build",
+        "pnpm run p0:validate",
+        "pnpm run p0:test",
+        "pnpm run secrets:check",
+        "pnpm run dependency:check",
+        "node apps/web/tests/registration-abuse-db-proof.mjs",
+        "bash .github/scripts/rosuno-guard.sh <owner main SHA> HEAD wi/P2-923-hosted-registration-ingress refs/rosuno/approved"
+      ],
+      "environment": "none",
+      "release_refs": [],
+      "migration_refs": [],
+      "rollback_reference": "Before merge, close the PR. After merge, a forward-only PR restoring NO_TRUSTED_CLIENT_ADDRESS wiring in the sign-up action returns registration to default-deny immediately; no data change is involved. A hosting change requires re-attestation and deny-on-cutover (P2-007 section 5).",
+      "created_at": "2026-11-23T22:22:52Z",
+      "updated_at": "2026-11-23T22:22:52Z"
+    },
+    {
+      "work_item_id": "WI-P2-926-HOSTED-CONFIRM-LISTENER",
+      "title": "Hosted email confirmation behind Replit's listener (P2-926 FIX)",
+      "objective": "Restore hosted email confirmation: /auth/confirm refused every request on Rosuno-Staging because Replit's next start --hostname 0.0.0.0 reports request URLs as http://0.0.0.0:<port>, (https://0.0.0.0:<port> behind Replit's X-Forwarded-Proto: https), which the internal-listener check did not accept. Accept the unspecified bind address over HTTP or HTTPS on the same terms as loopback, keeping the browser Origin and Sec-Fetch-Site checks and Supabase token verification unchanged.",
+      "in_scope": [
+        "apps/web/app/auth/confirm/route.ts: INTERNAL_LISTENER also accepts the unspecified bind address 0.0.0.0 over HTTP or HTTPS with an optional port (loopback names stay HTTP only); comment updated.",
+        "apps/web/tests/client-registration.test.mjs test 32a: http://0.0.0.0:3000, http://0.0.0.0, https://0.0.0.0:3000 and https://0.0.0.0 join the accepted internal targets (http://0.0.0.0:3000 moves from the lookalikes; every internal-target assertion applies, including foreign, missing and null Origin and cross-site and same-site Sec-Fetch-Site refusals); new refused lookalikes http://0.0.0.0.synthetic.invalid:3000, http://0.0.0.1:3000 and https://0.0.0.1:3000; the unconfigured-origin check also covers http://0.0.0.0:3000 and https://0.0.0.0:3000.",
+        "Records: this work item and the hosted registration rows of governance/readiness/outstanding-items.md."
+      ],
+      "out_of_scope": [
+        "Every other route, forwarding-header handling, Supabase Auth settings, the Replit run command, migrations and dependencies.",
+        "The confirmation-email re-send and the QA account confirmations, which need separate owner authorization; PR creation, merge and republish."
+      ],
+      "status": "in_progress",
+      "owner": "NatthanPrevot",
+      "reviewer": {
+        "identity": "Rosuno",
+        "status": "pending"
+      },
+      "priority": "P2",
+      "authority_refs": [
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED",
+        "TECHNICAL-ARCHITECTURE-V0.2-LOCKED"
+      ],
+      "decision_refs": [],
+      "dependencies": [],
+      "acceptance_criteria": [
+        "The net diff against owner main is limited to the Packet copy, the route, test 32a's file and the two records files named in the Packet.",
+        "With the configured origin, a request whose URL origin is http://0.0.0.0 or https://0.0.0.0, with or without a port, is treated as the internal listener: GET renders the confirmation form, and POST passes only with the browser's exact configured Origin and a same-origin Sec-Fetch-Site when present.",
+        "https://localhost:3000, http://0.0.0.0.synthetic.invalid:3000, http://0.0.0.1:3000 and https://0.0.0.1:3000 stay refused, and an unconfigured origin stays unavailable on every listener.",
+        "A local next start --hostname 0.0.0.0 run with the configured origin and Replit-style headers (X-Forwarded-Proto: https) answers GET /auth/confirm with 200, renders the confirm form for a token link, lets a POST with the configured Origin past the origin checks and refuses foreign, missing and cross-site POSTs."
+      ],
+      "validation_commands": [
+        "pnpm install --frozen-lockfile",
+        "pnpm run format:check",
+        "pnpm run typecheck",
+        "pnpm run build",
+        "pnpm run p0:validate",
+        "pnpm run p0:test",
+        "pnpm run secrets:check",
+        "pnpm run dependency:check",
+        "bash .github/scripts/rosuno-guard.sh <owner main SHA> HEAD wi/P2-926-hosted-confirm-listener refs/rosuno/approved"
+      ],
+      "environment": "none",
+      "release_refs": [],
+      "migration_refs": [],
+      "rollback_reference": "Before merge, close the PR. After merge, a forward-only commit restoring the previous INTERNAL_LISTENER pattern; no data or migration is involved.",
+      "created_at": "2026-11-24T07:08:08Z",
+      "updated_at": "2026-11-24T07:08:08Z"
+    },
+    {
+      "work_item_id": "WI-P2-927-GOVERNANCE-MODERNIZATION-CONTROL",
+      "title": "Governance modernization CONTROL program: standing-grant route and compatible controls (P2-927)",
+      "objective": "Implement the smallest sufficient control transition to one broad, owner-controlled development grant (S1) and, separately, guarded Staging release preparation (S2), without weakening security, privacy, financial, environment or historical safeguards, owner decision rights, required checks or designated human approval.",
+      "in_scope": [
+        "S1: rosuno-guard v5 standing-grant route (owner activation and DEV grant records read only from the owner branch rosuno-grants), with the Packet route unchanged.",
+        "S1: trusted workflow wiring (owner-ref selection by branch shape; PR author and head repository passed to the guard); the trust binding is unchanged.",
+        "S1: CLAUDE.md, the PR template, the standing-grant procedure docs/process/p2-927-standing-grant-route.md and its exact neutral-path admission.",
+        "S1: disposable-repository positive and negative proofs in tools/p0/tests/p2-927-standing-grant.test.mjs.",
+        "Records: the package digest reference, this work item, its decision and the readiness outstanding items."
+      ],
+      "out_of_scope": [
+        "Activation of any capability, GitHub settings, repository variables, branch protection, the owner rosuno-grants branch, PR creation and merge: owner actions.",
+        "Product features, migrations, schema, providers, business policy, data, Staging or production effects, OLD, Phase B, P2-924, P2-925 and UI work.",
+        "P0-001-registered controls (dependency and script allowlists, neutral paths, package-manager side channels), .github/CODEOWNERS, .claude settings, the inactive P2-905 machinery and historical evidence.",
+        "S2 guarded Staging release tooling, a later slice under the same Packet; the owner deferred it on 2026-11-25 until independently required for authorized operations."
+      ],
+      "status": "in_progress",
+      "owner": "NatthanPrevot",
+      "reviewer": {
+        "identity": "Rosuno",
+        "status": "pending"
+      },
+      "priority": "P2",
+      "authority_refs": ["GOVERNANCE-MODERNIZATION-V1.1"],
+      "decision_refs": [
+        "DEC-20261124-P2-927-GOVERNANCE-MODERNIZATION-CONDITIONAL-ADOPTION"
+      ],
+      "dependencies": [],
+      "acceptance_criteria": [
+        "The net diff against owner main is inside the P2-927 ALLOWED_SCOPE and outside its FORBIDDEN_SCOPE.",
+        "Under a broad DEV grant, ordinary UI, API, additive and restructured schema, dependency, feature-removal, independent-branch and post-merge-correction changes pass, and every listed unauthorized case fails closed.",
+        "The Packet route of guard v5 is byte-identical to guard v4 on the differential scenarios, and every existing required check passes.",
+        "No capability is active after merge until the owner records activation on the owner repository.",
+        "The guard self-check prints ROSUNO-GUARD PASS with the trusted current-main guard and with the candidate guard.",
+        "S1 closed: PR #111 merged through merge commit 89a391c0b5e7c78e657f1488d666518d1de77781 with ordered parents 5a9423e2f3c558b925e9d3d8c29ffed9418e0239 then 3a9d78294d7b0dde4ed54b079cfa6f7d521507df, merge tree equal to the validated S1 head tree 51b38e2a77b919b0525c3d96cde2825a9a239bf2.",
+        "Owner activation commit e18b6c7e59684e0d80980c197755846fef840076 on owner branch rosuno-grants activated capability E (control_commit 89a391c0b5e7c78e657f1488d666518d1de77781) and grant DEV-001 until 2036-11-25T05:28:22Z; the guard from owner main passed grant/DEV-001 heads and refused control-path, non-owner-author and unknown-grant probes."
+      ],
+      "validation_commands": [
+        "pnpm install --frozen-lockfile",
+        "pnpm run format:check",
+        "pnpm run typecheck",
+        "pnpm run build",
+        "pnpm run p0:validate",
+        "pnpm run p0:test",
+        "pnpm run secrets:check",
+        "pnpm run dependency:check",
+        "node --test tools/p0/tests/p2-927-standing-grant.test.mjs",
+        "bash .github/scripts/rosuno-guard.sh <owner main SHA> HEAD wi/P2-927-governance-modernization-control refs/rosuno/approved"
+      ],
+      "environment": "none",
+      "release_refs": [],
+      "migration_refs": [],
+      "rollback_reference": "Before merge, leave the PR unmerged or correct it forward. After merge the route stays inactive until activation; the owner can revoke an activation or grant by a commit on, or deletion of, the owner rosuno-grants branch, and the Packet route remains available. Controls are corrected forward through a protected PR; no data or migration is involved.",
+      "created_at": "2026-11-25T03:03:07Z",
+      "updated_at": "2026-11-25T05:43:59Z"
+    },
+    {
+      "work_item_id": "WI-P2-DEV-001-ENGINEERING-PROGRAM",
+      "title": "DEV-001 engineering program: hosted MVP completion under the owner's standing grant",
+      "objective": "Complete the hosted Rosuno MVP under owner grant DEV-001 (effects code, schema and dependencies): backend and application improvements, support for the UI/UX integration, forward-only schema development and defect corrections, without production changes, persistent database application or unresolved regulatory decisions. This is the one program work item that P0 migration traceability requires for every DEV-001 migration.",
+      "in_scope": [
+        "Ordinary engineering on grant/DEV-001/<slug> branches cut from current owner main, within the grant's effects and outside the control paths of docs/process/p2-927-standing-grant-route.md.",
+        "Forward-only migrations with unapplied register rows; this work item and DEC-20261125-DEV-001-ENGINEERING-PROGRAM cover every DEV-001 migration.",
+        "First migration 20261128010000_p2_924_development_regulatory_mode_and_staff_bootstrap: the reviewed P2-924 revision 3.1 design (non-production development regulatory mode and audited first-staff bootstrap), with its disposable-database proof apps/web/tests/p2-924-db-proof.mjs.",
+        "The D4 proof-tail helper assertTailThenRegistered in apps/web/tests/migration-lifecycle.mjs and its use in the eleven slice proofs that pinned the later-migration list; the S11 PS-A6 proof's DDL inventory compared through its known tail only, so a later migration's own objects stay out of the PS-A6 inventory.",
+        "Second migration 20261129010000_dev_001_workspace_reads: four read-only functions for the UI/UX integration (client_requests, client_consultation_parties, attorney_activity_counts, staff_payment_dispute_events), each mirroring the authorization of the existing read it extends, with its disposable-database proof apps/web/tests/dev-001-workspace-reads-db-proof.mjs.",
+        "Third migration 20261130010000_dev_001_site_appearance: storage for the website and appearance studio (versioned appearance configurations, the content-addressed image library and the active theme, with their public and staff functions; the capability catalogue code manage_site_appearance pending owner confirmation A53, no grant row), with its disposable-database proof apps/web/tests/dev-001-site-appearance-db-proof.mjs.",
+        "Fourth migration 20261201010000_dev_001_staff_member_identities: one read-only function (staff_member_identities) answering the email address and display name of staff members only, under the capability administration authorization (a global manage_staff_capabilities grant at aal2), so the staff capability pages identify each staff member, with its disposable-database proof apps/web/tests/dev-001-staff-identities-db-proof.mjs.",
+        "Fifth migration 20261201020000_dev_001_session_renewal_observation: the body of scheduling_observe_session replaced (create or replace, nothing else changed) so a provider session whose token was renewed while no page observed it is observed again and its stored expiry moved forward first, while an ended or revoked session, an expired token and another User's session are still refused and no Instant intent is revived, with its disposable-database proof apps/web/tests/dev-001-session-renewal-db-proof.mjs.",
+        "Sixth migration 20261202010000_dev_001_talk_now_response_window: the bodies of payment_advance_request and consultation_request_integrity replaced (create or replace, comments updated, nothing else changed) so an instant Request's response deadline restarts when its payment authorization is confirmed and the Request reaches the attorney, to at most the policy's instant window from then and the quote validity, never earlier and never on the scheduled path, with expiry unchanged, with its disposable-database proof apps/web/tests/dev-001-talk-now-window-db-proof.mjs.",
+        "Seventh migration 20261202020000_dev_001_record_links: two read-only functions for the record links of the UI/UX integration (client_referral_matter, the practice area of the caller's own Referral's Intake under client_request_review's authorization; staff_payment_consultation, the Consultation id of one payment's Request under staff_finance_payment's authorization), with its disposable-database proof apps/web/tests/dev-001-record-links-db-proof.mjs.",
+        "Migration 20261203010000_dev_001_practice_area_foundation: practice-area approval and expansion, 1 of 3 (pass 5; the owner's requirement separating licensure, approved practice areas, subcategories and certifications): the subcategory catalogue, practice-area requests with the owner's states, the attorney-visible event history, subcategory selections and request documents (row security, no API-role writes, append-only history), the practice_area_request policy type (no version seeded) with its validator and requirements read, policy_parameters_approvable replaced forward, and the audited catalogue functions, with its disposable-database proof apps/web/tests/dev-001-practice-areas-db-proof.mjs.",
+        "Migration 20261203020000_dev_001_practice_area_review: practice-area approval and expansion, 2 of 3: the attorney request, submit, withdraw, subcategory and document functions, the staff review (start review, request information, approve, deny, suspend, reinstate, revoke; database-enforced, never on the caller's own profile), the engine replaced forward (suspended and revoked fail), the application submission and the legacy practice-area functions replaced forward with linked requests kept in step, protected resources replaced forward with the practice_area_document kind, three attorney notifications (vocabulary v3) and the standing and queue reads, with its disposable-database proof apps/web/tests/dev-001-practice-areas-db-proof.mjs.",
+        "Migration 20261203030000_dev_001_practice_area_discovery: practice-area approval and expansion, 3 of 3: discovery requires a current approved membership for the practice-area filter and the areas shown (discovery_presented_set and discovery_practice_area_names replaced forward) and the public read public_attorney_practice_areas, with its disposable-database proof apps/web/tests/dev-001-practice-areas-db-proof.mjs.",
+        "Migration 20261203040000_dev_001_scoped_job_claim: action-scoped immediate job processing (pass 5; the owner's approval of action-specific job processing, 2026-11-29): the internal operational_job_matter (the Consultation Request a payment, media room or notification job serves) and the service_role-only job_claim_for_matter (job_claim restricted to one Request's or Consultation's due jobs created since the Request, same lease, attempts, escalation and FOR UPDATE SKIP LOCKED; job_claim unchanged), with its disposable-database proof apps/web/tests/dev-001-scoped-job-claim-db-proof.mjs.",
+        "Migration 20261203050000_dev_001_attorney_profile_photos: the attorney profile photo (pass 5): one photo per profile stored in the database (PNG, JPEG or WebP checked by signature and digest, 128 to 4096 px), the profile_photo policy type (no version seeded; without one uploads are unavailable) with its validator and policy_parameters_approvable replaced forward, the attorney save, remove, status and requirements functions, the staff decision and read, and the same-origin content and digest reads (public only while the attorney is listed), with its disposable-database proof apps/web/tests/dev-001-attorney-photos-db-proof.mjs.",
+        "Migration 20261204010000_dev_001_discovery_refinements: directory refinements (pass 6): the client's offer refinements (offered type, length and a listed-price ceiling, matched against the attorney's publicly visible offers) through discovery_presented_set_filtered, public_attorney_directory_filtered and referral_create_filtered (refinements only narrow; the order stays display_name_then_id; recorded on each presentation row with per-filter attribution), the public menu choices (public_discovery_offer_options) and card facts (public_directory_card_details), with discovery_presented_set, public_attorney_directory and referral_create replaced forward as exact wrappers, with its disposable-database proof apps/web/tests/dev-001-discovery-filters-db-proof.mjs.",
+        "Migration 20261204020000_dev_001_staff_dashboard_reads: the staff dashboard reads (pass 6): staff_queue_counts (exact counts of the staff queues per capability section, each mirroring its queue read's scope), staff_dashboard_schedule (the next 1 to 14 days of upcoming and live consultations and requests awaiting the attorney, without participant identity) and staff_marketplace_counts (global view_operations: listed, available-now and scheduled attorneys per listed jurisdiction and a distinct total), stable definers for authenticated at aal2, with its disposable-database proof apps/web/tests/dev-001-staff-dashboard-db-proof.mjs.",
+        "Migration 20261205010000_dev_001_application_notifications: the application and withdrawal notifications (pass 7): four notification types on the S10 outbox (application_submitted, application_information_requested and application_status_changed to the attorney, each sourced from the audit event of the stage change; request_withdrawn to the attorney a withdrawn Request had reached), emitted by attorney_submit_application, staff_change_profile_stage, staff_change_attorney_lifecycle and request_withdraw replaced forward with only the emission added, the fixed minimal email and the attorney's own links, with its disposable-database proof apps/web/tests/dev-001-application-notifications-db-proof.mjs.",
+        "Migration 20261205020000_dev_001_practice_area_presentations: the practice-area presentations (pass 7; PASS6-SPEC section 1.3, integrator decision J-5): the relation practice_area_presentations (one row per practice area: a one-line summary and up to four example situations, guarded, never deleted, read by holders of the global manage_jurisdiction_configuration grant), the audited staff change staff_set_practice_area_presentation at the version the caller saw, and the public read public_practice_area_presentations (active areas, banned claims withheld); nothing seeded; with its disposable-database proof apps/web/tests/dev-001-practice-area-presentations-db-proof.mjs.",
+        "Migration 20261206010000_dev_001_client_talk_now_consultation: the client's accepted Talk Now consultation read (pass 8): client_talk_now_consultation (authenticated; the authorization of client_requests) answers at most the caller's newest accepted Talk Now Request whose Consultation has not ended, with its Consultation and the presentable attorney name, for the client Talk Now bar's accepted variant, with its disposable-database proof apps/web/tests/dev-001-talk-now-consultation-db-proof.mjs.",
+        "Migration 20261206020000_dev_001_notification_reads: the per-notification read marker (pass 8): the relation notification_reads (one marker per in-app Notification its recipient has seen, set once, never changed or removed; no API role reads or writes it directly), the recipient-only idempotent notification_mark_read (at most 100 ids; the notification center's caller, aal2 for attorney and staff) and notification_unread_count (the center's newest 100 without a marker), with the Notification states and acknowledgement unchanged, with its disposable-database proof apps/web/tests/dev-001-notification-reads-db-proof.mjs.",
+        "Migration 20261206030000_dev_001_finance_payment_parties: the parties of payments for finance staff (pass 8, hosted E2E D12): staff_finance_payment_parties (authenticated; staff_finance_payment's authorization, a global manage_financial_operations grant at aal2) answers for at most 26 payments each payment's Request and the selected attorney's recorded display name, nothing of the client and nothing else of the attorney, for the finance list and the payment record, with its disposable-database proof apps/web/tests/dev-001-finance-payment-parties-db-proof.mjs.",
+        "Migration 20261207010000_dev_001_attorney_requests_resolved: the attorney's resolved Requests (pass 9; PASS3 A-REQ-3): attorney_requests_resolved (authenticated; the authorization of attorney_requests, an approved attorney at aal2) answers the caller's newest 26 Requests that attorney_request answers the caller and that are accepted, declined, expired or cancelled, with the outcome, path, modality, duration, held slot, creation and decision instants and nothing of the client and no amount, for the Resolved group of the attorney's request list, with its disposable-database proof apps/web/tests/dev-001-attorney-requests-resolved-db-proof.mjs.",
+        "Migration 20261207020000_dev_001_client_documents: the client's documents across their Consultations (pass 9; PASS3 REC-5): client_documents (authenticated; the authorization of consultation_documents for the client, an active User, aal1) answers, as attorney_documents does for the attorney, the current document versions the client may see across their own Consultations by consultation_documents' own rule (uploaded by the client or shared with the client), newest first, at most 201, as metadata only (type, size, version, Consultation, when added, uploader, sharing, whether it opens), no storage path or content, for the client account's Documents page, with its disposable-database proof apps/web/tests/dev-001-client-documents-db-proof.mjs.",
+        "Migration 20261208010000_dev_001_staff_consultation_payment: the payment of one Consultation's Request for finance staff (pass 10): staff_consultation_payment (authenticated; the authorization of staff_payment_consultation, a global manage_financial_operations grant at aal2) answers, as the mirror of staff_payment_consultation, one Consultation's id and its Request's latest payment transaction id (the payment whose state staff_consultation reports), no amount, state or party, for the staff consultation record's link to the payment record, with its disposable-database proof apps/web/tests/dev-001-staff-consultation-payment-db-proof.mjs.",
+        "Migration 20261208020000_dev_001_staff_consultation_lists: the staff consultation lists by state and the Requests awaiting the attorney's response (pass 11; PASS3 S-CONS-1 and S-CONS-2): staff_consultations (authenticated; the authorization of staff_stale_consultations and staff_consultation, manage_consultation_operations for the Referral's jurisdiction at aal2) answers one page of the upcoming, live or closed Consultations with their state, outcome, path, length, latest Booking times, start and end, attendance facts and latest payment state, and staff_open_requests (authenticated; the authorization of staff_referrals, view_referral_operations for the Referral's jurisdiction at aal2) answers one page of the Requests awaiting the attorney's decision with their Referral, path, modality, duration, held slot and deadlines, never a participant's identity, for the staff Bookings & consultations page's Closed and Awaiting attorney response tabs, with its disposable-database proof apps/web/tests/dev-001-staff-consultation-lists-db-proof.mjs.",
+        "Migration 20261208030000_dev_001_attorney_application_history: the attorney's own application history (pass 11; PASS3 A-APP-5): attorney_application_history (authenticated; the authorization of the attorney's own application read, an active User's own applicant, under-review or approved Attorney Profile at aal2) answers the caller's newest 51 application audit events (submitted, information_requested, stage_changed) with the occurrence instant and the profile stage before and after, never the actor, a staff note or a message, for the Application history card of the attorney's professional setup, with its disposable-database proof apps/web/tests/dev-001-attorney-application-history-db-proof.mjs.",
+        "Fact records allowed under a grant: this work item, its decision, unapplied register rows and readiness items."
+      ],
+      "out_of_scope": [
+        "Applying any migration to Staging or any other persistent database, deployments, releases and production operations: separate owner authorization.",
+        "Use of the new functions on Staging and G3 Phase B: separate owner authorization.",
+        "Control paths (CI, guard, validators, tools/p0/**, Builder and tool configuration, docs/process/**, Packets, package-manager settings, Supabase configuration and seeds, governance authority): the Packet route.",
+        "New dependency names, scripts or top-level areas under the P0-001-registered allowlists: a TYPE: PROCESS change.",
+        "Unresolved regulatory, legal, payment, eligibility or policy decisions; activation of an approved Regulatory Mode (M14) and the production decision (M15)."
+      ],
+      "status": "in_progress",
+      "owner": "NatthanPrevot",
+      "reviewer": {
+        "identity": "Rosuno",
+        "status": "pending"
+      },
+      "priority": "P2",
+      "authority_refs": [
+        "GOVERNANCE-MODERNIZATION-V1.1",
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED",
+        "MVP-BUILD-SPECIFICATION-V1.0-LOCKED",
+        "PHYSICAL-SUPABASE-POSTGRES-V1.0-LOCKED",
+        "PHYSICAL-SPECIFICATION-AMENDMENT-PS-A2-LOCKED",
+        "FINANCIAL-PROVENANCE-PHYSICAL-CORRECTION-FP-1-LOCKED"
+      ],
+      "decision_refs": ["DEC-20261125-DEV-001-ENGINEERING-PROGRAM"],
+      "dependencies": ["WI-P2-927-GOVERNANCE-MODERNIZATION-CONTROL"],
+      "acceptance_criteria": [
+        "Each DEV-001 PR receives ROSUNO-GUARD PASS route=grant from the trusted workflow and designated human approval of its exact head before the owner merges.",
+        "Every DEV-001 migration is forward-only, sorts after main, is registered unapplied with this work item and decision, and passes its disposable-database proof.",
+        "First migration: apps/web/tests/p2-924-db-proof.mjs passes on disposable PostgreSQL 16, every existing disposable-database proof passes with assertTailThenRegistered, and both functions refuse production (environment_not_permitted) and write nothing."
+      ],
+      "validation_commands": [
+        "pnpm install --frozen-lockfile",
+        "pnpm run format:check",
+        "pnpm run typecheck",
+        "pnpm run build",
+        "pnpm run p0:validate",
+        "pnpm run p0:test",
+        "pnpm run secrets:check",
+        "pnpm run dependency:check",
+        "node apps/web/tests/p2-924-db-proof.mjs",
+        "node apps/web/tests/<each>-db-proof.mjs",
+        "EXPECTED_REPO=NatthanPrevot/Rosuno EXPECTED_BASE=main BUILDER_FORK=RosunoBackup/Rosuno OWNER_LOGIN=NatthanPrevot ROSUNO_PR_AUTHOR=NatthanPrevot ROSUNO_HEAD_REPO=RosunoBackup/Rosuno bash .github/scripts/rosuno-guard.sh <current owner main SHA> HEAD grant/DEV-001/<slug> refs/rosuno/grants"
+      ],
+      "environment": "none",
+      "release_refs": [],
+      "migration_refs": [
+        "20261128010000_p2_924_development_regulatory_mode_and_staff_bootstrap",
+        "20261129010000_dev_001_workspace_reads",
+        "20261130010000_dev_001_site_appearance",
+        "20261201010000_dev_001_staff_member_identities",
+        "20261201020000_dev_001_session_renewal_observation",
+        "20261202010000_dev_001_talk_now_response_window",
+        "20261202020000_dev_001_record_links",
+        "20261203010000_dev_001_practice_area_foundation",
+        "20261203020000_dev_001_practice_area_review",
+        "20261203030000_dev_001_practice_area_discovery",
+        "20261203040000_dev_001_scoped_job_claim",
+        "20261203050000_dev_001_attorney_profile_photos",
+        "20261204010000_dev_001_discovery_refinements",
+        "20261204020000_dev_001_staff_dashboard_reads",
+        "20261205010000_dev_001_application_notifications",
+        "20261205020000_dev_001_practice_area_presentations",
+        "20261206010000_dev_001_client_talk_now_consultation",
+        "20261206020000_dev_001_notification_reads",
+        "20261206030000_dev_001_finance_payment_parties",
+        "20261207010000_dev_001_attorney_requests_resolved",
+        "20261207020000_dev_001_client_documents",
+        "20261208010000_dev_001_staff_consultation_payment",
+        "20261208020000_dev_001_staff_consultation_lists",
+        "20261208030000_dev_001_attorney_application_history"
+      ],
+      "rollback_reference": "Forward-only: a defect is corrected by a further DEV-001 change, a migration by a separately authorized forward corrective migration. The owner revokes the program by setting DEV-001 or the activation to revoked on rosuno-grants.",
+      "created_at": "2026-11-25T06:19:41Z",
+      "updated_at": "2026-11-29T15:28:00Z"
     }
   ]
 }

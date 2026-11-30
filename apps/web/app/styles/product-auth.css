@@ -1,0 +1,26 @@
+/* Canonical auth additions to the owner's design system (values from its tokens). Only auth screens add rules here. */
+
+/* Auth frame (src/presentation/auth-frame.tsx): the design's card padding and
+   heading scale for the page's account card, and the statement list, which
+   the design draws as plain rows. */
+.rz .rz-auth .rz-surface.panel {
+  padding: 36px 36px 30px;
+}
+.rz .rz-auth .rz-surface.panel h1 {
+  font-size: 28px;
+}
+.rz .rz-auth__points {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+/* DEV-001: the design's sign-up name row (Auth sign-up): first and last name side by side, with the design's gap. */
+.rz .rz-auth .rz-columns[data-columns="2"] {
+  gap: 10px;
+}
+
+/* DEV-001 pass 7 (PASS6-SPEC §4 row 28): the design's full-width account button (Auth.dc.html: width 100%, 22px above). */
+.rz .rz-btn-block {
+  width: 100%;
+}

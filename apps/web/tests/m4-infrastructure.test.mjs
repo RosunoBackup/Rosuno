@@ -263,10 +263,11 @@ test("M4-I2. the attorney write port calls exactly one fixed write function per 
     }),
     applied,
   );
-  await writes.saveLicense(ID(7), null, claim);
+  // SCH-1: a create sends no key (the database generates it).
+  await writes.saveLicense(null, null, claim);
   await writes.saveLicense(ID(7), "2026-11-04T12:00:00.000000+00:00", claim);
-  await writes.saveInsurance(ID(8), null, insurance);
-  await writes.requestPracticeArea(ID(9), ID(5), ID(6));
+  await writes.saveInsurance(null, null, insurance);
+  await writes.requestPracticeArea(ID(5), ID(6));
   await writes.changePracticeAreaRequest(
     ID(9),
     "withdraw",
@@ -292,7 +293,7 @@ test("M4-I2. the attorney write port calls exactly one fixed write function per 
         "rpc",
         "attorney_save_license_claim",
         {
-          p_license_id: ID(7),
+          p_license_id: null,
           p_expected_updated_at: null,
           p_jurisdiction_id: ID(5),
           p_license_number: "SYN-1",
@@ -322,7 +323,7 @@ test("M4-I2. the attorney write port calls exactly one fixed write function per 
         "rpc",
         "attorney_save_insurance_claim",
         {
-          p_record_id: ID(8),
+          p_record_id: null,
           p_expected_updated_at: null,
           p_jurisdiction_id: ID(5),
           p_carrier_name: "Synthetic",
@@ -341,7 +342,7 @@ test("M4-I2. the attorney write port calls exactly one fixed write function per 
         "rpc",
         "attorney_request_practice_area",
         {
-          p_authorisation_id: ID(9),
+          p_authorisation_id: null,
           p_jurisdiction_id: ID(5),
           p_practice_area_id: ID(6),
         },
@@ -409,8 +410,8 @@ test("M4-I3. the staff write port calls exactly one fixed write function per cha
     p_evidence_digest: null,
     p_discrepancy_flag: false,
   };
+  // SCH-1: no write carries a key; the database generates each one.
   await writes.recordFinding({
-    evidenceId: ID(10),
     subjectKind: "license",
     subjectId: ID(7),
     expectedUpdatedAt: "u",
@@ -421,8 +422,6 @@ test("M4-I3. the staff write port calls exactly one fixed write function per cha
   });
   await writes.recordSourceUnavailable("insurance", ID(8), "synthetic");
   await writes.recordDisciplineFinding({
-    disciplineId: ID(11),
-    evidenceId: ID(12),
     attorneyId: ID(3),
     record: {
       jurisdiction_id: ID(5),
@@ -442,7 +441,6 @@ test("M4-I3. the staff write port calls exactly one fixed write function per cha
   );
   await writes.changeProfileStage(ID(3), "request_information", "m", null);
   const row = {
-    id: ID(13),
     attorney_id: ID(3),
     jurisdiction_id: ID(5),
     context_type: "jurisdiction",
@@ -461,7 +459,7 @@ test("M4-I3. the staff write port calls exactly one fixed write function per cha
         "rpc",
         "staff_record_verification_finding",
         {
-          p_evidence_id: ID(10),
+          p_evidence_id: null,
           p_subject_kind: "license",
           p_subject_id: ID(7),
           p_expected_updated_at: "u",
@@ -488,8 +486,8 @@ test("M4-I3. the staff write port calls exactly one fixed write function per cha
         "rpc",
         "staff_record_discipline_finding",
         {
-          p_discipline_id: ID(11),
-          p_evidence_id: ID(12),
+          p_discipline_id: null,
+          p_evidence_id: null,
           p_attorney_id: ID(3),
           p_jurisdiction_id: ID(5),
           p_external_reference: null,
@@ -532,7 +530,7 @@ test("M4-I3. the staff write port calls exactly one fixed write function per cha
         "rpc",
         "staff_record_eligibility_evaluation",
         {
-          p_evaluation_id: ID(13),
+          p_evaluation_id: null,
           p_attorney_id: ID(3),
           p_jurisdiction_id: ID(5),
           p_context_type: "jurisdiction",
@@ -549,7 +547,9 @@ test("M4-I3. the staff write port calls exactly one fixed write function per cha
   log.length = 0;
   for (const malformed of [
     { ...row, extra: 1 },
-    { id: ID(13), attorney_id: ID(3), result: "eligible" },
+    // A caller-chosen key is refused before sending (SCH-1).
+    { ...row, id: ID(13) },
+    { attorney_id: ID(3), result: "eligible" },
   ]) {
     assert.deepEqual(await writes.recordEvaluation(malformed), {
       kind: "rejected",
@@ -750,14 +750,162 @@ const P3003_INFRASTRUCTURE = [
   "src/infrastructure/staff/staff-verification-adapter.ts",
 ];
 
+// MVP-001 S1: the staff configuration surfaces beside the verification
+// routes, exactly these files (their own contract is in
+// staff-configuration-routes.test.mjs).
+const MVP001_STAFF_APP = [
+  "app/staff/actions.ts",
+  // MVP-001 S11 pass 2: the attorney lifecycle page, the audit workspace (list
+  // and one event), client administration (list and one account), the
+  // financial activity summary, the operations dashboard, referral
+  // operations and system health, each with its forms and its one server
+  // action module where it has any.
+  "app/staff/attorneys/[attorney]/page.tsx",
+  "app/staff/attorneys/actions.ts",
+  "app/staff/attorneys/forms.tsx",
+  // DEV-001: the owner's UI/UX design's Attorneys list.
+  "app/staff/attorneys/page.tsx",
+  "app/staff/audit/[event]/page.tsx",
+  "app/staff/audit/page.tsx",
+  "app/staff/clients/[client]/page.tsx",
+  "app/staff/clients/actions.ts",
+  "app/staff/clients/forms.tsx",
+  "app/staff/clients/page.tsx",
+  "app/staff/finance/summary/page.tsx",
+  "app/staff/operations/page.tsx",
+  "app/staff/referrals/page.tsx",
+  "app/staff/system-health/page.tsx",
+  "app/staff/capabilities/[member]/page.tsx",
+  "app/staff/capabilities/forms.tsx",
+  "app/staff/capabilities/page.tsx",
+  "app/staff/catalog/forms.tsx",
+  "app/staff/catalog/page.tsx",
+  // MVP-001 S11: the reported problems queue and case, the compliance review
+  // items, the consultation operations (queue and one Consultation), each with
+  // its forms where it has any and its one server action module.
+  "app/staff/complaints/[case]/page.tsx",
+  "app/staff/complaints/actions.ts",
+  "app/staff/complaints/forms.tsx",
+  "app/staff/complaints/page.tsx",
+  "app/staff/compliance/actions.ts",
+  "app/staff/compliance/page.tsx",
+  "app/staff/consultations/[consultation]/page.tsx",
+  "app/staff/consultations/actions.ts",
+  "app/staff/consultations/forms.tsx",
+  "app/staff/consultations/page.tsx",
+  // MVP-001 S7: the finance workspace (payments, one payment, exceptions),
+  // its forms and its one server action module.
+  "app/staff/finance/[payment]/page.tsx",
+  "app/staff/finance/actions.ts",
+  "app/staff/finance/exceptions/page.tsx",
+  "app/staff/finance/forms.tsx",
+  "app/staff/finance/page.tsx",
+  "app/staff/frame.tsx",
+  "app/staff/intake-configuration/forms.tsx",
+  "app/staff/intake-configuration/page.tsx",
+  // MVP-001 S2: the operational job view and its forms.
+  "app/staff/jobs/forms.tsx",
+  "app/staff/jobs/page.tsx",
+  // MVP-001 S3 part 2: the jurisdiction assessment review and its forms.
+  "app/staff/jurisdiction-review/forms.tsx",
+  "app/staff/jurisdiction-review/page.tsx",
+  "app/staff/jurisdictions/[jurisdiction]/page.tsx",
+  "app/staff/jurisdictions/forms.tsx",
+  "app/staff/jurisdictions/page.tsx",
+  "app/staff/launch/[jurisdiction]/page.tsx",
+  "app/staff/launch/forms.tsx",
+  "app/staff/launch/page.tsx",
+  // DEV-001: the owner's UI/UX design's staff workspace frame (a server
+  // layout) and its navigation (a client module); their own contract is
+  // SR-1 and SR-13 in staff-configuration-routes.test.mjs.
+  "app/staff/layout.tsx",
+  "app/staff/navigation.tsx",
+  // MVP-001 S11: the Legal Holds page, its forms and its server action module.
+  "app/staff/legal-holds/actions.ts",
+  "app/staff/legal-holds/forms.tsx",
+  "app/staff/legal-holds/page.tsx",
+  "app/staff/outcome.tsx",
+  "app/staff/page.tsx",
+  "app/staff/policies/[version]/page.tsx",
+  "app/staff/policies/forms.tsx",
+  "app/staff/policies/page.tsx",
+  // MVP-001 S11: the shared review item list (a server module) and its
+  // controls (a client module), and the review moderation page, its forms and
+  // its server action module.
+  "app/staff/review-item-list.tsx",
+  "app/staff/review-items.tsx",
+  "app/staff/reviews/actions.ts",
+  "app/staff/reviews/forms.tsx",
+  "app/staff/reviews/page.tsx",
+  // MVP-001 S11 PS-A6: break-glass access (the request, grants and queue
+  // page and the read-only view) and data requests (the queue and one
+  // request), each with its forms and its one server action module.
+  "app/staff/break-glass/[grant]/page.tsx",
+  "app/staff/break-glass/actions.ts",
+  "app/staff/break-glass/forms.tsx",
+  "app/staff/break-glass/page.tsx",
+  "app/staff/data-requests/[request]/page.tsx",
+  "app/staff/data-requests/actions.ts",
+  "app/staff/data-requests/forms.tsx",
+  "app/staff/data-requests/page.tsx",
+  // DEV-001: website & appearance studio: its server page, its one server
+  // action module and its client modules; their own contract is the studio
+  // test (site-appearance-studio.test.mjs) and SR-1 in
+  // staff-configuration-routes.test.mjs.
+  "app/staff/appearance/actions.ts",
+  "app/staff/appearance/assets.tsx",
+  "app/staff/appearance/inspector.tsx",
+  "app/staff/appearance/layers.tsx",
+  "app/staff/appearance/page.tsx",
+  "app/staff/appearance/preview-frame.tsx",
+  "app/staff/appearance/publish-dialog.tsx",
+  "app/staff/appearance/studio.tsx",
+  "app/staff/appearance/versions.tsx",
+  // DEV-001 pass 5: the practice-area review (queue, one membership's review,
+  // its one server action module and its forms); their own contract is
+  // staff-practice-areas.test.mjs.
+  "app/staff/verification/practice-areas/[authorisation]/page.tsx",
+  "app/staff/verification/practice-areas/actions.ts",
+  "app/staff/verification/practice-areas/forms.tsx",
+  "app/staff/verification/practice-areas/page.tsx",
+];
+
+// MVP-001 D-4: the verification queue page reads exactly one query value,
+// page, in exactly these three places, and hands it unread to the use case,
+// which checks it. Removing exactly those occurrences leaves the page's code
+// to every other check below, unchanged.
+// DEV-001 (journey fixes, S-APP-1): and the design's stage tab and name
+// search, handed unread to the queue use case, which checks them.
+const QUEUE_PAGE_QUERY = [
+  "export default async function StaffVerificationQueuePage({\n  searchParams,\n}: {",
+  "  readonly searchParams: Promise<{\n    readonly page?: string | string[];\n    readonly stage?: string | string[];\n    readonly q?: string | string[];\n  }>;\n",
+  "  const { page, stage, q } = await searchParams;\n  const view = await resolveStaffQueue(\n    STAFF_VERIFICATION_SOURCES,\n    page,\n    stage,\n    q,\n  );",
+];
+
+function withoutQueuePageQuery(code) {
+  assert.equal(code.match(/\bsearchParams\b/g)?.length, 3);
+  let rest = code;
+  for (const exact of QUEUE_PAGE_QUERY) {
+    assert.equal(rest.split(exact).length, 2, exact);
+    rest = rest.replace(exact, "");
+  }
+  return rest;
+}
+
 test("M4-I5. the new routes are exactly these files, server-rendered per request, unindexed, and read no request input of their own", () => {
   assert.deepEqual(
     filesIn("app/attorney/professional/"),
     P3003_APP.slice(0, 3),
   );
-  assert.deepEqual(filesIn("app/staff/"), P3003_APP.slice(3));
+  assert.deepEqual(
+    filesIn("app/staff/"),
+    [...P3003_APP.slice(3), ...MVP001_STAFF_APP].sort(),
+  );
   for (const file of P3003_APP.filter((f) => f.endsWith("page.tsx"))) {
-    const code = codeOf(read(file));
+    const code =
+      file === "app/staff/verification/page.tsx"
+        ? withoutQueuePageQuery(codeOf(read(file)))
+        : codeOf(read(file));
     assert.doesNotMatch(read(file), /["']use (?:client|server)["']/, file);
     assert.match(code, /robots: \{ index: false, follow: false \},/, file);
     assert.ok(code.indexOf("await connection();") > 0, file);

@@ -1,48 +1,78 @@
 "use client";
 
-import { useActionState } from "react";
+import { use, useActionState } from "react";
 
 import { INITIAL_SIGN_IN_STATE } from "../../src/application/authentication-entry.ts";
 import type { FieldErrors } from "../../src/application/form-operation.ts";
 import {
+  CONTINUATION_FIELD,
+  continuationOf,
+} from "../../src/application/sign-in-continuation.ts";
+import {
   Alert,
   Button,
-  ButtonLink,
-  Cluster,
   Eyebrow,
   Heading,
-  Page,
   Stack,
   Surface,
   Text,
   TextField,
+  TextLink,
 } from "../../src/presentation/design-system.tsx";
+import { AuthFrame } from "../../src/presentation/auth-frame.tsx";
+import { keepEntries } from "../../src/presentation/form-entries.ts";
+import { signInEntryOf } from "../../src/presentation/sign-in-entry.ts";
 import { signIn } from "./actions.ts";
 
 // Sign-in entry for an existing account. The server action decides the
 // outcome; this page shows only the fixed message for the state it returns.
-export default function SignInPage() {
+// After each submission the email address stays as typed and the password
+// is cleared.
+// MVP-001 S5: the one query value read, continuation, may name the attorney
+// selection page with its own checked parameters; only that rebuilt path is
+// posted back with the form, and the server checks it again before it
+// continues there after sign-in (anything else returns to the home page).
+// DEV-001 pass 7 (PASS6-SPEC §4 row 28; Auth.dc.html): the design's card:
+// "Forgot password?" beside the password label, a full-width Sign in, and
+// the sign-up question below; with a selection continuation the heading and
+// lead say the request's choices are kept. Each text is the fixed copy of
+// the checked continuation (src/presentation/sign-in-entry.ts); the header's
+// logo returns home.
+export default function SignInPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<{
+    readonly continuation?: string | string[];
+  }>;
+}) {
+  const continuation = continuationOf(use(searchParams).continuation);
   const [state, formAction, pending] = useActionState(
     signIn,
     INITIAL_SIGN_IN_STATE,
   );
   const fieldErrors: FieldErrors =
     state.status === "invalid" ? state.fieldErrors : {};
+  // DEV-001 pass 7: the design's heading, lead and sign-up link.
+  const entry = signInEntryOf(continuation);
   return (
-    <Page density="public">
+    <AuthFrame>
       <Surface emphasis="raised" labelledBy="sign-in-title">
         <Stack>
           <Eyebrow>Rosuno</Eyebrow>
           <Heading as="h1" size="lg" id="sign-in-title">
-            Sign in
+            {entry.title}
           </Heading>
-          <Text tone="muted">
-            Use the email address and password of your existing account.
-          </Text>
+          <Text tone="muted">{entry.lead}</Text>
           {state.status === "rejected" ? (
             <Alert tone="error" title="Sign-in failed" role="alert">
               The email address or password was not accepted. Check them and try
               again.
+            </Alert>
+          ) : null}
+          {state.status === "throttled" ? (
+            <Alert tone="error" title="Too many attempts" role="alert">
+              Too many sign-in attempts have been made. Please wait a while and
+              try again later.
             </Alert>
           ) : null}
           {state.status === "unavailable" ? (
@@ -66,7 +96,14 @@ export default function SignInPage() {
               Some details need attention before you can sign in.
             </Alert>
           ) : null}
-          <form action={formAction}>
+          <form action={formAction} onReset={keepEntries(["email"])}>
+            {continuation === null ? null : (
+              <input
+                type="hidden"
+                name={CONTINUATION_FIELD}
+                value={continuation}
+              />
+            )}
             <Stack>
               <TextField
                 id="sign-in-email"
@@ -83,29 +120,27 @@ export default function SignInPage() {
                 id="sign-in-password"
                 name="password"
                 label="Password"
+                labelAside={
+                  <TextLink href="/forgot-password" size="xs">
+                    Forgot password?
+                  </TextLink>
+                }
                 type="password"
                 autoComplete="current-password"
                 required
                 errors={fieldErrors.password}
               />
-              <Cluster>
-                <Button variant="primary" type="submit" disabled={pending}>
-                  Sign in
-                </Button>
-                <ButtonLink variant="tertiary" href="/forgot-password">
-                  Forgot password?
-                </ButtonLink>
-                <ButtonLink variant="secondary" href="/sign-up">
-                  Create an account
-                </ButtonLink>
-                <ButtonLink variant="tertiary" href="/">
-                  Return to the home page
-                </ButtonLink>
-              </Cluster>
+              <Button variant="primary" type="submit" disabled={pending} block>
+                Sign in
+              </Button>
             </Stack>
           </form>
+          <Text tone="muted">
+            {entry.switchQuestion}{" "}
+            <TextLink href={entry.switchHref}>{entry.switchLabel}</TextLink>
+          </Text>
         </Stack>
       </Surface>
-    </Page>
+    </AuthFrame>
   );
 }

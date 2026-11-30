@@ -152,6 +152,20 @@ function freshRequestSource(jar) {
   return createSupabaseServerSessionSource(async () => claimsClient(jar));
 }
 
+// MVP-001 S2: an authentication-abuse control stand-in that allows every
+// attempt and records every result without a signal, so the P2-005
+// behaviour is tested here unchanged. Every other abuse-control branch is
+// tested in authentication-abuse.test.mjs.
+function allowingControl() {
+  return Object.freeze({
+    reserve: async () => "allow",
+    recordFailure: async () => "recorded",
+    recordSuccess: async () => "recorded",
+    reportUnavailable: async () => {},
+    reportSuspicious: async () => {},
+  });
+}
+
 // In-memory provider stand-in for one request. Like the real server client,
 // it keeps its own copy of what it holds apart from the browser's jar, which
 // is what the request stores for the browser. It accepts only the synthetic
@@ -178,9 +192,15 @@ function stubProvider(jar, overrides = {}) {
       jar.session = null;
       return true;
     },
+    signOutOtherSessions: async () => {
+      throw new Error(
+        "other sessions are ended only after a suspicious sign-in",
+      );
+    },
     issuedSession: sessionReadOver(claimsClient(held)),
     storedSession: sessionReadOver(claimsClient(jar)),
     session: freshRequestSource(jar),
+    abuseControl: allowingControl(),
     ...(typeof overrides === "function" ? overrides(held) : overrides),
   };
   // Every read of the stored state is counted, whichever one the provider
@@ -906,7 +926,13 @@ test("8. the application boundary is provider-neutral and holds no credential", 
   const file = "src/application/authentication-entry.ts";
   const source = read(file);
   const code = codeOf(source);
-  assert.deepEqual(importsOf(source), ["./form-operation.ts", "./session.ts"]);
+  // MVP-001 S2 adds exactly the provider-neutral authentication-abuse
+  // module (held to the same bans in authentication-abuse.test.mjs).
+  assert.deepEqual(importsOf(source), [
+    "./authentication-abuse-control.ts",
+    "./form-operation.ts",
+    "./session.ts",
+  ]);
   assert.doesNotMatch(source, /["']use (?:client|server)["']/);
   assert.doesNotMatch(
     code,
@@ -925,6 +951,8 @@ test("8. the application boundary is provider-neutral and holds no credential", 
     [
       "INITIAL_SIGN_IN_STATE",
       "REJECTED",
+      // MVP-001 S2: the one fixed throttled result.
+      "THROTTLED",
       "UNAVAILABLE",
       "UNCERTAIN",
       "SIGNED_IN",
@@ -942,6 +970,7 @@ test("8. the application boundary is provider-neutral and holds no credential", 
       "idle",
       "invalid",
       "rejected",
+      "throttled",
       "unavailable",
       "uncertain",
       "signed-in",
@@ -959,7 +988,9 @@ test("8. the application boundary is provider-neutral and holds no credential", 
     code,
     /return \(await discardSession\(provider\)\) === "cleared"\n {4}\? UNAVAILABLE\n {4}: UNCERTAIN;/,
   );
-  assert.equal(code.match(/\bUNAVAILABLE\b/g)?.length, 4);
+  // MVP-001 S2: the fifth is the refusal of an attempt whose protection is
+  // unavailable and refused, pinned below.
+  assert.equal(code.match(/\bUNAVAILABLE\b/g)?.length, 5);
   // Absence is confirmed only by a well-formed "none" from a fresh read of
   // the stored state and an anonymous trusted read together. A sign-in is
   // confirmed only when that fresh read holds the very session the provider
@@ -975,11 +1006,40 @@ test("8. the application boundary is provider-neutral and holds no credential", 
   );
   assert.equal(code.match(/provider\.issuedSession\(\)/g)?.length, 1);
   assert.equal(code.match(/provider\.storedSession\(\)/g)?.length, 2);
+  // MVP-001 S2: a protected, confirmed sign-in is judged before its result
+  // is returned; the judgement never changes that result.
   assert.match(
     code,
-    /if \(outcome === "accepted" && \(await isConfirmedSignIn\(provider\)\)\) \{\n {4}return SIGNED_IN;/,
+    /if \(outcome === "accepted" && \(await isConfirmedSignIn\(provider\)\)\) \{\n {4}if \(protection === "allow"\) \{\n {6}await judgeSignIn\(provider, email\);\n {4}\}\n {4}return SIGNED_IN;/,
   );
   assert.equal(code.match(/\bSIGNED_IN\b/g)?.length, 2);
+  // MVP-001 S2: every validated submission is reserved exactly once, under
+  // the owner's sign-in policy, before the provider is asked; a throttled
+  // or refused attempt never reaches it; only a protected rejection is
+  // counted.
+  assert.equal(code.match(/\bprotectAttempt\(/g)?.length, 1);
+  assert.match(
+    code,
+    /const protection = await protectAttempt\(\n {4}abuseControlIn\(provider\),\n {4}email,\n {4}SIGN_IN_UNAVAILABLE_POLICY,\n {2}\);/,
+  );
+  // Its import and that one use.
+  assert.equal(code.match(/\bSIGN_IN_UNAVAILABLE_POLICY\b/g)?.length, 2);
+  assert.doesNotMatch(code, /RECOVERY_UNAVAILABLE_POLICY/);
+  assert.equal(code.match(/provider\.signInWithPassword\(/g)?.length, 1);
+  assert.ok(
+    code.indexOf("protectAttempt(") <
+      code.indexOf("provider.signInWithPassword("),
+  );
+  assert.match(
+    code,
+    /if \(protection === "throttle"\) \{\n {4}return THROTTLED;\n {2}\}\n {2}if \(protection === "refused"\) \{\n {4}return UNAVAILABLE;\n {2}\}\n {2}let outcome: unknown;/,
+  );
+  assert.match(
+    code,
+    /if \(outcome === "rejected"\) \{\n {4}if \(protection === "allow"\) \{\n {6}await recordRejection\(provider, email\);\n {4}\}\n {4}return REJECTED;/,
+  );
+  assert.equal(code.match(/\bTHROTTLED\b/g)?.length, 2);
+  assert.equal(code.match(/provider\.signOutOtherSessions\(/g)?.length, 1);
 });
 
 test("9. the server actions are POST-only, fixed-destination, and request-scoped", () => {
@@ -987,13 +1047,39 @@ test("9. the server actions are POST-only, fixed-destination, and request-scoped
   const source = read(file);
   const code = codeOf(source);
   assert.match(source, /^"use server";\n/);
+  // MVP-001 D-8 adds only the request-scoped logger, which records that the
+  // provider is unconfigured or the provider's HTTP status, nothing else.
+  // MVP-001 S2 adds only the server-only authentication-abuse control.
+  // MVP-001 S4 adds only the scheduling adapter, for its one best-effort
+  // sign-out step (pinned below). MVP-001 S5 adds only the pure sign-in
+  // continuation module, for the one checked destination after sign-in
+  // (pinned below). DEV-001: that destination now comes from the
+  // centralized routing module, which re-exports the same pure continuation
+  // function (signInDestinationOf), unchanged apart from the protected-page
+  // continuation it also admits (tests/discovery.test.mjs).
   assert.deepEqual(importsOf(source), [
     "next/cache",
     "next/navigation",
     "../../src/application/authentication-entry.ts",
+    "../../src/application/workspace-routing.ts",
+    "../../src/infrastructure/identity/authentication-abuse-control.ts",
     "../../src/infrastructure/identity/server-session-source.ts",
     "../../src/infrastructure/identity/supabase-server.ts",
+    "../../src/infrastructure/observability/request-log.ts",
+    "../../src/infrastructure/scheduling/attorney-schedule-adapter.ts",
   ]);
+  assert.match(
+    code,
+    /^import \{ endSchedulingSession \} from "\.\.\/\.\.\/src\/infrastructure\/scheduling\/attorney-schedule-adapter\.ts";$/m,
+  );
+  // MVP-001 S4: the local sign-out first runs the session's own server step
+  // (scheduling_end_session) on the same request-scoped client, exactly once,
+  // and only there; that step never throws, so sign-out is never blocked.
+  assert.match(
+    code,
+    /\n {4}signOut: async \(\) => \{\n {6}await endSchedulingSession\(client\);\n {6}const \{ error \} = await client\.auth\.signOut\(\{ scope: "local" \}\);\n {6}return error === null;\n {4}\},\n/,
+  );
+  assert.equal(code.match(/endSchedulingSession/g)?.length, 2);
   // Exactly two actions, and nothing else, are exported.
   assert.deepEqual(
     [...code.matchAll(/\bexport\b[^\n]*/g)].map((match) => match[0]),
@@ -1002,17 +1088,26 @@ test("9. the server actions are POST-only, fixed-destination, and request-scoped
       "export async function signOut(): Promise<void> {",
     ],
   );
-  // The only destination is the fixed home page, and only after success.
+  // The only destinations are the fixed home page and, after a confirmed
+  // sign-in only, the destination the pure continuation module derives from
+  // the submitted form (MVP-001 S5): the fixed home page, or the attorney
+  // selection path rebuilt from its checked parameters (every case pinned in
+  // tests/discovery.test.mjs). Sign-out still goes only to the home page.
   assert.deepEqual(
     [...code.matchAll(/\b(?:permanentRedirect|redirect)\([^)]*\)/g)].map(
       (match) => match[0],
     ),
-    ['redirect("/")', 'redirect("/")'],
+    ["redirect(signInDestinationOf(formData)", 'redirect("/")'],
   );
+  assert.match(
+    code,
+    /^import \{ signInDestinationOf \} from "\.\.\/\.\.\/src\/application\/workspace-routing\.ts";$/m,
+  );
+  assert.equal(code.match(/signInDestinationOf/g)?.length, 2);
   assert.equal(code.match(/revalidatePath\("\/"\);/g)?.length, 2);
   assert.match(
     code,
-    /if \(state\.status === "signed-in"\) \{\n {4}revalidatePath\("\/"\);\n {4}redirect\("\/"\);\n {2}\}\n {2}return state;/,
+    /if \(state\.status === "signed-in"\) \{\n {4}revalidatePath\("\/"\);\n {4}redirect\(signInDestinationOf\(formData\)\);\n {2}\}\n {2}return state;/,
   );
   assert.match(
     code,
@@ -1034,7 +1129,20 @@ test("9. the server actions are POST-only, fixed-destination, and request-scoped
   );
   assert.equal(code.match(/\.signInWithPassword\(/g)?.length, 1);
   assert.match(code, /client\.auth\.signOut\(\{ scope: "local" \}\)/);
-  assert.equal(code.match(/\.signOut\(/g)?.length, 1);
+  // MVP-001 S2: the second sign-out is exactly the one of the account's
+  // other sessions, offered only as its own port member, on the same
+  // request-scoped client; the abuse control is the sign-in purpose's.
+  assert.match(
+    code,
+    /\n {4}signOutOtherSessions: async \(\) => \{\n {6}const \{ error \} = await client\.auth\.signOut\(\{ scope: "others" \}\);\n {6}return error === null;\n {4}\},\n/,
+  );
+  assert.equal(code.match(/\.signOut\(/g)?.length, 2);
+  assert.equal(code.match(/scope: "/g)?.length, 2);
+  assert.match(
+    code,
+    /\n {4}abuseControl: createAuthenticationAbuseControl\("sign_in"\),\n {2}\} satisfies AuthenticationProvider\);/,
+  );
+  assert.equal(code.match(/createAuthenticationAbuseControl\(/g)?.length, 1);
   // That client is read only to name the session it issued. The stored state
   // is read through a freshly initialized client, and the trusted boundary
   // through a fresh client on every read, so no verification sees the
@@ -1065,12 +1173,200 @@ test("9. the server actions are POST-only, fixed-destination, and request-scoped
     code.replace(sessionRead, " "),
     /\bconsole\b|\bprocess\b|getSession|getUser|access_?token|refresh_?token|error\.message|\bdata\b|\.session\b(?!:)|session_id/,
   );
-  // GET cannot sign out. The only route handler is the P2-006 email
-  // confirmation handler, admitted by its exact path and nothing broader, and
-  // the sign-out form is a POST server action on the home page.
+  // GET cannot sign out. The only route handlers are the P2-006 email
+  // confirmation handler, (MVP-001 S2) the protected operational job worker
+  // route, (MVP-001 S7) the Stripe webhook route, (MVP-001 S9) the Daily
+  // webhook route and (MVP-001 S10) the Resend webhook route, each admitted by
+  // its exact path and nothing broader, and the sign-out form is a POST server
+  // action on the home page. DEV-001: website & appearance studio: so are the
+  // published stylesheet and appearance image routes, each admitted by its
+  // exact path. DEV-001: website & appearance studio: and the studio
+  // preview's draft stylesheet and editor status routes, each admitted by
+  // its exact path.
+  // DEV-001: AUT-1 S2: and the gated build-info route, admitted by its exact
+  // path; it reads only the build output file and imports only the build
+  // commit reader and the environment configuration reader.
   assert.deepEqual(
     filesIn("app/").filter((path) => /(?:^|\/)route\.[jt]sx?$/.test(path)),
-    ["app/auth/confirm/route.ts"],
+    [
+      "app/api/jobs/run/route.ts",
+      "app/api/media/daily/route.ts",
+      "app/api/notifications/resend/route.ts",
+      "app/api/payments/stripe/route.ts",
+      "app/appearance/assets/[asset]/route.ts",
+      "app/appearance/draft.css/route.ts",
+      "app/appearance/editor/route.ts",
+      "app/appearance/theme.css/route.ts",
+      // DEV-001 pass 5 (Feature 4): the attorney profile photo route, admitted
+      // by its exact path; pinned below with the appearance routes.
+      "app/attorneys/[attorney]/photo/[asset]/route.ts",
+      "app/auth/confirm/route.ts",
+      "app/build-info/route.ts",
+    ],
+  );
+  // DEV-001: website & appearance studio: the two preview routes have no
+  // sign-out or session capability either: each imports only the appearance
+  // adapter and the appearance delivery module, names no cookie, session or
+  // authentication call itself, never ends a session, and answers GET only.
+  for (const route of [
+    "app/appearance/draft.css/route.ts",
+    "app/appearance/editor/route.ts",
+  ]) {
+    const previewSource = read(route);
+    assert.deepEqual(importsOf(previewSource), [
+      "../../../src/infrastructure/appearance/appearance-adapter.ts",
+      "../../../src/presentation/appearance/delivery.ts",
+    ]);
+    assert.doesNotMatch(
+      codeOf(previewSource),
+      /sign-in\/actions|signOut|sign-?out|\.auth\.|cookies|getSession|getClaims|getUser|supabase-server|server-session-source|next\/headers|\bimport\s*\(/i,
+      route,
+    );
+    assert.deepEqual(
+      [
+        ...codeOf(previewSource).matchAll(
+          /^export (?:async function|function|const) (\w+)/gm,
+        ),
+      ].map((match) => match[1]),
+      ["dynamic", "GET"],
+      route,
+    );
+  }
+  // DEV-001: website & appearance studio: the two appearance routes have no
+  // sign-out or session capability: each imports only the appearance
+  // adapter, the request logger and the appearance delivery module, names no
+  // cookie, session or authentication call itself, never ends a session, and
+  // answers GET only.
+  for (const [route, depth] of [
+    ["app/appearance/theme.css/route.ts", "../../../"],
+    ["app/appearance/assets/[asset]/route.ts", "../../../../"],
+  ]) {
+    const appearanceSource = read(route);
+    assert.deepEqual(importsOf(appearanceSource), [
+      `${depth}src/infrastructure/appearance/appearance-adapter.ts`,
+      `${depth}src/infrastructure/observability/request-log.ts`,
+      `${depth}src/presentation/appearance/delivery.ts`,
+    ]);
+    assert.doesNotMatch(
+      codeOf(appearanceSource),
+      /sign-in\/actions|signOut|sign-?out|\.auth\.|cookies|getSession|getClaims|getUser|supabase-server|server-session-source|next\/headers|\bimport\s*\(/i,
+      route,
+    );
+    assert.deepEqual(
+      [
+        ...codeOf(appearanceSource).matchAll(
+          /^export (?:async function|function|const) (\w+)/gm,
+        ),
+      ].map((match) => match[1]),
+      ["dynamic", "GET"],
+      route,
+    );
+  }
+  // DEV-001 pass 5 (Feature 4): the attorney profile photo route has no
+  // sign-out or session capability either: it imports only the request
+  // logger, the photo adapter and the photo delivery module, names no cookie,
+  // session or authentication call itself, never ends a session, and answers
+  // GET only.
+  {
+    const route = "app/attorneys/[attorney]/photo/[asset]/route.ts";
+    const photoSource = read(route);
+    assert.deepEqual(importsOf(photoSource), [
+      "../../../../../src/infrastructure/observability/request-log.ts",
+      "../../../../../src/infrastructure/professional/attorney-photo-adapter.ts",
+      "../../../../../src/presentation/attorney-photo-delivery.ts",
+    ]);
+    assert.doesNotMatch(
+      codeOf(photoSource),
+      /sign-in\/actions|signOut|sign-?out|\.auth\.|cookies|getSession|getClaims|getUser|supabase-server|server-session-source|next\/headers|\bimport\s*\(/i,
+      route,
+    );
+    assert.deepEqual(
+      [
+        ...codeOf(photoSource).matchAll(
+          /^export (?:async function|function|const) (\w+)/gm,
+        ),
+      ].map((match) => match[1]),
+      ["dynamic", "GET"],
+      route,
+    );
+  }
+  // MVP-001 S10: the Resend webhook route has no sign-out or session
+  // capability either, exactly as the Daily and Stripe webhook routes: it
+  // imports only its server-only webhook adapter, reads no cookie or session,
+  // never ends one, and its only non-405 method is POST.
+  const notificationSource = read("app/api/notifications/resend/route.ts");
+  const notificationWebhook = codeOf(notificationSource);
+  assert.deepEqual(importsOf(notificationSource), [
+    "../../../../src/infrastructure/notifications/resend-webhook.ts",
+  ]);
+  assert.doesNotMatch(
+    notificationWebhook,
+    /sign-in\/actions|signOut|sign-?out|\.auth\.|cookies|getSession|getClaims|getUser|supabase-server|server-session-source|next\/headers|\bimport\s*\(/i,
+  );
+  assert.deepEqual(
+    [
+      ...notificationWebhook.matchAll(
+        /^export (?:async function|function|const) (\w+)/gm,
+      ),
+    ].map((match) => match[1]),
+    ["dynamic", "POST", "GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  );
+  // MVP-001 S9: the Daily webhook route has no sign-out or session capability
+  // either, exactly as the Stripe webhook route below: it imports only its
+  // server-only webhook adapter, reads no cookie or session, never ends one,
+  // and its only non-405 method is POST.
+  const mediaSource = read("app/api/media/daily/route.ts");
+  const mediaWebhook = codeOf(mediaSource);
+  assert.deepEqual(importsOf(mediaSource), [
+    "../../../../src/infrastructure/media/daily-webhook.ts",
+  ]);
+  assert.doesNotMatch(
+    mediaWebhook,
+    /sign-in\/actions|signOut|sign-?out|\.auth\.|cookies|getSession|getClaims|getUser|supabase-server|server-session-source|next\/headers|\bimport\s*\(/i,
+  );
+  assert.deepEqual(
+    [
+      ...mediaWebhook.matchAll(
+        /^export (?:async function|function|const) (\w+)/gm,
+      ),
+    ].map((match) => match[1]),
+    ["dynamic", "POST", "GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  );
+  // MVP-001 S7: the webhook route has no sign-out or session capability
+  // either: it imports only the server-only webhook adapter, reads no cookie
+  // or session, never ends one, and its only non-405 method is POST.
+  const webhookSource = read("app/api/payments/stripe/route.ts");
+  const webhook = codeOf(webhookSource);
+  assert.deepEqual(importsOf(webhookSource), [
+    "../../../../src/infrastructure/payments/stripe-webhook.ts",
+  ]);
+  assert.doesNotMatch(
+    webhook,
+    /sign-in\/actions|signOut|sign-?out|\.auth\.|cookies|getSession|getClaims|getUser|supabase-server|server-session-source|next\/headers|\bimport\s*\(/i,
+  );
+  assert.deepEqual(
+    [
+      ...webhook.matchAll(/^export (?:async function|function|const) (\w+)/gm),
+    ].map((match) => match[1]),
+    ["dynamic", "POST", "GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"],
+  );
+  // The job worker route has no sign-out or session capability: it imports
+  // only the server-only worker adapter, reads no cookie or session, never
+  // ends one, and its only non-405 method is POST.
+  const workerSource = read("app/api/jobs/run/route.ts");
+  const worker = codeOf(workerSource);
+  assert.deepEqual(importsOf(workerSource), [
+    "../../../../src/infrastructure/jobs/job-worker-adapter.ts",
+  ]);
+  assert.doesNotMatch(
+    worker,
+    /sign-in\/actions|signOut|sign-?out|\.auth\.|cookies|getSession|getClaims|getUser|supabase-server|server-session-source|next\/headers|\bimport\s*\(/i,
+  );
+  assert.deepEqual(
+    [
+      ...worker.matchAll(/^export (?:async function|function|const) (\w+)/gm),
+    ].map((match) => match[1]),
+    ["dynamic", "POST", "GET", "HEAD", "PUT", "PATCH", "DELETE", "OPTIONS"],
   );
   // That handler has no sign-out capability: it takes nothing from the
   // sign-in actions and never ends a session. Its GET renders only: no token
@@ -1105,10 +1401,17 @@ test("9. the server actions are POST-only, fixed-destination, and request-scoped
     "app/sign-in/actions.ts",
     "app/sign-in/page.tsx",
   ]);
+  // DEV-001: the home page renders the site chrome, whose one form is the
+  // sign-out action; the page passes the action and holds no form itself.
   const home = read("app/page.tsx");
-  assert.equal(home.match(/<form\b[^>]*>/g)?.length, 1);
-  assert.match(home, /<form action=\{signOut\}>/);
-  assert.doesNotMatch(home, /\bmethod=|href="[^"]*sign-?out/i);
+  const chrome = read("src/presentation/site-chrome.tsx");
+  assert.equal(codeOf(home).match(/<form\b/g), null);
+  assert.match(home, /signOut=\{signOut\}/);
+  assert.equal(chrome.match(/<form\b[^>]*>/g)?.length, 1);
+  assert.match(chrome, /<form action=\{signOut\}>/);
+  for (const source of [home, chrome]) {
+    assert.doesNotMatch(source, /\bmethod="post"|href="[^"]*sign-?out/i);
+  }
   // The home page reads session state only through the trusted source.
   assert.match(
     home,
@@ -1121,11 +1424,17 @@ test("10. the sign-in page is an accessible design-system form that shows only f
   const source = read(file);
   const code = codeOf(source);
   assert.match(source, /^"use client";\n/);
+  // MVP-001 S5 adds only the pure sign-in continuation module.
   assert.deepEqual(importsOf(source), [
     "react",
     "../../src/application/authentication-entry.ts",
     "../../src/application/form-operation.ts",
+    "../../src/application/sign-in-continuation.ts",
     "../../src/presentation/design-system.tsx",
+    "../../src/presentation/auth-frame.tsx",
+    "../../src/presentation/form-entries.ts",
+    // DEV-001 pass 7: the fixed copy of the checked continuation.
+    "../../src/presentation/sign-in-entry.ts",
     "./actions.ts",
   ]);
   assert.match(
@@ -1135,9 +1444,35 @@ test("10. the sign-in page is an accessible design-system form that shows only f
   // One semantic form submitted through the server action: no GET method, no
   // client-side handler, and no client-held identity.
   assert.equal(code.match(/<form\b[^>]*>/g)?.length, 1);
-  assert.match(code, /<form action=\{formAction\}>/);
-  assert.doesNotMatch(
+  // MVP-001 D-2: the one form also keeps the typed email address when React
+  // resets it after a submission; the password is never named, so it is
+  // cleared. That exact handler is the one event handler admitted; every
+  // other handler, value, and default value is still refused below.
+  const keptForm =
+    '<form action={formAction} onReset={keepEntries(["email"])}>';
+  assert.equal(code.split(keptForm).length, 2);
+  // MVP-001 S5: the one value the page posts besides the typed fields is the
+  // continuation, and only when its one query value names a selection the
+  // pure continuation module accepts (it rebuilds the path from checked
+  // parameters; the server checks it again before redirecting). This exact
+  // hidden field, first in the form, is the one value attribute admitted.
+  const continuationField =
+    '{continuation === null ? null : (\n              <input\n                type="hidden"\n                name={CONTINUATION_FIELD}\n                value={continuation}\n              />\n            )}';
+  assert.equal(code.split(continuationField).length, 2);
+  assert.ok(code.includes(`${keptForm}\n            ${continuationField}`));
+  assert.match(
     code,
+    /\n {2}const continuation = continuationOf\(use\(searchParams\)\.continuation\);\n/,
+  );
+  // DEV-001 pass 7: and once handed, already checked, to the fixed copy
+  // (signInEntryOf), which only chooses among three fixed texts.
+  assert.equal(code.match(/\bcontinuation\b/g)?.length, 7);
+  assert.ok(code.includes("const entry = signInEntryOf(continuation);"));
+  assert.equal(code.match(/\bsearchParams\b/g)?.length, 3);
+  assert.doesNotMatch(
+    code
+      .replace(keptForm, "<form action={formAction}>")
+      .replace(continuationField, ""),
     /\bmethod=|\bonSubmit\b|\bon[A-Z]\w*=|\bfetch\s*\(|localStorage|sessionStorage|document\.cookie|indexedDB|useEffect|\bdefaultValue\b|\bvalue=|dangerouslySetInnerHTML/,
   );
   // Labelled email and password controls with matching input types,
@@ -1148,11 +1483,13 @@ test("10. the sign-in page is an accessible design-system form that shows only f
   );
   assert.match(
     code,
-    /<TextField\n\s+id="sign-in-password"\n\s+name="password"\n\s+label="Password"\n\s+type="password"\n\s+autoComplete="current-password"\n\s+required\n\s+errors=\{fieldErrors\.password\}\n\s+\/>/,
+    // DEV-001 pass 7 (Auth.dc.html): with the recovery link beside the label.
+    /<TextField\n\s+id="sign-in-password"\n\s+name="password"\n\s+label="Password"\n\s+labelAside=\{\n\s+<TextLink href="\/forgot-password" size="xs">\n\s+Forgot password\?\n\s+<\/TextLink>\n\s+\}\n\s+type="password"\n\s+autoComplete="current-password"\n\s+required\n\s+errors=\{fieldErrors\.password\}\n\s+\/>/,
   );
   assert.match(
     code,
-    /<Button variant="primary" type="submit" disabled=\{pending\}>\n\s+Sign in\n\s+<\/Button>/,
+    // DEV-001 pass 7 (Auth.dc.html): the full-width account button.
+    /<Button variant="primary" type="submit" disabled=\{pending\} block>\n\s+Sign in\n\s+<\/Button>/,
   );
   // State is read only to choose a fixed message or to present the fixed
   // field messages from validation.
@@ -1160,7 +1497,8 @@ test("10. the sign-in page is an accessible design-system form that shows only f
     [...new Set([...code.matchAll(/\bstate\.\w+/g)].map((match) => match[0]))],
     ["state.status", "state.fieldErrors"],
   );
-  for (const status of ["rejected", "unavailable", "invalid"]) {
+  // MVP-001 S2 adds the throttled state's fixed message.
+  for (const status of ["rejected", "throttled", "unavailable", "invalid"]) {
     assert.match(
       code,
       new RegExp(
@@ -1169,6 +1507,15 @@ test("10. the sign-in page is an accessible design-system form that shows only f
       status,
     );
   }
+  // The throttled message is one fixed text, the same whether or not an
+  // account exists: it names no account, address, or remaining time.
+  assert.ok(
+    code
+      .replace(/\s+/g, " ")
+      .includes(
+        '{state.status === "throttled" ? ( <Alert tone="error" title="Too many attempts" role="alert"> Too many sign-in attempts have been made. Please wait a while and try again later. </Alert> ) : null}',
+      ),
+  );
   // A failure that may have left this browser signed in says so, and points
   // to the home page, where the session shows and sign-out is offered.
   assert.ok(
@@ -1178,7 +1525,7 @@ test("10. the sign-in page is an accessible design-system form that shows only f
         '{state.status === "uncertain" ? ( <Alert tone="warning" title="Sign-in could not be confirmed" role="alert" > Sign-in did not complete, and this browser may still be signed in. Return to the home page to check, and sign out there if it shows you as signed in. </Alert> ) : null}',
       ),
   );
-  assert.equal(code.match(/<Alert\b/g)?.length, 4);
+  assert.equal(code.match(/<Alert\b/g)?.length, 5);
   // Every component comes from the design system: no class, inline style,
   // color, or stylesheet of its own. Its only native element is the form.
   const imported = source
@@ -1191,18 +1538,28 @@ test("10. the sign-in page is an accessible design-system form that shows only f
   const used = [
     ...new Set([...code.matchAll(/<([A-Z]\w*)/g)].map((match) => match[1])),
   ].sort();
-  assert.deepEqual(used, imported);
+  // DEV-001: the owner's UI/UX design frames the page in the shared auth
+  // frame (public header, account card, plain statements); every other
+  // component still comes from the design system, and the frame wraps
+  // the page exactly once.
+  assert.deepEqual(used, [...imported, "AuthFrame"].sort());
+  assert.equal(code.match(/<AuthFrame>/g)?.length, 1);
+  // MVP-001 S5: besides the form, the one native element is the hidden
+  // continuation field pinned above.
   assert.deepEqual(
     [...new Set([...code.matchAll(/<([a-z]\w*)/g)].map((match) => match[1]))],
-    ["form"],
+    ["form", "input"],
   );
+  assert.equal(code.match(/<input\b/g)?.length, 1);
   assert.doesNotMatch(
     code,
     /className|\bstyle=|#[0-9a-f]{3,8}\b|rgb\(|hsl\(|\.css|<style\b|https?:/i,
   );
+  // DEV-001: the shared auth frame is the public site frame, so the page
+  // names no density of its own.
   assert.deepEqual(
     [...code.matchAll(/\bdensity="([^"]+)"/g)].map((match) => match[1]),
-    ["public"],
+    [],
   );
   // The copy holds no record, placeholder, or certification claim.
   assert.doesNotMatch(
@@ -1368,8 +1725,19 @@ async function identityProvider({ signing = "asymmetric", metadata = 0 } = {}) {
         ? reply(200, user)
         : reply(403, { error_code: "session_not_found", msg: "ended" });
     }
+    // MVP-001 S2: scope "others" ends every other session of the account
+    // and keeps the presented one; every other scope ends the presented one.
     if (route === "/logout") {
-      provider.active.delete(presentedSession(init));
+      const presented = presentedSession(init);
+      if (url.searchParams.get("scope") === "others") {
+        for (const id of [...provider.active]) {
+          if (id !== presented) {
+            provider.active.delete(id);
+          }
+        }
+      } else {
+        provider.active.delete(presented);
+      }
       return reply(204);
     }
     throw new Error(`unexpected provider request: ${route}`);
@@ -1497,7 +1865,12 @@ async function sessionOf(client) {
 // through the changing client, as the server actions did before this
 // correction. It is kept only as a control: each defect scenario must fool
 // it, or the scenario would prove nothing.
-function actionProvider(provider, request, verify = "fresh") {
+function actionProvider(
+  provider,
+  request,
+  verify = "fresh",
+  control = allowingControl(),
+) {
   const client = serverClient(provider, request);
   const fresh =
     verify === "fresh"
@@ -1518,9 +1891,14 @@ function actionProvider(provider, request, verify = "fresh") {
       const { error } = await client.auth.signOut({ scope: "local" });
       return error === null;
     },
+    signOutOtherSessions: async () => {
+      const { error } = await client.auth.signOut({ scope: "others" });
+      return error === null;
+    },
     issuedSession: () => sessionOf(client),
     storedSession: async () => sessionOf(await fresh()),
     session: createSupabaseServerSessionSource(fresh),
+    abuseControl: control,
   });
 }
 
@@ -2165,10 +2543,86 @@ test("21. the request model runs the real adapter's cookie methods and the serve
   const actions = codeOf(read("app/sign-in/actions.ts"));
   for (const line of [
     'const { error } = await client.auth.signOut({ scope: "local" });',
+    // MVP-001 S2: the sign-out of the account's other sessions.
+    'const { error } = await client.auth.signOut({ scope: "others" });',
     "return error === null;",
     'return error.status === 400 ? "rejected" : "unavailable";',
   ]) {
     assert.ok(actions.includes(line), line);
     assert.ok(port.includes(line), line);
+  }
+});
+
+test("22. MVP-001 S2: a sign-in judged suspicious ends the account's other sessions through the installed client and keeps the new one", async (t) => {
+  for (const signing of SIGNINGS) {
+    await t.test(signing, async () => {
+      const provider = await identityProvider({ signing });
+      const first = await signedIn(provider);
+      const second = await signedIn(provider);
+      assert.deepEqual([...provider.active], [first.id, second.id]);
+      const reports = [];
+      const control = Object.freeze({
+        ...allowingControl(),
+        recordSuccess: async (...args) => {
+          reports.push(["recordSuccess", ...args]);
+          return "suspicious";
+        },
+        reportSuspicious: async (...args) => {
+          reports.push(["reportSuspicious", ...args]);
+        },
+      });
+      const agent = userAgent();
+      const request = actionRequest(agent);
+      const state = await signInExistingAccount(
+        async () => actionProvider(provider, request, "fresh", control),
+        validForm(),
+      );
+      assertExactly(state, { status: "signed-in" });
+      request.deliver();
+      const issued = provider.issued.at(-1);
+      // Only the new session remains at the provider, and the judgement got
+      // the address as validated and the account id from the trusted read.
+      assert.deepEqual([...provider.active], [issued]);
+      assert.deepEqual(reports, [
+        ["recordSuccess", EMAIL, ACCOUNT_ID],
+        ["reportSuspicious", "other_sessions_ended"],
+      ]);
+      assert.deepEqual(await nextSession(provider, agent), {
+        kind: "session",
+        id: issued,
+      });
+      assertExactly(await nextView(provider, agent), {
+        session: "authenticated",
+      });
+      // The other browsers' sessions are ended at the provider.
+      assert.deepEqual(
+        await nextSession(provider, first.agent),
+        endedRead(signing, first.id),
+      );
+      assertExactly(await nextView(provider, second.agent), endedView(signing));
+      // When the provider cannot end them, the sign-in still stands and the
+      // report says so.
+      const other = await identityProvider({ signing });
+      const kept = await signedIn(other);
+      other.outage.add("/logout");
+      const failingReports = [];
+      const failing = Object.freeze({
+        ...allowingControl(),
+        recordSuccess: async () => "suspicious",
+        reportSuspicious: async (...args) => {
+          failingReports.push(args);
+        },
+      });
+      const failingRequest = actionRequest(userAgent());
+      assertExactly(
+        await signInExistingAccount(
+          async () => actionProvider(other, failingRequest, "fresh", failing),
+          validForm(),
+        ),
+        { status: "signed-in" },
+      );
+      assert.deepEqual(failingReports, [["other_sessions_not_ended"]]);
+      assert.ok(other.active.has(kept.id));
+    });
   }
 });

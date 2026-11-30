@@ -8,64 +8,157 @@
 // read, questions=current, only asks to show the current question version
 // instead of the draft's own, which the server allows only when the draft's
 // version is older. Questions, choices and limits come from the published
-// question-set version; earlier saved versions are never changed.
+// question-set version; earlier saved versions are never changed. An
+// unavailable Intake also writes one log line with no client or Intake data.
+// MVP-001 S3: the optional voice memo section is decided on the server for
+// the same Intake: the saved memo (played through a short-lived link the
+// server issues after authorizing it), the recorder while the Intake is a
+// draft and the configured limit is set, or why no memo can be added.
+// MVP-001 S3 part 2: the page also shows the routing category as the
+// client's own choice (an unresolved one as unresolved), the AI suggestions
+// presented on the Intake with their decisions (a draft can ask for one and
+// confirm or dismiss each; a confirmed one is filled in on the form until
+// the client saves), and, after submission or expiry, the post-submission
+// changes the client may ask about, which the server answers as not yet
+// available.
+// MVP-001 S5: the page also lists the Intake's attorney selections (Referral
+// attempts) as the database reports them for the client's own Intake, and,
+// while the Intake is submitted or active, offers the public directory to
+// select an attorney. A recorded outcome is shown only as recorded: the
+// outcome taxonomy is gated configuration, so no outcome wording is shown.
+// MVP-001 S6: each attempt also shows the state of the Request made from it
+// (expired when the server reports its deadline passed) with a link to it,
+// or, while a Request can still be made from it, a link to the request
+// review.
 
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 
 import {
   resolveIntake,
+  type JurisdictionStatement,
   type QuestionView,
+  type RoutingCategory,
+  type SuggestionView,
 } from "../../../../src/application/client-intake.ts";
+import {
+  requestPathFor,
+  requestReviewPathFor,
+  resolveIntakeRequests,
+  type IntakeRequestsView,
+} from "../../../../src/application/consultation-request.ts";
+import {
+  discoveryQueryOf,
+  resolveDirectory,
+  resolveIntakeReferrals,
+  selectionPath,
+  type IntakeReferralsView,
+} from "../../../../src/application/discovery.ts";
+import {
+  intakeContinuationOf,
+  type IntakeContinuationValues,
+} from "../../../../src/application/sign-in-continuation.ts";
+import {
+  getShellView,
+  type ShellView,
+} from "../../../../src/application/shell.ts";
+import {
+  resolveVoiceMemo,
+  type VoiceMemoView,
+} from "../../../../src/application/voice-memo.ts";
 import { CLIENT_INTAKE_SOURCES } from "../../../../src/infrastructure/client/client-intake-adapter.ts";
+import { DISCOVERY_SOURCES } from "../../../../src/infrastructure/discovery/discovery-adapter.ts";
+import { logRequestEvent } from "../../../../src/infrastructure/observability/request-log.ts";
+import { REQUEST_SOURCES } from "../../../../src/infrastructure/requests/consultation-request-adapter.ts";
+import { SUPABASE_SERVER_SESSION_SOURCE } from "../../../../src/infrastructure/identity/server-session-source.ts";
+import { VOICE_MEMO_SOURCES } from "../../../../src/infrastructure/resources/protected-resource-adapter.ts";
+import {
+  ClientAccount,
+  ClientGate,
+  ClientPill,
+} from "../../../../src/presentation/client-account.tsx";
 import {
   Alert,
   ButtonLink,
   Cluster,
-  Eyebrow,
   Heading,
-  Page,
   Stack,
-  Status,
-  Surface,
   Table,
   Text,
 } from "../../../../src/presentation/design-system.tsx";
 import {
+  AI_SUGGESTION_NOTE,
+  CHANGE_NOTE,
   INTAKE_STATE_LABELS,
   jurisdictionSuggestion,
   PRACTICE_AREA_NOT_SURE_SUMMARY,
+  PREFILL_NOTE,
+  routingText,
   SUGGESTION_NOTE,
+  SUGGESTION_STATUS_LABELS,
+  suggestionText,
 } from "../../../../src/presentation/client-intake-labels.ts";
-import { CloseIntakeForm, IntakeForm, SubmitIntakeForm } from "./forms.tsx";
+import {
+  ATTEMPT_PATH_LABELS,
+  ATTEMPTS_NOTE,
+  NO_ATTEMPTS,
+  NO_OUTCOME,
+  OUTCOME_RECORDED,
+  utcText,
+} from "../../../../src/presentation/discovery-labels.ts";
+import { REQUEST_STATE_LABELS } from "../../../../src/presentation/request-labels.ts";
+import { SitePage } from "../../../../src/presentation/site-chrome.tsx";
+import { VOICE_MEMO_NOT_CONFIGURED } from "../../../../src/presentation/voice-memo-labels.ts";
+import { signOut } from "../../../sign-in/actions.ts";
+import {
+  CloseIntakeForm,
+  IntakeChangeForm,
+  IntakeForm,
+  SubmitIntakeForm,
+  SuggestionDecisionForms,
+  SuggestionRequestForm,
+  VoiceMemoPlayer,
+  VoiceMemoRecorder,
+} from "./forms.tsx";
 
 export const metadata: Metadata = {
   title: "Your Intake",
   robots: { index: false, follow: false },
 };
 
+// DEV-001: the owner's UI/UX design, the client account's legal matter: the
+// account navigation, the way back to the list, and the matter's card.
 function IntakeFrame({
+  session,
   title,
   children,
 }: {
+  readonly session: ShellView["session"];
   readonly title: string;
   readonly children: ReactNode;
 }) {
   return (
-    <Page density="client">
-      <Surface emphasis="raised" labelledBy="client-intake-title">
-        <Stack>
-          <Eyebrow>Client workspace</Eyebrow>
-          <Heading as="h1" size="lg" id="client-intake-title">
-            {title}
-          </Heading>
+    <SitePage session={session} signOut={signOut}>
+      <ClientAccount area="matters" heading={title}>
+        {ALL_MATTERS}
+        <section
+          className="cx-card cx-pad rz-cx-panel l-mt12"
+          aria-label="Legal matter"
+        >
           {children}
-        </Stack>
-      </Surface>
-    </Page>
+        </section>
+      </ClientAccount>
+    </SitePage>
   );
 }
+
+const ALL_MATTERS = (
+  <a className="link sm" href="/client/intakes">
+    ← All legal matters
+  </a>
+);
 
 function dateTime(timestamp: string): string {
   return `${new Date(timestamp).toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -84,36 +177,296 @@ function answerText(question: QuestionView): string {
   return question.answerLabel ?? "Not answered";
 }
 
-const BACK = (
-  <Cluster>
-    <ButtonLink variant="tertiary" href="/client">
-      Back to your Intakes
-    </ButtonLink>
-  </Cluster>
-);
+function VoiceMemoSection({ view }: { readonly view: VoiceMemoView }) {
+  if (view.status !== "ready") {
+    return view.status === "unavailable" ? (
+      <Alert tone="error" title="Voice memo unavailable" role="alert">
+        The voice memo section could not be shown right now. Please try again
+        later.
+      </Alert>
+    ) : null;
+  }
+  const { memo, recording } = view;
+  return (
+    <Stack>
+      <Heading as="h2" size="md">
+        Voice memo (optional)
+      </Heading>
+      {memo === null ? null : (
+        <>
+          <Text>
+            {memo.durationSeconds === null
+              ? "Your voice memo is saved with this Intake."
+              : `Your voice memo of ${memo.durationSeconds} seconds is saved with this Intake.`}
+          </Text>
+          <VoiceMemoPlayer resourceId={memo.resourceId} />
+        </>
+      )}
+      {recording.kind === "open" ? (
+        <VoiceMemoRecorder
+          intakeId={view.intakeId}
+          maxSeconds={recording.maxSeconds}
+        />
+      ) : null}
+      {recording.kind === "not-configured" ? (
+        <Text tone="muted">{VOICE_MEMO_NOT_CONFIGURED}</Text>
+      ) : null}
+      {recording.kind === "not-editable" && memo === null ? (
+        <Text tone="muted">No voice memo was added to this Intake.</Text>
+      ) : null}
+    </Stack>
+  );
+}
+
+// MVP-001 S5: the Intake's attorney selections, in order, and the way to the
+// directory while the Intake can still be used.
+function ReferralSection({
+  view,
+  requests,
+  directoryHref,
+}: {
+  readonly view: IntakeReferralsView;
+  readonly requests: IntakeRequestsView;
+  // DEV-001: the directory filtered for this matter, when it could be built.
+  readonly directoryHref: string;
+}) {
+  if (view.status !== "ready") {
+    return view.status === "unavailable" ? (
+      <Alert tone="error" title="Attorney selections unavailable" role="alert">
+        Your attorney selections could not be shown right now. Please try again
+        later.
+      </Alert>
+    ) : null;
+  }
+  if (view.attempts.length === 0 && !view.canSelect) {
+    return null;
+  }
+  return (
+    <Stack>
+      <Heading as="h2" size="md">
+        Attorney selections
+      </Heading>
+      <Text tone="muted">{ATTEMPTS_NOTE}</Text>
+      {view.attempts.length === 0 ? (
+        <Text>{NO_ATTEMPTS}</Text>
+      ) : (
+        <Table id="client-intake-referrals" caption="Your attorney selections">
+          <thead>
+            <tr>
+              <th scope="col">Selection</th>
+              <th scope="col">Attorney</th>
+              <th scope="col">How soon</th>
+              <th scope="col">Selected</th>
+              <th scope="col">Outcome</th>
+              <th scope="col">Request</th>
+            </tr>
+          </thead>
+          <tbody>
+            {view.attempts.map((attempt) => (
+              <tr key={attempt.ordinal}>
+                <th scope="row">{attempt.ordinal}</th>
+                <td>{attempt.attorneyName ?? "Not shown"}</td>
+                <td>
+                  {attempt.path === null
+                    ? "Not shown"
+                    : ATTEMPT_PATH_LABELS[attempt.path]}
+                </td>
+                <td>{utcText(attempt.createdAt)}</td>
+                <td>
+                  {attempt.outcomeRecorded ? OUTCOME_RECORDED : NO_OUTCOME}
+                </td>
+                <td>
+                  <AttemptRequest
+                    requests={requests}
+                    ordinal={attempt.ordinal}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      )}
+      {view.canSelect ? (
+        <Cluster>
+          <ButtonLink variant="secondary" href={directoryHref}>
+            Find an attorney
+          </ButtonLink>
+        </Cluster>
+      ) : null}
+    </Stack>
+  );
+}
+
+// MVP-001 S6: the Request made from one attempt (its state and a link), the
+// way to request one while that is still possible, or nothing.
+function AttemptRequest({
+  requests,
+  ordinal,
+}: {
+  readonly requests: IntakeRequestsView;
+  readonly ordinal: number;
+}) {
+  if (requests.status !== "ready") {
+    return <>Not shown</>;
+  }
+  const entry = requests.attempts.find((item) => item.ordinal === ordinal);
+  if (entry === undefined) {
+    return <>Not shown</>;
+  }
+  if (entry.requestId !== null && entry.displayState !== null) {
+    return (
+      <ButtonLink variant="tertiary" href={requestPathFor(entry.requestId)}>
+        {REQUEST_STATE_LABELS[entry.displayState].label}
+      </ButtonLink>
+    );
+  }
+  if (entry.requestable) {
+    return (
+      <ButtonLink
+        variant="tertiary"
+        href={requestReviewPathFor(entry.referralId)}
+      >
+        Request a consultation
+      </ButtonLink>
+    );
+  }
+  return <>No request</>;
+}
+
+// MVP-001 S3 part 2: the presented suggestions, newest first, each with its
+// decision; an undecided one of a draft offers the two decision forms.
+function SuggestionList({
+  intakeId,
+  suggestions,
+}: {
+  readonly intakeId: string;
+  readonly suggestions: readonly SuggestionView[];
+}) {
+  if (suggestions.length === 0) {
+    return null;
+  }
+  return (
+    <Stack>
+      {suggestions.map((suggestion) => {
+        const status = SUGGESTION_STATUS_LABELS[suggestion.status];
+        return (
+          <Stack key={suggestion.id}>
+            <Cluster>
+              <ClientPill tone={status.tone}>{status.label}</ClientPill>
+              {suggestion.current ? null : (
+                <Text tone="muted">Made from an earlier saved version.</Text>
+              )}
+            </Cluster>
+            <Text>{suggestionText(suggestion.type, suggestion.names)}</Text>
+            {suggestion.decidable ? (
+              <SuggestionDecisionForms
+                intakeId={intakeId}
+                suggestionId={suggestion.id}
+              />
+            ) : null}
+          </Stack>
+        );
+      })}
+    </Stack>
+  );
+}
+
+// DEV-001 (journey fixes, L9): the public directory filtered for this matter:
+// its one stated (or suggested) jurisdiction and its saved category, matched
+// by name against the directory's own listed choices (public reads only);
+// without a single match the unfiltered directory.
+async function directoryHrefFor(view: {
+  readonly jurisdiction: JurisdictionStatement;
+  readonly suggestedJurisdictions: readonly string[];
+  readonly routing: RoutingCategory;
+}): Promise<string> {
+  const directory = await resolveDirectory(
+    DISCOVERY_SOURCES,
+    discoveryQueryOf({}),
+  );
+  if (directory.status !== "ready") {
+    return "/find-an-attorney";
+  }
+  const stated =
+    view.jurisdiction.kind === "stated"
+      ? view.jurisdiction.names
+      : view.suggestedJurisdictions;
+  const jurisdiction =
+    stated.length === 1
+      ? directory.jurisdictions.find((option) => option.name === stated[0])
+      : directory.jurisdictions.length === 1
+        ? directory.jurisdictions[0]
+        : undefined;
+  if (jurisdiction === undefined) {
+    return "/find-an-attorney";
+  }
+  const routing = view.routing;
+  const area =
+    routing.kind === "category"
+      ? directory.practiceAreas.find((option) => option.name === routing.name)
+      : undefined;
+  return area === undefined
+    ? `/find-an-attorney?jurisdiction=${jurisdiction.id}&availability=any`
+    : `/find-an-attorney?jurisdiction=${jurisdiction.id}&practice_area=${area.id}&availability=any`;
+}
 
 export default async function ClientIntakePage({
   params,
   searchParams,
 }: {
   readonly params: Promise<{ readonly intake: string }>;
-  readonly searchParams: Promise<{ readonly questions?: string | string[] }>;
+  readonly searchParams: Promise<
+    { readonly questions?: string | string[] } & IntakeContinuationValues
+  >;
 }) {
   // Access belongs to each request on the server; never prerender or cache it.
   await connection();
+  const shell = await getShellView(SUPABASE_SERVER_SESSION_SOURCE);
   const { intake } = await params;
   const { questions } = await searchParams;
+  // DEV-001 (journey fixes): the attorney selection this matter was started
+  // for (checked and rebuilt; anything else is none).
+  const continuation = intakeContinuationOf(await searchParams);
   const view = await resolveIntake(
     CLIENT_INTAKE_SOURCES,
     intake,
     questions === "current",
   );
+  // DEV-001 hosted E2E r116 R11: an Intake that is not the caller's (or a
+  // malformed id) is a real 404, as on the other record pages.
+  if (view.status === "not-found") {
+    notFound();
+  }
   if (view.status === "ready") {
     const state = INTAKE_STATE_LABELS[view.state];
+    const memo = await resolveVoiceMemo(VOICE_MEMO_SOURCES, intake);
+    if (memo.status === "unavailable") {
+      await logRequestEvent("warn", "client_intake.view_unavailable", {
+        route: "/client/intakes/[intake]",
+        operation: "resolveVoiceMemo",
+        outcome: memo.status,
+      });
+    }
+    const referrals = await resolveIntakeReferrals(DISCOVERY_SOURCES, intake);
+    if (referrals.status === "unavailable") {
+      await logRequestEvent("warn", "client_intake.view_unavailable", {
+        route: "/client/intakes/[intake]",
+        operation: "resolveIntakeReferrals",
+        outcome: referrals.status,
+      });
+    }
+    const requests = await resolveIntakeRequests(REQUEST_SOURCES, intake);
+    if (requests.status === "unavailable") {
+      await logRequestEvent("warn", "client_intake.view_unavailable", {
+        route: "/client/intakes/[intake]",
+        operation: "resolveIntakeRequests",
+        outcome: requests.status,
+      });
+    }
     return (
-      <IntakeFrame title="Your Intake">
+      <IntakeFrame session={shell.session} title="Your legal matter">
         <Cluster>
-          <Status tone={state.tone}>{state.label}</Status>
+          <ClientPill tone={state.tone}>{state.label}</ClientPill>
           <Text tone="muted">
             {view.lastSavedAt === null
               ? "Nothing saved yet."
@@ -146,6 +499,11 @@ export default async function ClientIntakePage({
                 until you save, and your earlier versions are kept.
               </Alert>
             ) : null}
+            {view.prefilled.length > 0 ? (
+              <Alert tone="information" title="Filled in from a suggestion">
+                {PREFILL_NOTE}
+              </Alert>
+            ) : null}
             <IntakeForm
               intakeId={view.intakeId}
               latestRevision={view.latestRevision}
@@ -159,6 +517,29 @@ export default async function ClientIntakePage({
                 latestRevision={view.latestRevision}
               />
             ) : null}
+            <Heading as="h2" size="md">
+              Category
+            </Heading>
+            <Text>{routingText(view.routing)}</Text>
+            <Heading as="h2" size="md">
+              Suggestions (optional)
+            </Heading>
+            <Text tone="muted">{AI_SUGGESTION_NOTE}</Text>
+            <SuggestionList
+              intakeId={view.intakeId}
+              suggestions={view.suggestions}
+            />
+            {view.canRequestSuggestions && view.latestRevision !== null ? (
+              <SuggestionRequestForm
+                intakeId={view.intakeId}
+                latestRevision={view.latestRevision}
+              />
+            ) : (
+              <Text tone="muted">
+                Save your answers first; suggestions are made from your saved
+                answers.
+              </Text>
+            )}
           </>
         ) : (
           <>
@@ -195,48 +576,104 @@ export default async function ClientIntakePage({
                 : jurisdictionSuggestion(view.jurisdiction)}{" "}
               {SUGGESTION_NOTE}
             </Alert>
+            <Heading as="h2" size="md">
+              Category
+            </Heading>
+            <Text>{routingText(view.routing)}</Text>
+            {view.suggestions.length === 0 ? null : (
+              <>
+                <Heading as="h2" size="md">
+                  Suggestions
+                </Heading>
+                <SuggestionList
+                  intakeId={view.intakeId}
+                  suggestions={view.suggestions}
+                />
+              </>
+            )}
+            {view.changes.length === 0 ? null : (
+              <>
+                <Heading as="h2" size="md">
+                  Changes after submission
+                </Heading>
+                <Text tone="muted">{CHANGE_NOTE}</Text>
+                {view.changes.map((change) => (
+                  <IntakeChangeForm
+                    key={change}
+                    intakeId={view.intakeId}
+                    change={change}
+                  />
+                ))}
+              </>
+            )}
           </>
         )}
+        {continuation === null ? null : referrals.status === "ready" &&
+          referrals.canSelect ? (
+          <Alert tone="success" title="Your legal matter is ready">
+            Continue with the attorney you chose; your request is reviewed next.{" "}
+            <a className="cx-link" href={selectionPath(continuation)}>
+              Continue with your selected attorney
+            </a>
+          </Alert>
+        ) : (
+          <Alert tone="information" title="Then continue with your attorney">
+            Answer the questions and submit this legal matter; you can then
+            continue with the attorney you chose.
+          </Alert>
+        )}
+        <ReferralSection
+          view={referrals}
+          requests={requests}
+          directoryHref={await directoryHrefFor(view)}
+        />
+        <VoiceMemoSection view={memo} />
         {view.closable ? <CloseIntakeForm intakeId={view.intakeId} /> : null}
-        {BACK}
-      </IntakeFrame>
-    );
-  }
-  if (view.status === "not-found") {
-    return (
-      <IntakeFrame title="Intake not found">
-        <Text>We could not find that Intake in your workspace.</Text>
-        {BACK}
       </IntakeFrame>
     );
   }
   if (view.status === "sign-in-required") {
     return (
-      <IntakeFrame title="Sign in to continue">
-        <Text>Sign in to see your Intake.</Text>
-        <Cluster>
-          <ButtonLink variant="primary" href="/sign-in">
+      <SitePage session={shell.session} signOut={signOut}>
+        <ClientGate heading="Sign in to continue">
+          <p className="sm muted">Sign in to see your Intake.</p>
+          <a
+            className="btn btn-ink"
+            href={`/sign-in?continuation=%2Fclient%2Fintakes%2F${encodeURIComponent(intake)}`}
+          >
             Sign in
-          </ButtonLink>
-        </Cluster>
-      </IntakeFrame>
+          </a>
+        </ClientGate>
+      </SitePage>
     );
   }
   if (view.status === "denied") {
     return (
-      <IntakeFrame title="Client workspace unavailable">
-        <Alert tone="error" title="Not available for this account" role="alert">
-          The client workspace is available to signed-in client accounts.
-        </Alert>
-      </IntakeFrame>
+      <SitePage session={shell.session} signOut={signOut}>
+        <ClientGate heading="Client workspace unavailable">
+          <Alert
+            tone="error"
+            title="Not available for this account"
+            role="alert"
+          >
+            The client workspace is available to signed-in client accounts.
+          </Alert>
+        </ClientGate>
+      </SitePage>
     );
   }
+  await logRequestEvent("warn", "client_intake.view_unavailable", {
+    route: "/client/intakes/[intake]",
+    outcome: view.status,
+  });
   return (
-    <IntakeFrame title="Intake unavailable">
-      <Alert tone="error" title="Something went wrong" role="alert">
-        Your Intake could not be shown. Please try again later.
-      </Alert>
-      {BACK}
-    </IntakeFrame>
+    <SitePage session={shell.session} signOut={signOut}>
+      <ClientGate heading="Legal matter unavailable">
+        <Alert tone="error" title="Something went wrong" role="alert">
+          Your Intake could not be shown. Please try again later.
+        </Alert>
+        {ALL_MATTERS}
+      </ClientGate>
+    </SitePage>
   );
 }

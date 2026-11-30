@@ -257,6 +257,19 @@ const malformedReads = [
 
 // A recovery request port answering one fixed way, recording what it is
 // asked and how often it is built.
+// MVP-001 S2: an authentication-abuse control stand-in that allows every
+// request, so the P2-008 behaviour is tested here unchanged. Every other
+// abuse-control branch is tested in authentication-abuse.test.mjs.
+function allowingControl() {
+  return Object.freeze({
+    reserve: async () => "allow",
+    recordFailure: async () => "recorded",
+    recordSuccess: async () => "recorded",
+    reportUnavailable: async () => {},
+    reportSuspicious: async () => {},
+  });
+}
+
 function stubRequest(answer) {
   const calls = [];
   let built = 0;
@@ -268,6 +281,7 @@ function stubRequest(answer) {
       }
       return answer;
     },
+    abuseControl: allowingControl(),
   };
   return {
     calls,
@@ -1465,7 +1479,12 @@ function serverClient(provider, request) {
 // The request port as the request action builds it over one request (test
 // 26 holds the two together), with configured standing in for the server's
 // configured origin.
-function requestSource(provider, request, configured) {
+function requestSource(
+  provider,
+  request,
+  configured,
+  control = allowingControl(),
+) {
   return async () => {
     const redirectTo = recoveryRedirectFor(configured);
     if (redirectTo === null) {
@@ -1476,6 +1495,7 @@ function requestSource(provider, request, configured) {
       requestRecoveryEmail: async (email) => {
         await client.auth.resetPasswordForEmail(email, { redirectTo });
       },
+      abuseControl: control,
     });
   };
 }
@@ -2100,11 +2120,24 @@ test("26. the model runs the real adapter's cookie methods and the actions' exac
   ]) {
     assert.ok(completion.includes(constant), constant);
   }
-  // The request port is the action's port, over the configured origin.
+  // The request port is the action's port, over the configured origin,
+  // with (MVP-001 S2) only the server-only abuse control standing in.
   const request = codeOf(read("app/forgot-password/actions.ts"));
   assert.equal(
     portIn(codeOf(requestSource.toString()), "\n    });\n  };"),
-    portIn(request, "\n  } satisfies RecoveryRequestProvider);"),
+    portIn(
+      request.replace(
+        'abuseControl: createAuthenticationAbuseControl("recovery"),',
+        "abuseControl: control,",
+      ),
+      "\n  } satisfies RecoveryRequestProvider);",
+    ),
+  );
+  assert.equal(
+    request.match(
+      /\n {4}abuseControl: createAuthenticationAbuseControl\("recovery"\),\n {2}\} satisfies RecoveryRequestProvider\);/g,
+    )?.length,
+    1,
   );
   assert.match(
     request,
@@ -2120,10 +2153,14 @@ test("27. the request action is POST-only, reads only the trusted origin, and se
   const source = read("app/forgot-password/actions.ts");
   const code = codeOf(source);
   assert.match(source, /^"use server";\n/);
+  // MVP-001 S2 adds only the server-only authentication-abuse control,
+  // built once, for the recovery purpose (pinned in test 26).
   assert.deepEqual(importsOf(source), [
     "../../src/application/account-recovery.ts",
+    "../../src/infrastructure/identity/authentication-abuse-control.ts",
     "../../src/infrastructure/identity/supabase-server.ts",
   ]);
+  assert.equal(code.match(/createAuthenticationAbuseControl\(/g)?.length, 1);
   assert.deepEqual(
     [...code.matchAll(/\bexport\b[^\n]*/g)].map((match) => match[0]),
     ["export async function requestRecovery("],
@@ -2208,6 +2245,7 @@ test("29. the recovery page renders only: the code goes only into its own hidden
     "../../src/application/account-recovery.ts",
     "../../src/application/form-operation.ts",
     "../../src/presentation/design-system.tsx",
+    "../../src/presentation/auth-frame.tsx",
     "./actions.ts",
   ]);
   assert.match(source, /^import \{ use, useActionState \} from "react";$/m);
@@ -2238,10 +2276,12 @@ test("29. the recovery page renders only: the code goes only into its own hidden
     code,
     /exchangeCodeForSession|exchangeCode|updateUser|updatePassword|signOut|resetPasswordForEmail|getClaims|createSupabaseServerClient|\bcookies\b|\bheaders\b|\bfetch\s*\(|useEffect|useLayoutEffect|useRouter|\bwindow\b|\bdocument\b|location|history|localStorage|sessionStorage|indexedDB|redirect|navigate|\bconsole\b|dangerouslySetInnerHTML|\bmethod=|\bonSubmit\b|\bon[A-Z]\w*=|\bdefaultValue\b|\bkey=|\bsrc=|\baction="/,
   );
-  // The page asks not to be indexed or archived and sends no referrer.
+  // The page asks not to be indexed or archived and sends at most its origin
+  // as referrer (MVP-001 S1: strict-origin, so the recovery code never leaves
+  // in a Referer and a post still carries a real Origin).
   assert.deepEqual(code.match(/<meta [^>]*\/>/g), [
     '<meta name="robots" content="noindex, nofollow, noarchive" />',
-    '<meta name="referrer" content="no-referrer" />',
+    '<meta name="referrer" content="strict-origin" />',
   ]);
   // Every component comes from the design system; its only native elements
   // are the two meta tags, the form, and the hidden field. No class, style,
@@ -2259,7 +2299,12 @@ test("29. the recovery page renders only: the code goes only into its own hidden
       [...code.matchAll(/(?<![\w$])<([A-Z]\w*)/g)].map((match) => match[1]),
     ),
   ].sort();
-  assert.deepEqual(used, imported);
+  // DEV-001: the owner's UI/UX design frames the page in the shared auth
+  // frame (public header, account card, plain statements); every other
+  // component still comes from the design system, and the frame wraps
+  // the page exactly once.
+  assert.deepEqual(used, [...imported, "AuthFrame"].sort());
+  assert.equal(code.match(/<AuthFrame>/g)?.length, 1);
   assert.deepEqual(
     [
       ...new Set(
@@ -2344,6 +2389,8 @@ test("30. the request page is an accessible design-system form whose copy never 
     "../../src/application/account-recovery.ts",
     "../../src/application/form-operation.ts",
     "../../src/presentation/design-system.tsx",
+    "../../src/presentation/auth-frame.tsx",
+    "../../src/presentation/form-entries.ts",
     "./actions.ts",
   ]);
   assert.match(
@@ -2352,9 +2399,15 @@ test("30. the request page is an accessible design-system form whose copy never 
   );
   assert.equal(code.match(/\brequestRecovery\b/g)?.length, 2);
   assert.equal(code.match(/<form\b[^>]*>/g)?.length, 1);
-  assert.match(code, /<form action=\{formAction\}>/);
+  // MVP-001 D-2: the one form also keeps the typed email address when React
+  // resets it after a submission. That exact handler, naming only the email
+  // field, is the one event handler admitted; every other handler, value,
+  // and default value is still refused below.
+  const keptForm =
+    '<form action={formAction} onReset={keepEntries(["email"])}>';
+  assert.equal(code.split(keptForm).length, 2);
   assert.doesNotMatch(
-    code,
+    code.replace(keptForm, "<form action={formAction}>"),
     /\bmethod=|\bonSubmit\b|\bon[A-Z]\w*=|\bfetch\s*\(|localStorage|sessionStorage|document\.cookie|indexedDB|useEffect|\bdefaultValue\b|\bvalue=|dangerouslySetInnerHTML|searchParams|resetPasswordForEmail|createSupabaseServerClient/,
   );
   assert.match(
@@ -2402,7 +2455,12 @@ test("30. the request page is an accessible design-system form whose copy never 
   const used = [
     ...new Set([...code.matchAll(/<([A-Z]\w*)/g)].map((match) => match[1])),
   ].sort();
-  assert.deepEqual(used, imported);
+  // DEV-001: the owner's UI/UX design frames the page in the shared auth
+  // frame (public header, account card, plain statements); every other
+  // component still comes from the design system, and the frame wraps
+  // the page exactly once.
+  assert.deepEqual(used, [...imported, "AuthFrame"].sort());
+  assert.equal(code.match(/<AuthFrame>/g)?.length, 1);
   assert.deepEqual(
     [...new Set([...code.matchAll(/<([a-z]\w*)/g)].map((match) => match[1]))],
     ["form"],
@@ -2429,14 +2487,30 @@ test("30. the request page is an accessible design-system form whose copy never 
 
 test("31. the sign-in page gains one fixed, keyboard-reachable recovery link and nothing else", () => {
   const code = codeOf(read("app/sign-in/page.tsx"));
+  // DEV-001 pass 7 (PASS6-SPEC §4 row 28; Auth.dc.html): the recovery link
+  // sits beside the password label as the design's text link, and the
+  // full-width Sign in follows the fields.
   assert.match(
     code,
-    /<Button variant="primary" type="submit" disabled=\{pending\}>\n\s+Sign in\n\s+<\/Button>\n\s+<ButtonLink variant="tertiary" href="\/forgot-password">\n\s+Forgot password\?\n\s+<\/ButtonLink>\n\s+<ButtonLink variant="secondary" href="\/sign-up">/,
+    /labelAside=\{\n\s+<TextLink href="\/forgot-password" size="xs">\n\s+Forgot password\?\n\s+<\/TextLink>\n\s+\}/,
+  );
+  assert.match(
+    code,
+    /<Button variant="primary" type="submit" disabled=\{pending\} block>\n\s+Sign in\n\s+<\/Button>/,
   );
   assert.equal(code.match(/href="\/forgot-password"/g)?.length, 1);
+  // MVP-001 S1: no account-creation link while registration was refused.
+  // DEV-001 pass 7: registration is open (the sign-up page), so the design's
+  // sign-up question links one of the two fixed sign-up paths, from the
+  // fixed copy of the checked continuation; the recovery link is the one
+  // literal address.
   assert.deepEqual(
     [...code.matchAll(/\bhref="([^"]*)"/g)].map((match) => match[1]),
-    ["/forgot-password", "/sign-up", "/"],
+    ["/forgot-password"],
+  );
+  assert.deepEqual(
+    [...code.matchAll(/\bhref=\{([^}]*)\}/g)].map((match) => match[1]),
+    ["entry.switchHref"],
   );
   // Sign-in itself is untouched: one form, submitted through the same action.
   assert.equal(code.match(/<form\b[^>]*>/g)?.length, 1);
@@ -2456,10 +2530,103 @@ test("32. recovery adds exactly two routes, no route handler, and leaves signup 
     "app/reset-password/actions.ts",
     "app/reset-password/page.tsx",
   ]);
+  // MVP-001 S2: the protected operational job worker route is the one other
+  // route handler, admitted by its exact path; it knows nothing of recovery.
+  // MVP-001 S7: and the Stripe webhook route, admitted by its exact path; it
+  // too knows nothing of recovery and imports only the webhook adapter.
+  // MVP-001 S9: and the Daily webhook route, admitted by its exact path; it
+  // too knows nothing of recovery and imports only its webhook adapter.
+  // MVP-001 S10: and the Resend webhook route, admitted by its exact path; it
+  // too knows nothing of recovery and imports only its webhook adapter.
+  // DEV-001: website & appearance studio: and the published stylesheet and
+  // appearance image routes, admitted by their exact paths; they too know
+  // nothing of recovery and import only the appearance adapter, the request
+  // logger and the appearance delivery module. DEV-001: website &
+  // appearance studio: and the studio preview's draft stylesheet and editor
+  // status routes, admitted by their exact paths; they too know nothing of
+  // recovery and import only the appearance adapter and the appearance
+  // delivery module.
+  // DEV-001: AUT-1 S2: and the gated build-info route, admitted by its exact
+  // path; it reads only the build output file and imports only the build
+  // commit reader and the environment configuration reader.
+  // DEV-001 pass 5 (Feature 4): and the attorney profile photo route,
+  // admitted by its exact path; it too knows nothing of recovery and imports
+  // only the request logger, the photo adapter and the photo delivery module.
   assert.deepEqual(
     filesIn("app/").filter((path) => /(?:^|\/)route\.[jt]sx?$/.test(path)),
-    ["app/auth/confirm/route.ts"],
+    [
+      "app/api/jobs/run/route.ts",
+      "app/api/media/daily/route.ts",
+      "app/api/notifications/resend/route.ts",
+      "app/api/payments/stripe/route.ts",
+      "app/appearance/assets/[asset]/route.ts",
+      "app/appearance/draft.css/route.ts",
+      "app/appearance/editor/route.ts",
+      "app/appearance/theme.css/route.ts",
+      "app/attorneys/[attorney]/photo/[asset]/route.ts",
+      "app/auth/confirm/route.ts",
+      "app/build-info/route.ts",
+    ],
   );
+  for (const route of [
+    "app/api/jobs/run/route.ts",
+    "app/api/media/daily/route.ts",
+    "app/api/notifications/resend/route.ts",
+    "app/api/payments/stripe/route.ts",
+    "app/appearance/assets/[asset]/route.ts",
+    "app/appearance/draft.css/route.ts",
+    "app/appearance/editor/route.ts",
+    "app/appearance/theme.css/route.ts",
+    "app/attorneys/[attorney]/photo/[asset]/route.ts",
+  ]) {
+    assert.doesNotMatch(
+      codeOf(read(route)),
+      /recovery|reset-password|forgot-password|exchangeCodeForSession|updateUser|verifyOtp|\.auth\./i,
+      route,
+    );
+  }
+  assert.deepEqual(importsOf(read("app/api/payments/stripe/route.ts")), [
+    "../../../../src/infrastructure/payments/stripe-webhook.ts",
+  ]);
+  assert.deepEqual(importsOf(read("app/api/media/daily/route.ts")), [
+    "../../../../src/infrastructure/media/daily-webhook.ts",
+  ]);
+  assert.deepEqual(importsOf(read("app/api/notifications/resend/route.ts")), [
+    "../../../../src/infrastructure/notifications/resend-webhook.ts",
+  ]);
+  // DEV-001: website & appearance studio.
+  assert.deepEqual(importsOf(read("app/appearance/theme.css/route.ts")), [
+    "../../../src/infrastructure/appearance/appearance-adapter.ts",
+    "../../../src/infrastructure/observability/request-log.ts",
+    "../../../src/presentation/appearance/delivery.ts",
+  ]);
+  assert.deepEqual(importsOf(read("app/appearance/assets/[asset]/route.ts")), [
+    "../../../../src/infrastructure/appearance/appearance-adapter.ts",
+    "../../../../src/infrastructure/observability/request-log.ts",
+    "../../../../src/presentation/appearance/delivery.ts",
+  ]);
+  // DEV-001 pass 5 (Feature 4).
+  assert.deepEqual(
+    importsOf(read("app/attorneys/[attorney]/photo/[asset]/route.ts")),
+    [
+      "../../../../../src/infrastructure/observability/request-log.ts",
+      "../../../../../src/infrastructure/professional/attorney-photo-adapter.ts",
+      "../../../../../src/presentation/attorney-photo-delivery.ts",
+    ],
+  );
+  for (const route of [
+    "app/appearance/draft.css/route.ts",
+    "app/appearance/editor/route.ts",
+  ]) {
+    assert.deepEqual(
+      importsOf(read(route)),
+      [
+        "../../../src/infrastructure/appearance/appearance-adapter.ts",
+        "../../../src/presentation/appearance/delivery.ts",
+      ],
+      route,
+    );
+  }
   // The signup confirmation handler still verifies only signup links and
   // knows nothing of recovery.
   const confirmation = codeOf(read("app/auth/confirm/route.ts"));
@@ -2479,10 +2646,21 @@ test("32. recovery adds exactly two routes, no route handler, and leaves signup 
   for (const file of sources) {
     const code = codeOf(read(file));
     if (/\/forgot-password\b/.test(code)) {
-      assert.ok(
-        ["app/sign-in/page.tsx", "app/reset-password/page.tsx"].includes(file),
-        file,
-      );
+      // DEV-001 pass 10: Account security's "Send reset link" reaches the
+      // request route's own action by its one import and nothing else (no
+      // link to the route); it posts only the signed-in email address.
+      if (file === "app/client/settings/security/forms.tsx") {
+        assert.deepEqual(code.match(/[^\n]*\/forgot-password\b[^\n]*/g), [
+          'import { requestRecovery } from "../../../forgot-password/actions.ts";',
+        ]);
+      } else {
+        assert.ok(
+          ["app/sign-in/page.tsx", "app/reset-password/page.tsx"].includes(
+            file,
+          ),
+          file,
+        );
+      }
     }
     if (/\/reset-password\b/.test(code)) {
       assert.equal(file, "src/application/account-recovery.ts");
@@ -2513,7 +2691,13 @@ test("32. recovery adds exactly two routes, no route handler, and leaves signup 
 test("33. the application boundary is provider-neutral, holds no state, and decides no business question", () => {
   const source = read("src/application/account-recovery.ts");
   const code = codeOf(source);
-  assert.deepEqual(importsOf(source), ["./form-operation.ts", "./session.ts"]);
+  // MVP-001 S2 adds exactly the provider-neutral authentication-abuse
+  // module (held to the same bans in authentication-abuse.test.mjs).
+  assert.deepEqual(importsOf(source), [
+    "./authentication-abuse-control.ts",
+    "./form-operation.ts",
+    "./session.ts",
+  ]);
   assert.doesNotMatch(
     code,
     /\bimport\s*\(|\brequire\s*\(|next|react|supabase|postgres|\bprocess\b|\bconsole\b|\bfetch\s*\(|cookie|header|localStorage|sessionStorage|globalThis|\bwindow\b|\bdocument\b|Math\.random|\bDate\b|\bjwt\b|access_?token|refresh_?token/i,
@@ -2553,6 +2737,19 @@ test("33. the application boundary is provider-neutral, holds no state, and deci
   assert.equal(code.match(/\bexport\b/g)?.length, 18);
   // Each operation asks its provider through the port only once per attempt.
   assert.equal(code.match(/provider\.requestRecoveryEmail\(/g)?.length, 1);
+  // MVP-001 S2: a valid request is reserved exactly once, under the owner's
+  // recovery policy, before the provider is asked. A throttle gets the
+  // neutral result without asking it; anything but an allow is refused.
+  assert.equal(code.match(/\bprotectAttempt\(/g)?.length, 1);
+  assert.match(
+    code,
+    /const protection = await protectAttempt\(\n {4}abuseControlIn\(provider\),\n {4}validation\.value\.email,\n {4}RECOVERY_UNAVAILABLE_POLICY,\n {2}\);\n {2}if \(protection === "throttle"\) \{\n {4}return SUBMITTED;\n {2}\}\n {2}if \(protection !== "allow"\) \{\n {4}return REQUEST_UNAVAILABLE;\n {2}\}\n {2}try \{\n {4}await provider\.requestRecoveryEmail\(validation\.value\.email\);/,
+  );
+  assert.equal(code.match(/\bRECOVERY_UNAVAILABLE_POLICY\b/g)?.length, 2);
+  assert.doesNotMatch(
+    code,
+    /SIGN_IN_UNAVAILABLE_POLICY|recordFailure|recordSuccess/,
+  );
   assert.equal(code.match(/provider\.exchangeCode\(/g)?.length, 1);
   assert.equal(code.match(/provider\.updatePassword\(/g)?.length, 1);
 });

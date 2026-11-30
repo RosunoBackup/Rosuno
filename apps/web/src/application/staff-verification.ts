@@ -87,6 +87,27 @@ import {
   type ProfileState,
   type SubjectKind,
 } from "./professional-records.ts";
+import {
+  bindEnvironment,
+  type EnvironmentBinding,
+  type EnvironmentConfiguration,
+} from "./environment-binding.ts";
+import {
+  artifactTypeOf,
+  BEGIN_ARTIFACT_OUTCOMES,
+  bytesOf,
+  digestOf,
+  RESOURCE_BYTE_CEILING,
+  resourceOutcomeOf,
+  signedAccess,
+  storeAndComplete,
+  uploadFieldOf,
+  type ArtifactType,
+  type ContentDigest,
+  type ProtectedStorage,
+  type ResourceCalls,
+} from "./protected-resources.ts";
+import type { StepUpRequired } from "./session-assurance.ts";
 import type { ServerSessionSource } from "./session.ts";
 
 export const STAFF_PROFILE_COLUMNS = "id, user_id, staff_state";
@@ -104,14 +125,43 @@ export type StaffReads = {
   readonly holdsVerificationScope: (
     jurisdictionId: string | null,
   ) => Promise<ScopeAnswer>;
-  readonly attorneyProfiles: () => Promise<RowsResult>;
+  // The review queue, one page at a time (MVP-001 D-4). Each paged read
+  // leaves out removed profiles, the caller's own attorney profile, and
+  // anything but pending requests in the database itself, so a page is never
+  // shortened afterwards.
+  // DEV-001 (journey fixes, S-APP-1): optionally one profile stage and a
+  // name fragment, both applied in the database before the page is cut.
+  readonly queueProfiles: (
+    excludedAttorneyId: string | null,
+    offset: number,
+    count: number,
+    filter?: QueueFilter,
+  ) => Promise<RowsResult>;
+  readonly queueLicenses: (
+    excludedAttorneyId: string | null,
+    offset: number,
+    count: number,
+  ) => Promise<RowsResult>;
+  readonly queueRequests: (
+    excludedAttorneyId: string | null,
+    offset: number,
+    count: number,
+  ) => Promise<RowsResult>;
+  // The license claims and pending practice-area requests of the attorneys
+  // one queue page shows, read within an explicit row count.
+  readonly licensesOfAttorneys: (
+    attorneyIds: readonly string[],
+    count: number,
+  ) => Promise<RowsResult>;
+  readonly requestsOfAttorneys: (
+    attorneyIds: readonly string[],
+    count: number,
+  ) => Promise<RowsResult>;
   readonly attorneyProfileById: (attorneyId: string) => Promise<RowsResult>;
   readonly licensesOf: (attorneyId: string) => Promise<RowsResult>;
   readonly insuranceOf: (attorneyId: string) => Promise<RowsResult>;
   readonly disciplineOf: (attorneyId: string) => Promise<RowsResult>;
   readonly authorisationsOf: (attorneyId: string) => Promise<RowsResult>;
-  readonly pendingAuthorisations: () => Promise<RowsResult>;
-  readonly visibleLicenses: () => Promise<RowsResult>;
   readonly recordById: (
     kind: SubjectKind,
     recordId: string,
@@ -125,6 +175,9 @@ export type StaffReads = {
   ) => Promise<RowsResult>;
   readonly evaluationsOf: (attorneyId: string) => Promise<RowsResult>;
   readonly practiceAreas: () => Promise<RowsResult>;
+  // The database's own environment record (PS-A2 section 5), read through
+  // the caller's session.
+  readonly environmentIdentity: () => Promise<RowsResult>;
 };
 
 // The source-grounded evidence a reviewer submits. The evidence row's id,
@@ -162,8 +215,8 @@ export type ReviewTransition = {
   readonly to: "approved" | "applicant" | "suspended";
 };
 
+// The database generates the evidence id (PS section 2.2; MVP-001 S1 SCH-1).
 export type FindingWrite = {
-  readonly evidenceId: string;
   readonly subjectKind: SubjectKind;
   readonly subjectId: string;
   // The record's updated_at exactly as read.
@@ -174,9 +227,8 @@ export type FindingWrite = {
   readonly resolvedAt: string | null;
 };
 
+// The database generates the discipline record and evidence ids (SCH-1).
 export type DisciplineWrite = {
-  readonly disciplineId: string;
-  readonly evidenceId: string;
   readonly attorneyId: string;
   readonly record: DisciplineInsert;
   readonly evidence: EvidenceFields;
@@ -207,7 +259,8 @@ export type StaffWrites = {
     message: string | null,
     note: string | null,
   ) => Promise<WriteAnswer>;
-  // One evaluation row as the assessment builds it, with its new id.
+  // One evaluation row as the assessment builds it; the database generates
+  // its id (SCH-1).
   readonly recordEvaluation: (
     row: Readonly<Record<string, unknown>>,
   ) => Promise<WriteAnswer>;
@@ -257,9 +310,15 @@ export type StaffSources = {
   readonly provisioning: () => Promise<StaffProvisioning | null>;
   readonly writes: () => Promise<StaffWrites | null>;
   readonly clock: () => number;
-  // A new record id generated on the server for each insert, so a repeated
-  // call can never create a second record.
-  readonly newId: () => string;
+  // The server-side environment configuration compared with the database's
+  // own environment record before any policy-driven step (PS-A2 section 6).
+  readonly environment: () => EnvironmentConfiguration;
+  // MVP-001 S3: the request-scoped resource functions (verification artifact
+  // start, completion, and access authorization), the server-only storage
+  // port, and the content digest.
+  readonly resources: () => Promise<ResourceCalls | null>;
+  readonly storage: () => Promise<ProtectedStorage | null>;
+  readonly digest: ContentDigest;
 };
 
 // ---------------------------------------------------------------------------
@@ -421,6 +480,11 @@ export type QueueEntry = {
   readonly stage: ProfileState | null;
   readonly pendingRequests: number;
   readonly licenseClaims: number;
+  // DEV-001 pass 11 (PASS3 S-APP-3): for a profile under review, the
+  // profile's last change as the queue read already answers it (its
+  // submission: an attorney cannot edit a profile under review); null
+  // otherwise or out of scope.
+  readonly waitingSince: string | null;
 };
 
 export type StaffQueueView =
@@ -432,7 +496,78 @@ export type StaffQueueView =
       readonly global: boolean;
       readonly scope: readonly string[];
       readonly entries: readonly QueueEntry[];
+      // Which page this is, how many rows of the queue a page reads, and the
+      // neighbouring pages (null when there is none), so nothing in scope is
+      // ever left out without the page saying so (MVP-001 D-4).
+      readonly page: number;
+      readonly pageSize: number;
+      readonly previousPage: number | null;
+      readonly nextPage: number | null;
+      // DEV-001: the tab and the name search shown (jurisdiction-free access
+      // only; a jurisdiction-scoped queue lists records, not profiles).
+      readonly tab: QueueStageTab;
+      readonly name: string | null;
     };
+
+// The queue is read one page at a time, at any size (MVP-001 D-4).
+export const QUEUE_PAGE_SIZE = 25;
+
+// DEV-001 (journey fixes, S-APP-1): the design's tabs by stage and the name
+// search, for a reviewer with jurisdiction-free access (whose queue lists
+// profiles). "all" lists every stage but removed, as before; the default tab
+// is "under_review", so drafts still being edited stay out of the default
+// view. A name is 1 to 80 letters, digits, spaces, dots, apostrophes or
+// hyphens; anything else is no search.
+export const QUEUE_STAGE_TABS = Object.freeze([
+  "under_review",
+  "applicant",
+  "approved",
+  "suspended",
+  "all",
+] as const);
+export type QueueStageTab = (typeof QUEUE_STAGE_TABS)[number];
+export const DEFAULT_QUEUE_TAB: QueueStageTab = "under_review";
+
+export type QueueFilter = {
+  readonly stage: Exclude<QueueStageTab, "all"> | null;
+  readonly name: string | null;
+};
+
+const QUEUE_NAME = /^[\p{L}\p{N} .'-]{1,80}$/u;
+
+function singleQueryValue(value: unknown): string | undefined {
+  return typeof value === "string" ? value : undefined;
+}
+
+export function queueTabOf(value: unknown): QueueStageTab {
+  const tab = singleQueryValue(value);
+  return QUEUE_STAGE_TABS.some((entry) => entry === tab)
+    ? (tab as QueueStageTab)
+    : DEFAULT_QUEUE_TAB;
+}
+
+export function queueNameOf(value: unknown): string | null {
+  const name = singleQueryValue(value)?.trim();
+  return name !== undefined && QUEUE_NAME.test(name) ? name : null;
+}
+
+export function queueFilterOf(
+  tab: QueueStageTab,
+  name: string | null,
+): QueueFilter {
+  return Object.freeze({ stage: tab === "all" ? null : tab, name });
+}
+// The most license claims, and the most pending requests, counted for the
+// attorneys of one page. More than that is unavailable, never cut.
+export const QUEUE_RECORD_BOUND = 1000;
+
+// The page a request asks for: a plain decimal page number from 1 to
+// 999999, or the first page for anything else.
+export function queuePageOf(value: unknown): number {
+  return typeof value === "string" && /^[1-9][0-9]{0,5}$/.test(value)
+    ? Number(value)
+    : 1;
+}
 
 const STAGE_ORDER: Readonly<Record<ProfileState, number>> = {
   under_review: 0,
@@ -442,14 +577,24 @@ const STAGE_ORDER: Readonly<Record<ProfileState, number>> = {
   removed: 4,
 };
 
-// The authorized review queue: every attorney profile the global scope can
-// read, or, for a jurisdiction-scoped reviewer, the attorneys whose license
-// claims or pending practice-area requests the row policies show. The
-// caller's own attorney profile never appears.
+// The authorized review queue, one page at a time: for the global scope, a
+// page of the attorney profiles it can read (most recently changed first);
+// for a jurisdiction-scoped reviewer, the attorneys of a page of the license
+// claims and a page of the pending practice-area requests the row policies
+// show (by attorney). Each entry counts all of that attorney's license claims
+// and pending requests in scope. A read that answers more than it was asked
+// for, or anything it was not asked for, makes the queue unavailable rather
+// than silently cut. The caller's own attorney profile never appears.
 export async function resolveStaffQueue(
   sources: StaffSources,
+  requestedPage?: unknown,
+  requestedTab?: unknown,
+  requestedName?: unknown,
 ): Promise<StaffQueueView> {
   try {
+    const page = queuePageOf(requestedPage);
+    const tab = queueTabOf(requestedTab);
+    const name = queueNameOf(requestedName);
     const reads = await portFrom(sources.reads);
     const provisioning = await portFrom(sources.provisioning);
     if (reads === null || provisioning === null) {
@@ -473,79 +618,131 @@ export async function resolveStaffQueue(
     if (!scope.global && scope.jurisdictions.size === 0) {
       return DENIED;
     }
-    const [profileRows, licenseRows, requestRows] = await Promise.all([
-      scope.global
-        ? attempt(() => reads.attorneyProfiles())
-        : Promise.resolve(Object.freeze({ kind: "rows", rows: [] })),
-      attempt(() => reads.visibleLicenses()),
-      attempt(() => reads.pendingAuthorisations()),
-    ]);
-    const profiles = listOf(profileRows, readProfile);
-    const licenses = listOf(licenseRows, readLicense);
-    const requests = listOf(requestRows, readPracticeAuthorisation);
-    if (profiles === null || licenses === null || requests === null) {
-      return UNAVAILABLE;
+    const own = staff.ownAttorneyId;
+    const offset = (page - 1) * QUEUE_PAGE_SIZE;
+    // One more than a page, so the page knows whether another follows.
+    const asked = QUEUE_PAGE_SIZE + 1;
+    let profiles: readonly ProfileRecord[] = [];
+    let attorneyIds: readonly string[];
+    let more: boolean;
+    if (scope.global) {
+      const filter = queueFilterOf(tab, name);
+      const read = listOf(
+        await attempt(() => reads.queueProfiles(own, offset, asked, filter)),
+        readProfile,
+      );
+      if (
+        read === null ||
+        read.length > asked ||
+        read.some(
+          (p) =>
+            p.id === own ||
+            p.state === "removed" ||
+            (filter.stage !== null && p.state !== filter.stage),
+        )
+      ) {
+        return UNAVAILABLE;
+      }
+      profiles = read.slice(0, QUEUE_PAGE_SIZE);
+      attorneyIds = profiles.map((p) => p.id);
+      more = read.length > QUEUE_PAGE_SIZE;
+    } else {
+      const [licenseRows, requestRows] = await Promise.all([
+        attempt(() => reads.queueLicenses(own, offset, asked)),
+        attempt(() => reads.queueRequests(own, offset, asked)),
+      ]);
+      const licenses = listOf(licenseRows, readLicense);
+      const requests = listOf(requestRows, readPracticeAuthorisation);
+      if (
+        licenses === null ||
+        requests === null ||
+        licenses.length > asked ||
+        requests.length > asked ||
+        licenses.some((l) => l.attorneyId === own) ||
+        requests.some((r) => r.attorneyId === own || r.status !== "requested")
+      ) {
+        return UNAVAILABLE;
+      }
+      attorneyIds = [
+        ...new Set([
+          ...licenses.slice(0, QUEUE_PAGE_SIZE).map((l) => l.attorneyId),
+          ...requests.slice(0, QUEUE_PAGE_SIZE).map((r) => r.attorneyId),
+        ]),
+      ];
+      more =
+        licenses.length > QUEUE_PAGE_SIZE || requests.length > QUEUE_PAGE_SIZE;
+    }
+    const shown = new Set(attorneyIds);
+    let licenseCounts: readonly LicenseRecord[] = [];
+    let requestCounts: readonly PracticeAuthorisationRecord[] = [];
+    if (attorneyIds.length > 0) {
+      const [licenseRows, requestRows] = await Promise.all([
+        attempt(() =>
+          reads.licensesOfAttorneys(attorneyIds, QUEUE_RECORD_BOUND + 1),
+        ),
+        attempt(() =>
+          reads.requestsOfAttorneys(attorneyIds, QUEUE_RECORD_BOUND + 1),
+        ),
+      ]);
+      const licenses = listOf(licenseRows, readLicense);
+      const requests = listOf(requestRows, readPracticeAuthorisation);
+      if (
+        licenses === null ||
+        requests === null ||
+        licenses.length > QUEUE_RECORD_BOUND ||
+        requests.length > QUEUE_RECORD_BOUND ||
+        licenses.some((l) => !shown.has(l.attorneyId)) ||
+        requests.some(
+          (r) => !shown.has(r.attorneyId) || r.status !== "requested",
+        )
+      ) {
+        return UNAVAILABLE;
+      }
+      licenseCounts = licenses;
+      requestCounts = requests;
     }
     const inScope = (jurisdictionId: string) =>
       scope.global || scope.jurisdictions.has(jurisdictionId);
     const entries = new Map<string, QueueEntry>();
-    const touch = (attorneyId: string): QueueEntry => {
-      const existing = entries.get(attorneyId);
-      if (existing !== undefined) {
-        return existing;
-      }
-      const created: QueueEntry = {
+    for (const attorneyId of attorneyIds) {
+      entries.set(attorneyId, {
         attorneyId,
         name: "Attorney record",
         stage: null,
         pendingRequests: 0,
         licenseClaims: 0,
-      };
-      entries.set(attorneyId, created);
-      return created;
-    };
+        waitingSince: null,
+      });
+    }
     for (const profile of profiles) {
-      if (profile.id === staff.ownAttorneyId || profile.state === "removed") {
-        continue;
+      const entry = entries.get(profile.id);
+      if (entry !== undefined) {
+        entries.set(profile.id, {
+          ...entry,
+          name: profile.displayName?.trim() || "Name not provided",
+          stage: profile.state,
+          waitingSince:
+            profile.state === "under_review" ? profile.updatedAt : null,
+        });
       }
-      entries.set(profile.id, {
-        ...touch(profile.id),
-        name: profile.displayName?.trim() || "Name not provided",
-        stage: profile.state,
-      });
     }
-    for (const license of licenses) {
-      if (
-        license.attorneyId === staff.ownAttorneyId ||
-        !inScope(license.jurisdictionId)
-      ) {
-        continue;
+    for (const license of licenseCounts) {
+      const entry = entries.get(license.attorneyId);
+      if (entry !== undefined && inScope(license.jurisdictionId)) {
+        entries.set(license.attorneyId, {
+          ...entry,
+          licenseClaims: entry.licenseClaims + 1,
+        });
       }
-      if (scope.global && !entries.has(license.attorneyId)) {
-        continue;
-      }
-      const entry = touch(license.attorneyId);
-      entries.set(license.attorneyId, {
-        ...entry,
-        licenseClaims: entry.licenseClaims + 1,
-      });
     }
-    for (const request of requests) {
-      if (
-        request.attorneyId === staff.ownAttorneyId ||
-        request.status !== "requested" ||
-        !inScope(request.jurisdictionId)
-      ) {
-        continue;
+    for (const request of requestCounts) {
+      const entry = entries.get(request.attorneyId);
+      if (entry !== undefined && inScope(request.jurisdictionId)) {
+        entries.set(request.attorneyId, {
+          ...entry,
+          pendingRequests: entry.pendingRequests + 1,
+        });
       }
-      if (scope.global && !entries.has(request.attorneyId)) {
-        continue;
-      }
-      const entry = touch(request.attorneyId);
-      entries.set(request.attorneyId, {
-        ...entry,
-        pendingRequests: entry.pendingRequests + 1,
-      });
     }
     const sorted = [...entries.values()].sort(
       (a, b) =>
@@ -565,6 +762,12 @@ export async function resolveStaffQueue(
               .map((j) => j.label),
       ),
       entries: Object.freeze(sorted.map((entry) => Object.freeze(entry))),
+      page,
+      pageSize: QUEUE_PAGE_SIZE,
+      previousPage: page > 1 ? page - 1 : null,
+      nextPage: more ? page + 1 : null,
+      tab,
+      name,
     });
   } catch {
     return UNAVAILABLE;
@@ -575,6 +778,8 @@ export type EvidenceView = {
   readonly id: string;
   readonly sourceType: string;
   readonly sourceReference: string;
+  // MVP-001 S3: the uploaded artifact the finding refers to, if any.
+  readonly artifactId: string | null;
   readonly sourceUri: string;
   readonly method: string;
   readonly retrievedAt: string;
@@ -692,6 +897,34 @@ function shown(value: string | number | null): string {
   return value === null ? "Not stated" : String(value);
 }
 
+// DEV-001 (hosted E2E D11): an instant as the staff pages show times
+// ("2026-11-29 20:36 UTC"); a date or any other value as it is.
+const INSTANT_TEXT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
+export function instantShown(value: string | null): string {
+  if (value === null) {
+    return "Not stated";
+  }
+  if (!INSTANT_TEXT.test(value) || Number.isNaN(Date.parse(value))) {
+    return value;
+  }
+  return `${new Date(value).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+}
+
+// DEV-001 (hosted E2E D11): a period with either end possibly unstated,
+// never "Not stated to Not stated".
+export function periodShown(from: string | null, until: string | null): string {
+  if (from === null && until === null) {
+    return "Not stated";
+  }
+  if (until === null) {
+    return `From ${instantShown(from)}`;
+  }
+  if (from === null) {
+    return `Until ${instantShown(until)}`;
+  }
+  return `${instantShown(from)} to ${instantShown(until)}`;
+}
+
 function recordDetails(
   kind: SubjectKind,
   record: AnyRecord,
@@ -720,7 +953,7 @@ function recordDetails(
           ["Per-claim limit (minor units)", shown(r.perOccurrenceLimitMinor)],
           ["Aggregate limit (minor units)", shown(r.aggregateLimitMinor)],
           ["Currency", shown(r.currencyCode)],
-          ["Coverage", `${shown(r.coverageFrom)} to ${shown(r.coverageUntil)}`],
+          ["Coverage", periodShown(r.coverageFrom, r.coverageUntil)],
         ] as const,
       };
     }
@@ -742,12 +975,9 @@ function recordDetails(
         title: `Practice area: ${areaNames.get(r.practiceAreaId) ?? "Unavailable"}`,
         details: [
           ["Status", r.status],
-          ["Requested", r.requestedAt],
-          ["Decided", shown(r.decidedAt)],
-          [
-            "Effective",
-            `${shown(r.effectiveFrom)} to ${shown(r.effectiveUntil)}`,
-          ],
+          ["Requested", instantShown(r.requestedAt)],
+          ["Decided", instantShown(r.decidedAt)],
+          ["Effective", periodShown(r.effectiveFrom, r.effectiveUntil)],
         ] as const,
       };
     }
@@ -762,6 +992,7 @@ async function assessmentOf(
   jurisdictionId: string,
   practiceAreaId: string | null,
   asOfMs: number,
+  environment: EnvironmentBinding,
 ): Promise<EligibilityAssessment> {
   const profileRows = rowsOf(
     await attempt(() => provisioning.attorneyProfileOf(attorneyId)),
@@ -856,6 +1087,7 @@ async function assessmentOf(
       subjects: subjectsReadable ? subjects : null,
       policyVersions: versionRows,
       authorityReferences: authorities,
+      environment,
     },
     asOfMs,
   );
@@ -1145,6 +1377,10 @@ export async function resolveStaffReview(
               id: e.id,
               sourceType: e.sourceType ?? "Not recorded",
               sourceReference: e.sourceReference ?? "Not recorded",
+              artifactId:
+                e.sourceType === UPLOADED_ARTIFACT && isUuid(e.sourceReference)
+                  ? e.sourceReference
+                  : null,
               sourceUri: e.sourceUri ?? "",
               method: e.method ?? "Not recorded",
               retrievedAt: e.retrievedAt,
@@ -1174,6 +1410,10 @@ export async function resolveStaffReview(
       ),
     ];
     const asOfMs = sources.clock();
+    const environment = bindEnvironment(
+      rowsOf(await attempt(() => reads.environmentIdentity())),
+      sources.environment(),
+    );
     const assessments: AssessmentView[] = [];
     for (const jurisdictionId of assessedJurisdictions) {
       assessments.push(
@@ -1186,8 +1426,9 @@ export async function resolveStaffReview(
             jurisdictionId,
             null,
             asOfMs,
+            environment,
           ),
-          canRecord: true,
+          canRecord: environment !== "unrecorded" && environment !== "mismatch",
         }),
       );
     }
@@ -1251,6 +1492,8 @@ export type FieldErrors = Readonly<Record<string, readonly string[]>>;
 // "locked": the profile stage or record state does not allow it now.
 // "not-saved": nothing changed (a concurrent change won). "unconfirmed": a
 // write was attempted but could not be shown complete; nothing is claimed.
+// "step-up-required" (MVP-001 S2): the session is not stepped up, so
+// nothing was sent.
 export type StaffActionState =
   | { readonly status: "idle" }
   | { readonly status: "recorded" }
@@ -1260,7 +1503,8 @@ export type StaffActionState =
   | { readonly status: "unconfirmed" }
   | typeof SIGN_IN_REQUIRED
   | typeof DENIED
-  | typeof UNAVAILABLE;
+  | typeof UNAVAILABLE
+  | StepUpRequired;
 
 export const INITIAL_STAFF_STATE: StaffActionState = Object.freeze({
   status: "idle",
@@ -1390,6 +1634,54 @@ function optionalDay(
   return value;
 }
 
+// MVP-001 S3: the source type of a finding whose source is a document the
+// reviewer uploaded; its source reference is that document's resource id.
+// It is never typed by a reviewer.
+export const UPLOADED_ARTIFACT = "uploaded_artifact";
+
+const ATTACHED_SOURCE =
+  "Leave this empty when you attach the source document; the document is the source.";
+
+// The source type and reference a reviewer typed: both required, the
+// uploaded-document type reserved; or, when a document is attached, both
+// left empty (the database fills them from the document).
+function sourceFieldsOf(
+  collected: Collected,
+  formData: FormData,
+  artifactAttached: boolean,
+): { readonly type: string; readonly reference: string } | null {
+  if (artifactAttached) {
+    for (const field of ["source_type", "source_reference"]) {
+      if (single(formData, field) !== "") {
+        fail(collected, field, ATTACHED_SOURCE);
+      }
+    }
+    return { type: UPLOADED_ARTIFACT, reference: "" };
+  }
+  const type = requiredText(
+    collected,
+    formData,
+    "source_type",
+    "Source type",
+    80,
+  );
+  const reference = requiredText(
+    collected,
+    formData,
+    "source_reference",
+    "Source reference",
+    200,
+  );
+  if (type === UPLOADED_ARTIFACT) {
+    return fail(
+      collected,
+      "source_type",
+      "Attach the document instead of naming this source type.",
+    );
+  }
+  return type === null || reference === null ? null : { type, reference };
+}
+
 // The source-grounded evidence a reviewer submits: what source, which
 // record at that source, when it was retrieved, how, what it showed, and
 // whether it contradicts the claim.
@@ -1397,21 +1689,9 @@ function evidenceFieldsOf(
   collected: Collected,
   formData: FormData,
   nowMs: number,
+  artifactAttached = false,
 ): EvidenceFields | null {
-  const sourceType = requiredText(
-    collected,
-    formData,
-    "source_type",
-    "Source type",
-    80,
-  );
-  const sourceReference = requiredText(
-    collected,
-    formData,
-    "source_reference",
-    "Source reference",
-    200,
-  );
+  const source = sourceFieldsOf(collected, formData, artifactAttached);
   const sourceUri = optionalText(
     collected,
     formData,
@@ -1455,8 +1735,7 @@ function evidenceFieldsOf(
     fail(collected, "outcome", "Choose whether the source matches the claim.");
   }
   if (
-    sourceType === null ||
-    sourceReference === null ||
+    source === null ||
     sourceUri === undefined ||
     retrieved === null ||
     method === null ||
@@ -1467,9 +1746,9 @@ function evidenceFieldsOf(
     return null;
   }
   return {
-    source_type: sourceType,
+    source_type: source.type,
     source_uri: sourceUri,
-    source_reference: sourceReference,
+    source_reference: source.reference,
     retrieved_at: new Date(retrieved).toISOString(),
     evidence_summary: summary,
     evidence_digest: digest,
@@ -1560,14 +1839,58 @@ function subjectKindOf(raw: string | null): SubjectKind | null {
   return isOneOf(SUBJECT_KINDS, raw) ? raw : null;
 }
 
-// A new record id generated on the server, or null when unusable.
-function newIdOf(sources: StaffSources): string | null {
-  try {
-    const id = sources.newId();
-    return isUuid(id) ? id : null;
-  } catch {
+// D-6 (MVP-001 S1): the review page's visibility rule, applied before a
+// record action. True when the caller could review this attorney, false when
+// the review page would treat the attorney as non-existent, null when any
+// answer is unreadable.
+async function reviewableBy(
+  reads: StaffReads,
+  provisioning: StaffProvisioning,
+  attorneyId: string,
+): Promise<boolean | null> {
+  const jurisdictions = await jurisdictionsOf(provisioning);
+  if (jurisdictions === null) {
     return null;
   }
+  const scope = await scopeOf(
+    reads,
+    jurisdictions.map((j) => j.id),
+  );
+  if (scope === null) {
+    return null;
+  }
+  const [profileRows, licenseRows, insuranceRows, disciplineRows, authRows] =
+    await Promise.all([
+      scope.global
+        ? attempt(() => reads.attorneyProfileById(attorneyId))
+        : Promise.resolve(Object.freeze({ kind: "rows", rows: [] })),
+      attempt(() => reads.licensesOf(attorneyId)),
+      attempt(() => reads.insuranceOf(attorneyId)),
+      attempt(() => reads.disciplineOf(attorneyId)),
+      attempt(() => reads.authorisationsOf(attorneyId)),
+    ]);
+  const profiles = listOf(profileRows, readProfile);
+  const lists: readonly (readonly AnyRecord[] | null)[] = [
+    listOf(licenseRows, readLicense),
+    listOf(insuranceRows, readInsurance),
+    listOf(disciplineRows, readDiscipline),
+    listOf(authRows, readPracticeAuthorisation),
+  ];
+  if (profiles === null || lists.some((list) => list === null)) {
+    return null;
+  }
+  if (profiles.some((profile) => profile.id === attorneyId)) {
+    return true;
+  }
+  const inScope = (jurisdictionId: string | null) =>
+    scope.global ||
+    (jurisdictionId !== null && scope.jurisdictions.has(jurisdictionId));
+  return lists.some((list) =>
+    (list ?? []).some(
+      (record) =>
+        record.attorneyId === attorneyId && inScope(record.jurisdictionId),
+    ),
+  );
 }
 
 // The fixed state shown for one write call. Only the database's own
@@ -1591,11 +1914,104 @@ function stateOf(result: WriteResult): StaffActionState {
   }
 }
 
+const ARTIFACT_LIMIT_MESSAGE = `Attach a PDF, PNG, or JPEG file of at most ${RESOURCE_BYTE_CEILING / 1_000_000} MB.`;
+
+// MVP-001 S3: the source document attached to a finding, read and checked on
+// the server: none, its bytes and recognized type, or a field error.
+async function artifactOf(
+  collected: Collected,
+  formData: FormData,
+): Promise<
+  | { readonly kind: "none" }
+  | {
+      readonly kind: "file";
+      readonly bytes: Uint8Array;
+      readonly type: ArtifactType;
+    }
+  | null
+> {
+  const field = uploadFieldOf(formData, "artifact");
+  if (field.kind === "none") {
+    return { kind: "none" };
+  }
+  if (field.kind === "invalid") {
+    return fail(collected, "artifact", ARTIFACT_LIMIT_MESSAGE);
+  }
+  const bytes = await bytesOf(field.file);
+  if (typeof bytes === "string") {
+    return fail(collected, "artifact", ARTIFACT_LIMIT_MESSAGE);
+  }
+  const type = artifactTypeOf(bytes);
+  if (type === null) {
+    return fail(collected, "artifact", ARTIFACT_LIMIT_MESSAGE);
+  }
+  return { kind: "file", bytes, type };
+}
+
+// MVP-001 S3: stores an attached source document as a verification artifact
+// of this record, for the caller's own session: the database starts it (the
+// caller's verification scope for the record's jurisdiction, the stage, and
+// that the record is not the caller's own), the bytes are stored at its own
+// opaque path, and the database completes it. Answers its resource id, or
+// the state to show when no finding may be written.
+async function storedArtifactOf(
+  sources: StaffSources,
+  kind: SubjectKind,
+  recordId: string,
+  artifact: { readonly bytes: Uint8Array; readonly type: ArtifactType },
+): Promise<string | StaffActionState> {
+  const digest = await digestOf(sources.digest, artifact.bytes);
+  const calls = await portFrom(sources.resources);
+  if (digest === null || calls === null) {
+    return UNAVAILABLE;
+  }
+  const started = resourceOutcomeOf(
+    await attempt(() =>
+      calls.beginVerificationArtifact(
+        Object.freeze({
+          subjectKind: kind,
+          subjectId: recordId,
+          mimeType: artifact.type,
+          byteSize: artifact.bytes.length,
+          contentDigest: digest,
+        }),
+      ),
+    ),
+    BEGIN_ARTIFACT_OUTCOMES,
+  );
+  if (started === "rejected" || started === "unknown") {
+    return UNAVAILABLE;
+  }
+  if (started.outcome === "denied") {
+    return DENIED;
+  }
+  if (started.outcome === "locked") {
+    return LOCKED;
+  }
+  if (started.outcome !== "created" || !isUuid(started.value)) {
+    return UNAVAILABLE;
+  }
+  const completion = await storeAndComplete(
+    calls,
+    await portFrom(sources.storage),
+    started.value,
+    artifact.bytes,
+    artifact.type,
+  );
+  if (completion === "available") {
+    return started.value;
+  }
+  return completion === "denied" ? DENIED : UNAVAILABLE;
+}
+
 // Records a source-grounded verification finding for one professional
 // record: an immutable evidence row linked to that record, and, for a
 // license, the status the source reported, or, for a discipline record, its
 // current status. Evidence is written before any status, so a status never
-// changes without the evidence that supports it.
+// changes without the evidence that supports it. MVP-001 S3: the source may
+// be a document the reviewer attaches; it is stored as a verification
+// artifact first, and the finding refers to it as its source (the database
+// checks that reference on the evidence row itself).
 export async function recordVerificationFinding(
   sources: StaffSources,
   formData: unknown,
@@ -1611,7 +2027,13 @@ export async function recordVerificationFinding(
     }
     const nowMs = sources.clock();
     const collected: Collected = { errors: {} };
-    const fields = evidenceFieldsOf(collected, formData, nowMs);
+    const artifact = await artifactOf(collected, formData);
+    const fields = evidenceFieldsOf(
+      collected,
+      formData,
+      nowMs,
+      uploadFieldOf(formData, "artifact").kind !== "none",
+    );
     const observed =
       kind === "license"
         ? optionalText(
@@ -1638,6 +2060,7 @@ export async function recordVerificationFinding(
         : null;
     if (
       fields === null ||
+      artifact === null ||
       observed === undefined ||
       disciplineStatus === undefined ||
       resolvedAt === undefined ||
@@ -1659,20 +2082,23 @@ export async function recordVerificationFinding(
       return checked;
     }
     const record = checked.record;
-    const evidenceId = newIdOf(sources);
-    if (evidenceId === null) {
-      return UNAVAILABLE;
+    let evidence = fields;
+    if (artifact.kind === "file") {
+      const stored = await storedArtifactOf(sources, kind, recordId, artifact);
+      if (typeof stored !== "string") {
+        return stored;
+      }
+      evidence = { ...fields, source_reference: stored };
     }
     // The evidence, its link, any status the source reported, and the audit
     // event are one database transaction: a finding is never left partial.
     return stateOf(
       await writeOnce(() =>
         authorized.writes.recordFinding({
-          evidenceId,
           subjectKind: kind,
           subjectId: recordId,
           expectedUpdatedAt: record.updatedAt,
-          evidence: fields,
+          evidence,
           observedStatus: kind === "license" ? observed : null,
           disciplineStatus: kind === "discipline" ? disciplineStatus : null,
           resolvedAt:
@@ -1834,17 +2260,19 @@ export async function recordDisciplineFinding(
     if (!granted) {
       return DENIED;
     }
+    const reviewable = await reviewableBy(reads, provisioning, attorneyId);
+    if (reviewable === null) {
+      return UNAVAILABLE;
+    }
+    if (!reviewable) {
+      return DENIED;
+    }
     const profile = await gatingProfileOf(provisioning, attorneyId);
     if (profile === null) {
       return DENIED;
     }
     if (!FINDING_STAGES.includes(profile.state)) {
       return LOCKED;
-    }
-    const disciplineId = newIdOf(sources);
-    const evidenceId = newIdOf(sources);
-    if (disciplineId === null || evidenceId === null) {
-      return UNAVAILABLE;
     }
     const insert: DisciplineInsert = {
       jurisdiction_id: jurisdictionId,
@@ -1859,8 +2287,6 @@ export async function recordDisciplineFinding(
     return stateOf(
       await writeOnce(() =>
         authorized.writes.recordDisciplineFinding({
-          disciplineId,
-          evidenceId,
           attorneyId,
           record: insert,
           evidence: fields,
@@ -2100,27 +2526,39 @@ export async function recordEligibilityDetermination(
         });
       }
     }
+    const reviewable = await reviewableBy(reads, provisioning, attorneyId);
+    if (reviewable === null) {
+      return UNAVAILABLE;
+    }
+    if (!reviewable) {
+      return DENIED;
+    }
     const profile = await gatingProfileOf(provisioning, attorneyId);
     if (profile === null) {
       return DENIED;
     }
-    const evaluationId = newIdOf(sources);
-    if (evaluationId === null) {
+    const asOfMs = sources.clock();
+    const environment = bindEnvironment(
+      rowsOf(await attempt(() => reads.environmentIdentity())),
+      sources.environment(),
+    );
+    if (environment === "unrecorded" || environment === "mismatch") {
+      // PS-A2 section 6: no policy-driven step runs on a misbound or
+      // unrecorded environment.
       return UNAVAILABLE;
     }
-    const asOfMs = sources.clock();
     const assessment = await assessmentOf(
       provisioning,
       attorneyId,
       jurisdictionId,
       practiceAreaId,
       asOfMs,
+      environment,
     );
-    const evaluated = evaluationRowOf(assessment, asOfMs);
-    if (evaluated === null) {
+    const row = evaluationRowOf(assessment, asOfMs);
+    if (row === null) {
       return UNAVAILABLE;
     }
-    const row = Object.freeze({ id: evaluationId, ...evaluated });
     // The evaluation and its audit event are one database transaction. The
     // database records the evaluation time and keeps the evaluation only when
     // this determination equals the assessment it derives itself from the
@@ -2129,6 +2567,80 @@ export async function recordEligibilityDetermination(
     return stateOf(
       await writeOnce(() => authorized.writes.recordEvaluation(row)),
     );
+  } catch {
+    return UNAVAILABLE;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// MVP-001 S3: opening an uploaded verification artifact
+// ---------------------------------------------------------------------------
+
+// "ready": a download URL for the one authorized artifact, valid for a fixed
+// short lifetime. "not-found" covers an unknown artifact and one outside the
+// caller's verification scope alike.
+export type ArtifactAccessState =
+  | { readonly status: "idle" }
+  | { readonly status: "ready"; readonly url: string }
+  | { readonly status: "not-found" }
+  | { readonly status: "not-available" }
+  | { readonly status: "held" }
+  | typeof SIGN_IN_REQUIRED
+  | typeof DENIED
+  | typeof UNAVAILABLE
+  | StepUpRequired;
+
+export const INITIAL_ARTIFACT_ACCESS: ArtifactAccessState = Object.freeze({
+  status: "idle",
+});
+
+// A fresh Staff identity first; then the database decides, for the caller's
+// own stepped-up session, whether it holds the verification scope for the
+// jurisdiction of the finding that refers to the artifact (and is not the
+// attorney concerned), and only then is that artifact's own path signed.
+export async function openVerificationArtifact(
+  sources: StaffSources,
+  formData: unknown,
+): Promise<ArtifactAccessState> {
+  try {
+    if (!(formData instanceof FormData)) {
+      return UNAVAILABLE;
+    }
+    const resourceId = single(formData, "artifact");
+    if (!isUuid(resourceId)) {
+      return Object.freeze({ status: "not-found" });
+    }
+    const reads = await portFrom(sources.reads);
+    if (reads === null) {
+      return UNAVAILABLE;
+    }
+    const staff = await staffContextOf(sources, reads);
+    if (!("userId" in staff)) {
+      return staff;
+    }
+    const calls = await portFrom(sources.resources);
+    if (calls === null) {
+      return UNAVAILABLE;
+    }
+    const access = await signedAccess(
+      calls,
+      sources.storage,
+      resourceId,
+      "verification_artifact",
+      "attachment",
+    );
+    switch (access.kind) {
+      case "url":
+        return Object.freeze({ status: "ready", url: access.url });
+      case "not-available":
+        return Object.freeze({ status: "not-available" });
+      case "held":
+        return Object.freeze({ status: "held" });
+      case "refused":
+        return Object.freeze({ status: "not-found" });
+      default:
+        return UNAVAILABLE;
+    }
   } catch {
     return UNAVAILABLE;
   }

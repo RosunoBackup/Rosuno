@@ -50,6 +50,8 @@ import {
   createRegistrationProvisioning,
 } from "../src/infrastructure/identity/registration-provisioning.ts";
 import { createSupabaseServerSessionSource } from "../src/infrastructure/identity/server-session-source.ts";
+// DEV-001 pass 7: each page names its own route to the step-up gate.
+import { stepUpGateOf, stepUpPrefixOf } from "./step-up-gate-pins.mjs";
 
 const appRoot = new URL("../", import.meta.url);
 
@@ -2324,23 +2326,41 @@ test("21. privileged credentials and modules never reach presentation: the page,
   }
 });
 
-test("22. D-04 and client registration stay as they were: P3-002 adds no account creation, signup path, or registration mechanism", async () => {
+test("22. P3-002 adds no account creation, signup path, or registration mechanism (client registration reaches D-04 only through the P2-923 trusted ingress)", async () => {
   for (const file of [
     "app/attorney/apply/page.tsx",
     "app/attorney/apply/actions.ts",
     "src/application/attorney-application.ts",
     "src/infrastructure/identity/attorney-application-provisioning.ts",
   ]) {
-    const code = codeOf(read(file));
+    // DEV-001 registration and routing: the entry page's signed-out state
+    // links, once, to the separate attorney registration entry
+    // (/sign-up?path=attorney), a fixed first-party link; the page and its
+    // action still create no account and hold no registration mechanism.
+    const ATTORNEY_ENTRY = 'href="/sign-up?path=attorney"';
+    const source = codeOf(read(file));
+    if (file === "app/attorney/apply/page.tsx") {
+      assert.equal(source.split(ATTORNEY_ENTRY).length, 2, file);
+    }
+    const code = source.replace(ATTORNEY_ENTRY, "");
     assert.doesNotMatch(
       code,
       /\.signUp\(|createUser|createAccount|inviteUserByEmail|generateLink|signInWithOtp|registerClientAccount|insertPendingUser|activatePendingUser|insertClientProfile|registration-abuse-control|client-registration|\/sign-up|\/auth\/confirm|decideQuota|createRegistrationProvisioning|createConfirmationDispatch/,
       file,
     );
   }
-  // The sign-up action is still default-deny with no trusted client address.
+  // The sign-up action takes its client address only from the server-only
+  // trusted ingress (P2-923, owner DECISION C), and reads no header itself.
   const signUp = codeOf(read("app/sign-up/actions.ts"));
-  assert.match(signUp, /trustedClientAddress: NO_TRUSTED_CLIENT_ADDRESS,/);
+  assert.equal(
+    signUp.match(/trustedClientAddress: await trustedClientAddress\(\),/g)
+      .length,
+    1,
+  );
+  assert.doesNotMatch(
+    signUp,
+    /next\/headers|headers\(\)|x-forwarded-for|x-real-ip|NO_TRUSTED_CLIENT_ADDRESS/,
+  );
   // The existing registration ports keep exactly their operations.
   const factory = recordingFactory();
   const provisioning = await createRegistrationProvisioning(
@@ -2381,10 +2401,19 @@ test("23. the entry page is a server-rendered, parameter-free page with one expl
     "../../../src/infrastructure/identity/attorney-application-provisioning.ts",
     "../../../src/infrastructure/identity/server-session-source.ts",
     "../../../src/presentation/design-system.tsx",
+    // DEV-001 pass 7 (PASS6-SPEC §4 row 31): the public site chrome, for the
+    // visitor who is not signed in only (pinned in test 26).
+    "../../../src/presentation/site-chrome.tsx",
+    // MVP-001 S2: the step-up gate, and nothing else, is added.
+    "../../account/gate.ts",
     "./actions.ts",
   ]);
   assert.match(code, /^import type \{ Metadata \} from "next";$/m);
   assert.match(code, /^import type \{ ReactNode \} from "react";$/m);
+  assert.match(
+    code,
+    /^import \{ requireSteppedUp \} from "\.\.\/\.\.\/account\/gate\.ts";$/m,
+  );
   assert.doesNotMatch(source, /["']use (?:client|server)["']/);
   assert.deepEqual(
     [
@@ -2404,6 +2433,14 @@ test("23. the entry page is a server-rendered, parameter-free page with one expl
   assert.equal(code.split("await connection();").length, 2);
   assert.equal(code.split(resolve).length, 2);
   assert.ok(code.indexOf("await connection();") < code.indexOf(resolve));
+  // MVP-001 S2: the attorney step-up gate runs once, right after the
+  // prerendering opt-out and before the entry is read. It passes anyone who
+  // holds no attorney profile, so starting an application is unchanged.
+  // DEV-001 pass 7: naming the page's own route.
+  const gate = stepUpPrefixOf("app/attorney/apply/page.tsx").trimStart();
+  assert.equal(code.split(gate).length, 2);
+  assert.ok(code.indexOf(gate) < code.indexOf(resolve));
+  assert.equal(code.match(/requireSteppedUp\(/g).length, 1);
   // Exactly one form, posting to the one server action, with only the fixed
   // intent field; the page reads no request input and never writes.
   assert.equal(code.match(/<form\b/g).length, 1);
@@ -2417,10 +2454,24 @@ test("23. the entry page is a server-rendered, parameter-free page with one expl
     code,
     /searchParams|\bparams\b|headers\(|cookies\(|redirect|notFound|next\/navigation|useActionState|useState|useEffect|dangerouslySetInnerHTML|process\.env|\bconsole\b|createSupabaseServerClient|\.from\(|getUser|getClaims|startAttorneyApplication|ATTORNEY_APPLICANT_PROVISIONING|localStorage|sessionStorage|window\.|document\.|\bfetch\s*\(/,
   );
+  // DEV-001: the owner's UI/UX design's breadcrumb adds exactly one fixed
+  // public destination, the For attorneys page, before the others. DEV-001
+  // registration and routing: an application on record continues to the
+  // professional details (the application itself) and its status page, and
+  // the signed-out state offers the attorney registration entry and a
+  // sign-in that returns here.
   assert.deepEqual(
     [...new Set([...code.matchAll(/href="([^"]*)"/g)].map((m) => m[1]))],
-    ["/", "/attorney", "/sign-in"],
+    [
+      "/for-attorneys",
+      "/",
+      "/attorney/professional",
+      "/attorney/application",
+      "/sign-up?path=attorney",
+      "/sign-in?continuation=%2Fattorney%2Fapply",
+    ],
   );
+  assert.equal(code.match(/href="\/for-attorneys"/g).length, 1);
   assert.doesNotMatch(code, /href=\{/);
 });
 
@@ -2506,6 +2557,15 @@ export function revalidatePath(path) {
 }
 `;
 
+// MVP-001 S2: the step-up gate, replaced by a stand-in that lets the
+// request through and refuses any principal kind but the route's own.
+const GATE_STUB = `export async function requireSteppedUp(kind) {
+  if (kind !== "attorney") {
+    throw new Error("unexpected principal kind");
+  }
+}
+`;
+
 const NEXT_NAVIGATION_STUB = `import { wiring } from "./wiring.mjs";
 export class SyntheticRedirect extends Error {}
 export function redirect(path) {
@@ -2575,10 +2635,19 @@ async function buildHarness() {
   write("next-cache.mjs", NEXT_CACHE_STUB);
   write("next-navigation.mjs", NEXT_NAVIGATION_STUB);
   write("actions-stub.mjs", ACTIONS_STUB);
+  write("gate.mjs", GATE_STUB);
   write(
     "design-system.mjs",
     relink(
       transpile(read("src/presentation/design-system.tsx"), "design.tsx"),
+      { "react/jsx-runtime": jsxRuntime },
+    ),
+  );
+  // DEV-001 pass 7: the real public site chrome (presentation only).
+  write(
+    "site-chrome.mjs",
+    relink(
+      transpile(read("src/presentation/site-chrome.tsx"), "site-chrome.tsx"),
       { "react/jsx-runtime": jsxRuntime },
     ),
   );
@@ -2594,6 +2663,8 @@ async function buildHarness() {
         target("wiring.mjs"),
       "../../../src/presentation/design-system.tsx":
         target("design-system.mjs"),
+      "../../../src/presentation/site-chrome.tsx": target("site-chrome.mjs"),
+      "../../account/gate.ts": target("gate.mjs"),
       "./actions.ts": target("actions-stub.mjs"),
     }),
   );
@@ -2708,20 +2779,60 @@ function assertNoAdvertisedCapability(html, name) {
   );
 }
 
-function assertFrame(html, title, name) {
-  assert.match(
-    html,
-    /^<div class="rs-page" data-density="attorney"><section class="rs-surface" data-tone="light" data-emphasis="raised" aria-labelledby="attorney-application-title">/,
-    name,
+// DEV-001: the owner's UI/UX design's application frame: the paper page,
+// the breadcrumb (its one link to the For attorneys page), the one heading,
+// then the step card, beside the design's steps only where the account may
+// hold an application.
+const BREADCRUMB =
+  '<nav class="crumbs" aria-label="Breadcrumb"><a href="/for-attorneys">For attorneys</a><span aria-hidden="true">/</span><span class="l-cink" aria-current="page">Apply</span></nav>';
+// DEV-001 (hosted-test D8): an application on record is shown without the
+// start steps, which the entry page cannot keep current; its progress is on
+// the application pages it links.
+const STEPS_TEXT = {
+  "Start an attorney application":
+    "1 Start your application 2 Professional details 3 Review by Rosuno One application is kept per account. Step 1 of 3",
+};
+
+// DEV-001 pass 7 (PASS6-SPEC §4 row 31): the visitor's page sits inside the
+// public site chrome (the visitor header first, the footer last, once each);
+// what lies between is the unchanged frame.
+function withoutSiteChrome(html, name) {
+  const prefix = '<div class="rz rz-site"><div class="app-scroll"><header class="rz-site-header" data-rz="site.header">';
+  assert.ok(html.startsWith(prefix), name);
+  const headerEnd = html.indexOf("</header>") + "</header>".length;
+  const footerStart = html.lastIndexOf(
+    '<footer class="l-bt1-solid-line-p56-0-36-bgpage" data-rz="site.footer">',
   );
-  assert.equal(html.match(/<h1\b/g).length, 1, name);
+  assert.ok(footerStart > headerEnd, name);
+  assert.ok(html.endsWith("</footer></div></div>"), name);
+  assert.equal(html.match(/<header\b/g).length, 1, name);
+  assert.equal(html.match(/<footer\b/g).length, 1, name);
+  return {
+    header: html.slice(0, headerEnd),
+    frame: html.slice(headerEnd, footerStart),
+    footer: html.slice(footerStart),
+  };
+}
+
+function assertFrame(html, title, name) {
   assert.ok(
-    html.includes(
-      `<h1 class="rs-heading" data-size="lg" id="attorney-application-title">${title}</h1>`,
+    html.startsWith(
+      `<div class="rz l-bgpaper-minh100vh rz-apply"><div class="wrap ap-wrap l-pt32-pb88-mw1200">${BREADCRUMB}<div class="row between ap-title l-mt12-aiflex-end"><h1 class="h2 ap-h1 l-fs38" id="attorney-application-title">${title}</h1></div>`,
     ),
     name,
   );
-  assert.ok(textOf(html).startsWith(`Attorney application ${title}`), name);
+  assert.equal(html.match(/<h1\b/g).length, 1, name);
+  assert.equal(html.split(BREADCRUMB).length, 2, name);
+  const stepped = Object.hasOwn(STEPS_TEXT, title);
+  assert.equal(html.includes('aria-label="Application steps"'), stepped, name);
+  assert.ok(
+    textOf(html).startsWith(
+      stepped
+        ? `For attorneys / Apply ${title} ${STEPS_TEXT[title]} `
+        : `For attorneys / Apply ${title} `,
+    ),
+    name,
+  );
   assertNoPrivateData(html, name);
   assertNoAdvertisedCapability(html, name);
 }
@@ -2759,11 +2870,12 @@ test("25. a signed-in account that can start sees one accessible form posting on
   assert.equal(html.match(/<button\b/g).length, 1);
   assert.ok(
     html.includes(
-      '<button class="rs-button" data-variant="primary" type="submit">Start attorney application</button>',
+      '<button class="btn btn-ink" data-variant="primary" type="submit">Start attorney application</button>',
     ),
   );
   assert.ok(textOf(html).includes(MEANING));
-  assert.deepEqual(hrefsOf(html), ["/"]);
+  // DEV-001: the breadcrumb's fixed link comes first (pinned in assertFrame).
+  assert.deepEqual(hrefsOf(html), ["/for-attorneys", "/"]);
   // Rendering the entry creates nothing.
   assert.equal(db.attorney_profiles.length, 0);
 });
@@ -2777,16 +2889,49 @@ test("26. on-record, anonymous, denied, and unavailable requests each render one
     });
     assertFrame(html, "Attorney application on record", state);
     assert.deepEqual(log, ["connection", "session", "account", "records"]);
-    assert.deepEqual(hrefsOf(html), ["/attorney", "/"], state);
+    // DEV-001 registration and routing: an application on record continues
+    // to the professional details (the application itself) and links its
+    // status page; each decides its own access.
+    assert.deepEqual(
+      hrefsOf(html),
+      [
+        "/for-attorneys",
+        "/attorney/professional",
+        "/attorney/application",
+        "/",
+      ],
+      state,
+    );
     assert.match(html, /role="status"/);
     // The stage itself is shown only by the workspace.
     assert.doesNotMatch(textOf(html), /Under review|Approved|Applicant\b/);
     assert.equal(html.includes("<form"), false);
   }
+  // DEV-001 registration and routing: a visitor who is not signed in is
+  // offered the attorney registration entry and a sign-in that returns here
+  // (the design's "Apply to join"); nothing is created by the page.
   const anonymous = await renderPage({ subject: null });
-  assertFrame(anonymous.html, "Attorney application", "anonymous");
+  // DEV-001 pass 7 (PASS6-SPEC §4 row 31): inside the public site chrome,
+  // the visitor's header (with its sign-in and sign-up links) and the
+  // footer; the frame between them is unchanged and holds the page's own
+  // content, checked by assertFrame exactly as before (no private data, no
+  // advertised capability). The no-private-data check also runs on the
+  // whole page; the shared header and footer, the same on every public page,
+  // carry the site's own navigation (its sign-up link among them) and are
+  // pinned by their own tests.
+  const chrome = withoutSiteChrome(anonymous.html, "anonymous");
+  assertFrame(chrome.frame, "Apply to join Rosuno", "anonymous");
+  assertNoPrivateData(anonymous.html, "anonymous");
+  assert.ok(hrefsOf(chrome.header).includes("/sign-in"));
+  assert.ok(hrefsOf(chrome.header).includes("/sign-up"));
+  assert.equal(chrome.header.includes("Sign out"), false);
   assert.deepEqual(anonymous.log, ["connection", "session"]);
-  assert.deepEqual(hrefsOf(anonymous.html), ["/sign-in", "/"]);
+  assert.deepEqual(hrefsOf(chrome.frame), [
+    "/for-attorneys",
+    "/sign-up?path=attorney",
+    "/sign-in?continuation=%2Fattorney%2Fapply",
+    "/",
+  ]);
   assert.ok(textOf(anonymous.html).includes(MEANING));
   assert.equal(anonymous.html.includes("<form"), false);
   const denials = {
@@ -2816,7 +2961,7 @@ test("26. on-record, anonymous, denied, and unavailable requests each render one
   for (const [name, options] of Object.entries(denials)) {
     const { html } = await renderPage(options);
     assertFrame(html, "Attorney application not available", name);
-    assert.deepEqual(hrefsOf(html), ["/"], name);
+    assert.deepEqual(hrefsOf(html), ["/for-attorneys", "/"], name);
     assert.match(html, /role="status"/);
     deniedPages.add(html);
   }
@@ -2843,7 +2988,7 @@ test("26. on-record, anonymous, denied, and unavailable requests each render one
     const { html } = await renderPage(options);
     assertFrame(html, "Attorney application unavailable", name);
     assert.match(html, /role="alert"/, name);
-    assert.deepEqual(hrefsOf(html), ["/"], name);
+    assert.deepEqual(hrefsOf(html), ["/for-attorneys", "/"], name);
     unavailablePages.add(html);
   }
   assert.equal(unavailablePages.size, 1);

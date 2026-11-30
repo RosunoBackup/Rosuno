@@ -67,9 +67,8 @@ const shellAppFiles = Object.freeze([
   "app/global-error.tsx",
   globalStylesheet,
   "app/layout.tsx",
-  "app/loading.tsx",
+  // DEV-001 (hosted E2E D8): the root loading boundary is removed (test 3).
   "app/not-found.tsx",
-  "app/page.tsx",
 ]);
 
 const shellApplicationFiles = Object.freeze([
@@ -123,16 +122,37 @@ const trustedShellView = "getShellView(SUPABASE_SERVER_SESSION_SOURCE)";
 const sessionEntryImport = 'import { signOut } from "./sign-in/actions.ts";';
 // P5-001: the authenticated branch of the session entry also offers one fixed
 // first-party link to the client workspace, beside the sign-out form.
+// MVP-001 D-11: it also offers fixed first-party links to the attorney
+// workspace and the staff verification queue. Each destination decides
+// access for itself on the server, and an anonymous request sees none.
 const sessionEntry =
-  'view.session === "anonymous" ? ( <ButtonLink variant="primary" href="/sign-in"> Sign in </ButtonLink> ) : ( <Cluster> <ButtonLink variant="primary" href="/client"> Client workspace </ButtonLink> <form action={signOut}> <Button variant="secondary" type="submit"> Sign out </Button> </form> </Cluster> )';
+  'view.session === "anonymous" ? ( <ButtonLink variant="primary" href="/sign-in"> Sign in </ButtonLink> ) : ( <Cluster> <ButtonLink variant="primary" href="/client"> Client workspace </ButtonLink> <ButtonLink variant="secondary" href="/attorney"> Attorney workspace </ButtonLink> <ButtonLink variant="secondary" href="/staff/verification"> Staff verification </ButtonLink> <form action={signOut}> <Button variant="secondary" type="submit"> Sign out </Button> </form> </Cluster> )';
+// The attorney workspace link is the one use of that word the page may hold,
+// in exactly this source form, once.
+const attorneyWorkspaceLink =
+  '<ButtonLink variant="secondary" href="/attorney">\n                Attorney workspace\n              </ButtonLink>';
 const trustedSourceVocabulary = new Map([
-  ["app/page.tsx", [trustedSessionImport, trustedShellView]],
+  [
+    "app/page.tsx",
+    [trustedSessionImport, trustedShellView, attorneyWorkspaceLink],
+  ],
 ]);
-// P2-006: the page also offers fixed registration and confirmation-resume
-// navigation, two plain links shown whatever the session. This exact markup
-// is the only further addition admitted to the historical page contract.
+// P2-006: the page also offers fixed confirmation-resume navigation, a plain
+// link shown whatever the session. MVP-001 D-1 withdrew the account-creation
+// link beside it: account creation is refused by design until a client
+// address can be trusted. This exact markup is the only further addition
+// admitted to the historical page contract. MVP-001 S3 part 2 (MBS section
+// 18; Packet rule 11): the same fixed cluster also offers the two fixed
+// first-party entry points to the help and privacy pages, which say only
+// that the information is not yet available; nothing else is admitted.
 const registrationEntry =
-  '<Cluster> <ButtonLink variant="secondary" href="/sign-up"> Create an account </ButtonLink> <ButtonLink variant="tertiary" href="/auth/confirm"> Finish account confirmation </ButtonLink> </Cluster>';
+  '<Cluster> <ButtonLink variant="tertiary" href="/auth/confirm"> Finish account confirmation </ButtonLink> <ButtonLink variant="tertiary" href="/help"> Help </ButtonLink> <ButtonLink variant="tertiary" href="/privacy"> Privacy </ButtonLink> </Cluster>';
+
+// MVP-001 S5 (MBS section 18.1): the page also renders the fixed public
+// navigation (fixed first-party links to the public pages), imported by this
+// exact line; it adds no state, expression, attribute or text to the page.
+const publicNavigationImport =
+  'import { PublicNavigation } from "../src/presentation/public-site.tsx";';
 
 // Import or export syntax without the spacing Prettier writes, or with a
 // comment inside it, would hide its specifier from importsOf.
@@ -316,13 +336,21 @@ test("1. App Router shell route and boundary files exist", () => {
 test("2. root layout is shared by every route and renders its children", () => {
   const source = read("app/layout.tsx");
   assert.doesNotMatch(source, /^["']use client["']/m);
+  // DEV-001: website & appearance studio: the body also holds one constant
+  // same-origin stylesheet link, the published appearance (React places it
+  // in the head). It is a fixed literal: no expression, no data read, no
+  // other attribute. G3: and the preview loader, a client component with no
+  // attribute that renders nothing (it acts only in the studio's preview
+  // mode, for an editor the server confirms).
   assert.match(
     source,
-    /<html lang="en">\s*<body>\s*<main>\{children\}<\/main>\s*<\/body>\s*<\/html>/,
+    /<html lang="en">\s*<body>\s*<link\s+rel="stylesheet"\s+href="\/appearance\/theme\.css"\s+precedence="rosuno-appearance"\s*\/>\s*<AppearancePreviewLoader \/>\s*<main>\{children\}<\/main>\s*<\/body>\s*<\/html>/,
   );
   assert.match(
     source,
-    /export const metadata: Metadata = \{\s*title: "Rosuno",\s*\};/,
+    // DEV-001 pass 6 (PASS6-SPEC §4 row 33, the design's Rosuno mark): and
+    // the favicon, one same-origin SVG.
+    /export const metadata: Metadata = \{\s*title: "Rosuno",\s*icons: \{ icon: \[\{ url: "\/favicon\.svg", type: "image\/svg\+xml" \}\] \},\s*\};/,
   );
   // The component is its return alone: no code runs in its parameters or
   // before its JSX tree.
@@ -334,48 +362,154 @@ test("2. root layout is shared by every route and renders its children", () => {
     functions: 1,
     returns: 1,
     arrows: 0,
-    tags: ["html", "body", "main"],
-    attributes: ["lang"],
+    tags: ["html", "body", "link", "AppearancePreviewLoader", "main"],
+    attributes: ["lang", "rel", "href", "precedence"],
     expressions: ["children"],
     text: ["{}"],
   });
 });
 
-test("3. loading boundary renders generic status without artificial delay", () => {
-  assert.equal(
-    read("app/loading.tsx"),
-    'export default function Loading() {\n  return <p role="status">Loading...</p>;\n}\n',
+test("3. no loading boundary sits above a page that can answer not found", () => {
+  // DEV-001 (hosted E2E D8): a loading boundary streams its segment's pages,
+  // so the response's status is sent before a page can call notFound() and a
+  // missing record answered 200 with the not-found page. The root boundary
+  // (formerly this test's generic loading status) is removed, and every
+  // remaining loading boundary sits only above pages that never answer not
+  // found; Next.js keeps the current page on screen while the next one
+  // renders.
+  assert.equal(existsSync(new URL("app/loading.tsx", appRoot)), false);
+  const pages = [];
+  const walk = (dir) => {
+    for (const entry of readdirSync(new URL(dir, appRoot), {
+      withFileTypes: true,
+    })) {
+      const path = `${dir}${entry.name}`;
+      if (entry.isDirectory()) {
+        walk(`${path}/`);
+      } else if (entry.name === "page.tsx") {
+        pages.push(path);
+      }
+    }
+  };
+  walk("app/");
+  const notFoundPages = pages.filter((page) =>
+    /\bnotFound\(\)/.test(codeOf(read(page))),
   );
+  assert.ok(notFoundPages.length >= 5);
+  for (const page of notFoundPages) {
+    const segments = page.split("/").slice(0, -1);
+    for (let n = 1; n <= segments.length; n += 1) {
+      const loading = `${segments.slice(0, n).join("/")}/loading.tsx`;
+      assert.equal(
+        existsSync(new URL(loading, appRoot)),
+        false,
+        `${page}: ${loading}`,
+      );
+    }
+  }
 });
 
 test("4. not-found boundary renders generic unknown-route text", () => {
   const source = read("app/not-found.tsx");
-  assert.match(source, /<a href="\/">Return to the home page<\/a>/);
+  // DEV-001 pass 3 (N-P1): the design's not-found state in the site frame
+  // (class names only, no import): the same generic text and link home,
+  // plus the brand link home and the help page.
+  assert.match(
+    source,
+    /<a className="btn btn-ink" href="\/">\s*Return to the home page\s*<\/a>/,
+  );
+  assert.deepEqual(importsOf(source), []);
   // The component is its return alone: no code runs before its JSX tree.
   assert.match(
     source,
     /^export default function NotFound\(\) \{\n {2}return \(\n {4}<>\n/m,
   );
-  assert.deepEqual(componentShape(source), {
-    functions: 1,
-    returns: 1,
-    arrows: 0,
-    tags: ["h1", "p", "a"],
-    attributes: ["href"],
-    expressions: [],
-    text: [
-      "Page not found",
-      "The requested page does not exist.",
-      "Return to the home page",
-    ],
-  });
+  const shape = componentShape(source);
+  assert.deepEqual(
+    { ...shape, tags: undefined, attributes: undefined },
+    {
+      functions: 1,
+      returns: 1,
+      arrows: 0,
+      tags: undefined,
+      attributes: undefined,
+      expressions: [],
+      text: [
+        "rosuno",
+        "404",
+        "Page not found",
+        "The requested page does not exist.",
+        "Return to the home page",
+        "Get help",
+      ],
+    },
+  );
+  assert.deepEqual([...new Set(shape.tags)].sort(), [
+    "a",
+    "div",
+    "h1",
+    "header",
+    "p",
+    "section",
+    "span",
+  ]);
+  assert.deepEqual([...new Set(shape.attributes)].sort(), [
+    "aria-hidden",
+    "aria-label",
+    "aria-labelledby",
+    "className",
+    "href",
+    "id",
+  ]);
+  assert.deepEqual(
+    [...source.matchAll(/href="([^"]*)"/g)].map((m) => m[1]),
+    ["/", "/", "/help"],
+  );
 });
 
 test("5a. segment error boundary never exposes the raw error", () => {
+  // DEV-001 pass 3 (N-P1): the same fixed text and one retry per click,
+  // drawn in the design's site frame (class names, the brand link home and
+  // a link home); every safety check of assertSafeFallback is unchanged.
   const source = assertSafeFallback("app/error.tsx", {
-    tags: ["h1", "p", "button"],
-    attributes: ["type", "onClick"],
-    text: fallbackText,
+    tags: [
+      "div",
+      "div",
+      "header",
+      "div",
+      "a",
+      "span",
+      "section",
+      "div",
+      "h1",
+      "p",
+      "div",
+      "button",
+      "a",
+    ],
+    attributes: [
+      "className",
+      "className",
+      "className",
+      "className",
+      "className",
+      "href",
+      "aria-label",
+      "className",
+      "aria-hidden",
+      "className",
+      "aria-labelledby",
+      "className",
+      "className",
+      "id",
+      "className",
+      "className",
+      "type",
+      "onClick",
+      "className",
+      "href",
+    ],
+    text: ["rosuno", ...fallbackText, "Return to the home page"],
   });
   // Segment fallbacks render inside the root layout's document.
   assert.doesNotMatch(source, /<html|<body/);
@@ -966,361 +1100,61 @@ test("11. browser-supplied assertions are never authoritative session state", as
 });
 
 test("12. presentation reaches application state only through application modules", () => {
+  // DEV-001: the product home page of the owner's UI/UX design replaced the
+  // P2 interface-foundation page, so it is no longer a shell file. It keeps
+  // the P2-005 session contract: connection() first, the session read once
+  // through the trusted server source, and sign-out as the one server action,
+  // offered by the site chrome. Its other reads go through application
+  // modules and their adapters.
   const page = read("app/page.tsx");
-  const pageImports = importsOf(page);
-  for (const specifier of [
+  assert.deepEqual(importsOf(page), [
+    "next",
     "next/server",
+    // DEV-001: website & appearance studio: React's node type, the published
+    // appearance use case and its adapter, the schema's section resolver,
+    // the presentation registry (its validator and the Home section group)
+    // and the text slot component.
+    "react",
+    "../src/application/appearance.ts",
+    // DEV-001 pass 6: the listed attorneys' published photos (pass 5's
+    // public photo read), as on the directory.
+    "../src/application/attorney-photo.ts",
+    "../src/application/appearance-schema.ts",
+    "../src/application/discovery.ts",
     "../src/application/shell.ts",
-    "../src/presentation/design-system.tsx",
-  ]) {
-    assert.ok(pageImports.includes(specifier), specifier);
-  }
-  // The page renders a server-derived view. P2-005 passes the existing
-  // trusted server-owned session source, and nothing else, to the service.
-  assert.match(page, /\nexport default async function HomePage\(\)/);
-  assert.match(page, /await connection\(\);/);
-  assert.match(page, /const view = await getShellView\(/);
+    "../src/infrastructure/appearance/appearance-adapter.ts",
+    "../src/infrastructure/discovery/discovery-adapter.ts",
+    "../src/infrastructure/identity/server-session-source.ts",
+    "../src/infrastructure/professional/attorney-photo-adapter.ts",
+    "../src/presentation/appearance/registry.ts",
+    "../src/presentation/appearance/slot.tsx",
+    "../src/presentation/attorney-card.tsx",
+    // DEV-001 pass 6: the design's Home interactions (Home.dc.html): the
+    // available-now filter and carousel, and the legal-issue explorer.
+    "../src/presentation/home-available.tsx",
+    "../src/presentation/home-issues.tsx",
+    // DEV-001 visual reconciliation: the design's illustrations (the hero
+    // image's description, the two ways and the how-it-works steps), static
+    // presentation only.
+    "../src/presentation/illustrations.tsx",
+    "../src/presentation/site-chrome.tsx",
+    "./home-finder.tsx",
+    "./sign-in/actions.ts",
+  ]);
+  assert.match(page, /\nexport default async function HomePage\(\{/);
+  assert.equal(page.split("await connection();").length, 2);
   assert.equal(page.split(`const view = await ${trustedShellView};`).length, 2);
+  assert.ok(
+    page.indexOf("await connection();") < page.indexOf(trustedShellView),
+  );
   assert.equal(page.split(`\n${trustedSessionImport}\n`).length, 2);
   assert.equal(page.split(`\n${sessionEntryImport}\n`).length, 2);
-  assert.equal(codeOf(page).match(/\bview\b/g)?.length, 3);
-  // The registration navigation appears once, right after the session entry,
-  // and is fixed links only: no condition, expression, or form of its own.
-  assert.equal(
-    codeOf(page).replace(/\s+/g, " ").split(registrationEntry).length,
-    2,
+  assert.match(
+    page,
+    /<SitePage session=\{view\.session\} signOut=\{signOut\}>/,
   );
-  assert.ok(
-    codeOf(page)
-      .replace(/\s+/g, " ")
-      .includes(
-        ` </form> </Cluster> )} ${registrationEntry} </Stack> </Surface> <Columns columns="split">`,
-      ),
-  );
-  // Its expressions are the server-derived session state and the one session
-  // entry chosen by that state: every other tag, attribute, and text is fixed
-  // design-system presentation.
-  const shape = componentShape(page);
-  shape.expressions = shape.expressions.map((expression) =>
-    expression.replace(/\s+/g, " "),
-  );
-  assert.deepEqual(shape, {
-    functions: 1,
-    returns: 1,
-    arrows: 0,
-    tags: [
-      "Page",
-      "Surface",
-      "Stack",
-      "Eyebrow",
-      "Display",
-      "Text",
-      "Rule",
-      "Status",
-      "Cluster",
-      "ButtonLink",
-      "ButtonLink",
-      "Columns",
-      "Stack",
-      "Heading",
-      "Text",
-      "Cluster",
-      "Button",
-      "Button",
-      "Button",
-      "Button",
-      "Text",
-      "Cluster",
-      "Status",
-      "Status",
-      "Status",
-      "Status",
-      "Alert",
-      "Surface",
-      "Stack",
-      "Eyebrow",
-      "Heading",
-      "Text",
-      "Surface",
-      "Stack",
-      "Heading",
-      "FieldGroup",
-      "Columns",
-      "TextField",
-      "SelectField",
-      "option",
-      "option",
-      "TextAreaField",
-      "Choice",
-      "Disclosure",
-      "Text",
-      "Stack",
-      "Heading",
-      "Table",
-      "thead",
-      "tr",
-      "th",
-      "th",
-      "th",
-      "tbody",
-      "tr",
-      "th",
-      "td",
-      "td",
-      "tr",
-      "th",
-      "td",
-      "td",
-      "tr",
-      "th",
-      "td",
-      "td",
-      "tr",
-      "th",
-      "td",
-      "td",
-      "Columns",
-      "Stack",
-      "Heading",
-      "Dialog",
-      "DialogBody",
-      "Text",
-      "DialogActions",
-      "Button",
-      "DialogDismissal",
-      "Button",
-      "Stack",
-      "Heading",
-      "MediaFrame",
-    ],
-    attributes: [
-      "density",
-      "as",
-      "tone",
-      "emphasis",
-      "as",
-      "size",
-      "tone",
-      "tone",
-      "tone",
-      "variant",
-      "href",
-      "variant",
-      "href",
-      "columns",
-      "size",
-      "tone",
-      "variant",
-      "variant",
-      "variant",
-      "variant",
-      "disabled",
-      "tone",
-      "tone",
-      "tone",
-      "tone",
-      "tone",
-      "tone",
-      "title",
-      "as",
-      "tone",
-      "emphasis",
-      "gap",
-      "as",
-      "size",
-      "size",
-      "tone",
-      "emphasis",
-      "size",
-      "id",
-      "legend",
-      "hint",
-      "columns",
-      "id",
-      "label",
-      "hint",
-      "id",
-      "label",
-      "hint",
-      "id",
-      "label",
-      "errors",
-      "type",
-      "label",
-      "hint",
-      "summary",
-      "tone",
-      "size",
-      "id",
-      "caption",
-      "scope",
-      "scope",
-      "scope",
-      "scope",
-      "scope",
-      "scope",
-      "scope",
-      "columns",
-      "size",
-      "id",
-      "title",
-      "titleAs",
-      "presentation",
-      "open",
-      "tone",
-      "variant",
-      "variant",
-      "size",
-      "ratio",
-      "overlay",
-      "caption",
-    ],
-    expressions: ["view.session", sessionEntry],
-    text: [
-      "Interface foundation",
-      "Rosuno",
-      "One visual language for every Rosuno screen: warm surfaces, restrained gold, and clear hierarchy.",
-      "Session: {}",
-      "{}",
-      "Create an account",
-      "Finish account confirmation",
-      "Actions and status",
-      "Three levels of emphasis, each with hover, focus, pressed, and disabled states.",
-      "Primary action",
-      "Secondary action",
-      "Tertiary action",
-      "Unavailable action",
-      "Status meaning is always written out; tone adds a glyph and a color beside the text.",
-      "Success",
-      "Warning",
-      "Error",
-      "Information",
-      "An alert presents a message supplied by the caller with a semantic state.",
-      "Supporting surface",
-      "Dark surfaces are used with intent",
-      "Working screens stay light. Deep cocoa and chocolate mark selected moments, and narrow screens use less of them.",
-      "Form controls",
-      "First option",
-      "Second option",
-      "Secondary detail stays one step away until it is needed.",
-      "Tables",
-      "Tone",
-      "Palette",
-      "Placement",
-      "Light",
-      "Warm White",
-      "Content panels",
-      "Cream",
-      "Cream",
-      "Canvas and summary blocks",
-      "Dark",
-      "Deep Cocoa",
-      "Premium modules",
-      "Chocolate",
-      "Chocolate",
-      "Supporting modules on wider screens",
-      "Dialog",
-      "A strong title, concise supporting content, one primary action, and a quiet dismissal path.",
-      "Primary action",
-      "Dismiss",
-      "Media frame",
-    ],
-  });
-  // componentShape reads attribute names. Their values are fixed as well, in
-  // source order, so no copy or variant on the page goes unpinned.
-  assert.deepEqual(
-    [
-      ...codeOf(page)
-        .slice(codeOf(page).lastIndexOf("return"))
-        .matchAll(/\s([A-Za-z]+)="([^"]*)"/g),
-    ].map((match) => `${match[1]}=${match[2]}`),
-    [
-      "density=public",
-      "as=header",
-      "tone=dark",
-      "emphasis=raised",
-      "as=h1",
-      "size=lede",
-      "tone=muted",
-      "tone=gold",
-      "tone=neutral",
-      "variant=primary",
-      "href=/sign-in",
-      "variant=primary",
-      "href=/client",
-      "variant=secondary",
-      "type=submit",
-      "variant=secondary",
-      "href=/sign-up",
-      "variant=tertiary",
-      "href=/auth/confirm",
-      "columns=split",
-      "size=lg",
-      "tone=muted",
-      "variant=primary",
-      "variant=secondary",
-      "variant=tertiary",
-      "variant=secondary",
-      "tone=muted",
-      "tone=success",
-      "tone=warning",
-      "tone=error",
-      "tone=information",
-      "tone=information",
-      "title=Information",
-      "as=aside",
-      "tone=chocolate",
-      "emphasis=raised",
-      "gap=tight",
-      "as=h3",
-      "size=sm",
-      "size=small",
-      "tone=muted",
-      "emphasis=raised",
-      "size=lg",
-      "id=foundation-group",
-      "legend=Grouped fields",
-      "hint=Labels, hints, and messages are supplied by the caller.",
-      "columns=2",
-      "id=foundation-text",
-      "label=Text field",
-      "hint=Hint text guides the entry.",
-      "id=foundation-select",
-      "label=Select",
-      "hint=Options are supplied by the caller.",
-      "id=foundation-area",
-      "label=Text area",
-      "errors=Validation message supplied by the caller.",
-      "type=checkbox",
-      "label=Choice",
-      "hint=A selectable option with a supporting hint.",
-      "summary=More detail",
-      "tone=muted",
-      "size=lg",
-      "id=foundation-table",
-      "caption=Surface tones",
-      "scope=col",
-      "scope=col",
-      "scope=col",
-      "scope=row",
-      "scope=row",
-      "scope=row",
-      "scope=row",
-      "columns=split",
-      "size=lg",
-      "id=foundation-dialog",
-      "title=Dialog frame",
-      "titleAs=h3",
-      "presentation=inline",
-      "tone=muted",
-      "variant=primary",
-      "variant=tertiary",
-      "size=lg",
-      "ratio=standard",
-      "overlay=scrim",
-      "caption=Crop, overlay, and framing for media supplied by the caller.",
-    ],
-  );
+  assert.doesNotMatch(page, /["']use (?:client|server)["']/);
+  assert.doesNotMatch(codeOf(page), /<form\b/);
   for (const file of shellAppFiles) {
     // Each app module exports only its component (the root layout also its
     // metadata), so no route segment config (dynamic, revalidate, ...) can
@@ -1338,12 +1172,20 @@ test("12. presentation reaches application state only through application module
       // Only the root layout loads the global stylesheet, and only the page
       // uses the design system. Authoritative state still reaches app modules
       // through the application layer, except that the page also takes the
-      // trusted server session source and the sign-out server action (P2-005).
+      // trusted server session source and the sign-out server action (P2-005)
+      // and (MVP-001 S5) the fixed public navigation, which holds only fixed
+      // first-party links.
+      // DEV-001: website & appearance studio: the root layout also renders
+      // the preview loader, the one presentation module it imports.
       if (
-        (file === "app/layout.tsx" && specifier === "./globals.css") ||
+        (file === "app/layout.tsx" &&
+          (specifier === "./globals.css" ||
+            specifier ===
+              "../src/presentation/appearance/preview-loader.tsx")) ||
         (file === "app/page.tsx" &&
           [
             "../src/presentation/design-system.tsx",
+            "../src/presentation/public-site.tsx",
             "../src/infrastructure/identity/server-session-source.ts",
             "./sign-in/actions.ts",
           ].includes(specifier))
@@ -1438,22 +1280,77 @@ test("13. generic shell contains no feature-specific business logic or records",
       .replace(/^"use client";\n/, "")
       .replace(/^import [^;]*;\n/gm, "")
       .replace(/^type \w+ = \{\n[^}]*\};\n/gm, "")
-      .replace(/^export const metadata: Metadata = \{\n[^}]*\};\n/m, "");
+      // DEV-001 pass 6 (PASS6-SPEC §4 row 33): the root metadata's one
+      // nested literal is the favicon.
+      .replace(
+        /^export const metadata: Metadata = \{\n(?:[^{}\n]*\n| {2}icons: \{ icon: \[\{ url: "\/favicon\.svg", type: "image\/svg\+xml" \}\] \},\n)*\};\n/m,
+        "",
+      );
     assert.equal(preamble.trim(), "", file);
   }
 });
 
-test("14. generated Next.js state stays in ignored app-local locations", () => {
+test("14. generated Next.js state stays in ignored app-local locations", async () => {
   // next.config.ts runs here too: output goes to dist/ and next dev writes no
-  // agent files into the app.
-  assert.deepEqual(nextConfig, { agentRules: false, distDir: "dist" });
+  // agent files into the app. MVP-001 D-5 adds exactly one more directive,
+  // headers(), which returns the fixed security headers (pinned in full by
+  // tests/security-headers.test.mjs). DEV-001 (hosted E2E r116 R2): and
+  // exactly one fixed experimental setting, the Server Action body limit of
+  // 2 MB (sized against the upload ceilings in
+  // tests/dev-001-hosted-e2e-r116.test.mjs), and nothing else under it.
+  assert.deepEqual(Reflect.ownKeys(nextConfig), [
+    "agentRules",
+    "distDir",
+    "experimental",
+    "headers",
+  ]);
+  assert.equal(nextConfig.agentRules, false);
+  assert.equal(nextConfig.distDir, "dist");
+  assert.deepEqual(nextConfig.experimental, {
+    serverActions: { bodySizeLimit: "2mb" },
+  });
+  assert.equal(typeof nextConfig.headers, "function");
+  // DEV-001: website & appearance studio: one more fixed rule, the
+  // appearance image headers, and (G3, D3 pending owner decision) two more,
+  // the studio page frame source and the preview framing rule (all pinned in
+  // full by tests/security-headers.test.mjs). DEV-001 pass 5 (Feature 4): one
+  // more, the attorney profile photo route's image headers (pinned there too).
+  assert.equal((await nextConfig.headers()).length, 6); // DEV-001
   // Next.js copies every own key of the config, enumerable or not, and runs it
-  // in its own process, so the file itself is exactly these two directives:
-  // nothing hidden, computed, or conditional on how it is run.
+  // in its own process, so the file itself is exactly these four directives
+  // and their fixed header values: nothing hidden or conditional on how it is
+  // run. MVP-001 S3 admits exactly one value read when the configuration
+  // loads: the CSP media-src origin, taken only from the public project URL
+  // (the value the build already inlines) when it is exactly a hosted
+  // project origin or the local stack loopback origin, and none otherwise
+  // (every case pinned in tests/security-headers.test.mjs). MVP-001 S9 admits
+  // exactly one more: the CSP frame-src origin, taken only from the
+  // server-side ROSUNO_DAILY_DOMAIN setting when it is a strict DNS label, and
+  // none otherwise (every case pinned in tests/security-headers.test.mjs). No
+  // other environment value is read. DEV-001: website & appearance studio:
+  // the fixed appearance image headers and their one rule, exactly the paths
+  // the image route answers, which the page rule then leaves out, and (G3,
+  // D3 pending owner decision) the two preview framing rules, built on the
+  // page policy: frame-src self for the studio page, and
+  // frame-ancestors self and SAMEORIGIN for page addresses with exactly
+  // rz-preview=1 (every case pinned in tests/security-headers.test.mjs).
+  // DEV-001 pass 5 (Feature 4): the page rule also leaves out exactly the
+  // paths the profile photo route answers; their own rule, the last one,
+  // gives them the image headers.
   assert.equal(
     codeOf(read("next.config.ts")),
-    'import type { NextConfig } from "next";\n\nconst nextConfig: NextConfig = {\n  agentRules: false,\n  distDir: "dist",\n};\n\nexport default nextConfig;\n',
+    'import type { NextConfig } from "next";\nconst SUPABASE_ORIGIN =\n  /^(?:https:\\/\\/[a-z]{20}\\.supabase\\.co|http:\\/\\/(?:127\\.0\\.0\\.1|localhost):54321)$/;\n\nfunction mediaSource(url: string | undefined): string {\n  const origin = typeof url === "string" ? url.replace(/\\/$/, "") : "";\n  return SUPABASE_ORIGIN.test(origin) ? origin : "\'none\'";\n}\nconst DAILY_DOMAIN_LABEL = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/;\n\nfunction frameSource(label: string | undefined): string {\n  return typeof label === "string" && DAILY_DOMAIN_LABEL.test(label)\n    ? `https://${label}.daily.co`\n    : "\'none\'";\n}\n\nconst CONTENT_SECURITY_POLICY = [\n  "default-src \'self\'",\n  "script-src \'self\' \'unsafe-inline\'",\n  "style-src \'self\'",\n  "img-src \'self\'",\n  "font-src \'self\'",\n  "connect-src \'self\'",\n  `media-src ${mediaSource(process.env.NEXT_PUBLIC_SUPABASE_URL)}`,\n  `frame-src ${frameSource(process.env.ROSUNO_DAILY_DOMAIN)}`,\n  "object-src \'none\'",\n  "base-uri \'none\'",\n  "form-action \'self\'",\n  "frame-ancestors \'none\'",\n].join("; ");\n\nconst TRANSPORT_SECURITY = {\n  key: "Strict-Transport-Security",\n  value: "max-age=31536000; includeSubDomains",\n};\n\nconst SECURITY_HEADERS = [\n  { key: "Content-Security-Policy", value: CONTENT_SECURITY_POLICY },\n  { key: "X-Frame-Options", value: "DENY" },\n  { key: "Referrer-Policy", value: "same-origin" },\n  { key: "X-Content-Type-Options", value: "nosniff" },\n  TRANSPORT_SECURITY,\n];\nconst ASSET_HEADERS = [\n  {\n    key: "Content-Security-Policy",\n    value: "default-src \'none\'; frame-ancestors \'none\'; sandbox",\n  },\n  { key: "X-Frame-Options", value: "DENY" },\n  { key: "Referrer-Policy", value: "same-origin" },\n  { key: "X-Content-Type-Options", value: "nosniff" },\n  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },\n  TRANSPORT_SECURITY,\n];\nconst PREVIEW_FRAMING_RULES = [\n  {\n    source: "/staff/appearance",\n    headers: [\n      {\n        key: "Content-Security-Policy",\n        value: CONTENT_SECURITY_POLICY.replace(\n          /frame-src [^;]+/,\n          "frame-src \'self\'",\n        ),\n      },\n    ],\n  },\n  {\n    source: "/((?!auth/confirm$|appearance/).*)",\n    has: [{ type: "query" as const, key: "rz-preview", value: "1" }],\n    headers: [\n      {\n        key: "Content-Security-Policy",\n        value: CONTENT_SECURITY_POLICY.replace(\n          "frame-ancestors \'none\'",\n          "frame-ancestors \'self\'",\n        ),\n      },\n      { key: "X-Frame-Options", value: "SAMEORIGIN" },\n    ],\n  },\n];\nconst NOT_INDEXED_CLASSES: readonly string[] = ["development", "staging"];\nconst NOT_INDEXED_RULES = NOT_INDEXED_CLASSES.includes(\n  process.env.ROSUNO_ENVIRONMENT_CLASS ?? "",\n)\n  ? [\n      {\n        source: "/:path*",\n        headers: [{ key: "X-Robots-Tag", value: "noindex, nofollow" }],\n      },\n    ]\n  : [];\n\nconst nextConfig: NextConfig = {\n  agentRules: false,\n  distDir: "dist",\n  experimental: {\n    serverActions: {\n      bodySizeLimit: "2mb",\n    },\n  },\n  async headers() {\n    return [\n      {\n        source:\n          "/((?!auth/confirm$|appearance/assets/[^/]+$|attorneys/[^/]+/photo/[^/]+$).*)",\n        headers: SECURITY_HEADERS,\n      },\n      { source: "/auth/confirm", headers: [TRANSPORT_SECURITY] },\n      { source: "/appearance/assets/:asset", headers: ASSET_HEADERS },\n      ...PREVIEW_FRAMING_RULES,\n      {\n        source: "/attorneys/:attorney/photo/:asset",\n        headers: ASSET_HEADERS,\n      },\n      ...NOT_INDEXED_RULES,\n    ];\n  },\n};\n\nexport default nextConfig;\n',
   );
+  // DEV-001 pass 7 (PASS6-SPEC §5, PASS3 N-P2): and exactly one more, the
+  // configured environment class, which adds only the non-production
+  // crawler header for exactly "development" or "staging" (every case
+  // pinned in tests/security-headers.test.mjs); it changes no security
+  // header.
+  assert.deepEqual(read("next.config.ts").match(/process\.env\.\w+/g), [
+    "process.env.NEXT_PUBLIC_SUPABASE_URL",
+    "process.env.ROSUNO_DAILY_DOMAIN",
+    "process.env.ROSUNO_ENVIRONMENT_CLASS",
+  ]);
   // Next.js loads next.config.js or next.config.mjs ahead of next.config.ts,
   // so no other config file may exist beside it.
   assert.deepEqual(

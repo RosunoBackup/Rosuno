@@ -25,6 +25,106 @@
 // APP-4) write through the operation-specific database functions. The full
 // P3-904 proof is p3-904-db-proof.mjs.
 //
+// MVP-001 S1 update: the four S1 migrations follow. The database records its
+// environment once, as the owner, before the policy-driven checks (PS-A2;
+// ENV-1 first proves the unrecorded refusal); policy fixtures are created as
+// drafts by the owner and walked through the lifecycle (the service role no
+// longer writes policy or configuration relations); the eligibility policy
+// type is 'eligibility' (SCH-4); create paths take a NULL id and the database
+// generates the key (SCH-1, APP-4); and RLS-3 and SEC-1 follow the staff read
+// policies and definer functions S1 adds, as exact assertions.
+//
+// MVP-001 S2 update: the three S2 migrations follow. Staff authority and
+// attorney professional writes need an aal2 session (20261118030000), so
+// every request with a JWT subject now also carries request.jwt.claims with
+// "aal": "aal2", as PostgREST sets it from a verified, MFA-stepped-up JWT;
+// RLS-2 adds the aal1 and claim-less refusals. SEC-1 lists the S2 definer
+// functions (the worker and staff job functions), as exact assertions.
+//
+// MVP-001 S4 update: the three S4 migrations follow. SEC-1 lists exactly the
+// nine S4 definer functions (the attorney schedule and Instant mode
+// functions and the session observation and sign-out), as exact assertions;
+// none writes an M4 relation.
+//
+// MVP-001 S5 update: the three S5 migrations follow. SEC-1 lists exactly the
+// seven S5 definer functions, as exact assertions: the three public
+// discovery reads and the client's attempt list (stable, writing nothing),
+// the two deferred referral evidence checks (read only), and referral_create,
+// the one S5 write path to an M4 relation: it appends decision-point
+// eligibility_evaluations rows (never an update or delete; S5 makes that
+// relation append-only for every role) together with its Referral.
+//
+// MVP-001 S6 update: the three S6 migrations follow. SEC-1 lists exactly the
+// twelve further definer functions, as exact assertions: the client's
+// request review, options, slot starts, quote preview, Request detail and
+// Intake attempt reads (stable, writing nothing); the two deferred request
+// and Fee Calculation evidence checks and the two P1 deferred Request/Hold
+// and Request/payment consistency checks S6 makes security definer (trigger
+// functions, executable by no API role, read only); request_withdraw, which
+// writes no M4 relation; and request_create, the one S6 write path to an M4
+// relation: it appends decision-point eligibility_evaluations rows (never an
+// update or delete) together with its Request.
+//
+// MVP-001 S6 PS-A3 update: the PS-A3 migration follows. SEC-1 lists exactly
+// the five further definer functions, as exact assertions: the attorney's
+// own offer list and offer options reads and the public offer read (stable,
+// writing nothing), and the attorney's offer set and withdrawal functions,
+// which write only attorney_consultation_offers and audit events; no M4
+// relation. request_create, client_request and client_request_review are
+// replaced under their own names (already listed).
+//
+// MVP-001 S7 update: the two S7 migrations follow. SEC-1 lists exactly the
+// nineteen further definer functions, as exact assertions: the client's
+// payment authorization, payment step, checkout link and receipt; the
+// attorney's earnings read; the finance workspace's five reads and four
+// writes; the payment worker and webhook recording functions; and the two
+// payment trigger functions. None writes an M4 relation; request_create is
+// replaced under its own name (already listed).
+//
+// MVP-001 S9 update: the three S9 migrations follow. SEC-1 lists exactly the
+// ten further definer functions, as exact assertions: the participants'
+// Consultation reads (three), media access, start and end, the Media Room
+// lifecycle trigger, and the media worker and webhook recording functions
+// (three). None writes an M4 relation (the start reads eligibility through the
+// S5 recorder, FOR SHARE).
+//
+// MVP-001 S10 update: the four S10 migrations follow. SEC-1 lists exactly the
+// fourteen further definer functions, as exact assertions: the participants'
+// Message send and Consultation communication reads (four), the document upload
+// start and grant revocation, the notification center read and
+// acknowledgement, the two outbox triggers and the delivery escalation trigger,
+// and the notification worker and webhook recording functions (three). None
+// writes an M4 relation; resource_finalize_upload, resource_abandon_upload,
+// resource_authorize_access and has_resource_metadata_access are replaced under
+// their own names (already listed).
+//
+// MVP-001 S10 PS-A5 update: the fifth S10 migration (document versioning)
+// follows. SEC-1 lists exactly the three further definer functions: the
+// uploader's replacement start and completion and a participant's version
+// history read. None writes an M4 relation; document_begin_upload and
+// consultation_documents are replaced or re-created under their own names
+// (already listed).
+//
+// MVP-001 S11 update: the seven S11 migrations follow. SEC-1 lists exactly
+// the twenty-six further definer functions, as exact assertions: the
+// participants' cancellation and the attorney's early completion; staff
+// outcome recording, the stale-Consultation queue and one Consultation; the
+// finance release and one family's review exceptions; the client's
+// Consultation list; the review submission, moderation, the four review
+// reads; the three Legal Hold functions; the complaint intake, the
+// complainant's list and the complaint workspace's five functions; the
+// deferred outcome vocabulary check and the outcome outbox trigger. None
+// writes an M4 relation; staff_finance_exceptions,
+// staff_assign_reconciliation_exception and
+// staff_resolve_reconciliation_exception are replaced under their own names
+// (already listed).
+//
+// MVP-001 S11 pass 2B update: the workspace reads migration follows. SEC-1
+// lists exactly the six further definer functions, as exact assertions: the
+// client's payment history and account overview, the participants' Message
+// threads, and the attorney's ended Consultations, documents and compliance
+// records. Each is a stable read that writes nothing.
+//
 // The probes exercise the real row policies, grants, constraints, triggers,
 // and the manage_attorney_verification scope predicate for synthetic
 // attorneys, staff, and grants (current, jurisdiction-scoped, expired,
@@ -182,9 +282,17 @@ function sql(script, db) {
   return result.stdout.trim();
 }
 
+// The JWT claims of a request with a subject (MVP-001 S2): "aal": "aal2"
+// after MFA step-up, "aal1" before it; aal null sends no claims.
+function claimsLine(subject, aal) {
+  return subject === null || aal === null
+    ? ""
+    : `select set_config('request.jwt.claims', '${JSON.stringify({ sub: subject, role: "authenticated", aal })}', true) is not null;`;
+}
+
 // One statement as a role with a JWT subject, inside a transaction that is
 // always rolled back, so probes never change state.
-function as(role, subject, statement) {
+function as(role, subject, statement, { aal = "aal2" } = {}) {
   return psql(
     [
       "begin;",
@@ -192,6 +300,7 @@ function as(role, subject, statement) {
       subject === null
         ? ""
         : `select set_config('request.jwt.claim.sub', '${subject}', true) is not null;`,
+      claimsLine(subject, aal),
       statement,
       "rollback;",
       "",
@@ -199,8 +308,8 @@ function as(role, subject, statement) {
   );
 }
 
-function valueAs(role, subject, statement) {
-  const result = as(role, subject, statement);
+function valueAs(role, subject, statement, options = {}) {
+  const result = as(role, subject, statement, options);
   assert.equal(result.status, 0, result.stderr);
   const lines = result.stdout.trim().split("\n");
   return lines[lines.length - 1];
@@ -243,6 +352,7 @@ function callAs(subject, name, args) {
       "begin;",
       "set local role authenticated;",
       `select set_config('request.jwt.claim.sub', '${subject}', true) is not null;`,
+      claimsLine(subject, "aal2"),
       `select public.${name}(${named});`,
       "commit;",
       "",
@@ -505,23 +615,132 @@ function applyMigrations() {
   }
 }
 
-const SCOPE = (subject, jurisdiction) =>
+const SCOPE = (subject, jurisdiction, options = {}) =>
   valueAs(
     "authenticated",
     subject,
     `select public.has_manage_attorney_verification_scope(${jurisdiction === null ? "null" : `'${jurisdiction}'`}, false);`,
+    options,
   );
-const COUNT = (subject, table, where = "true") =>
+const COUNT = (subject, table, where = "true", options = {}) =>
   Number(
     valueAs(
       "authenticated",
       subject,
       `select count(*) from public.${table} where ${where};`,
+      options,
     ),
   );
 
+// MVP-001 S1: a synthetic test-only policy version, created as a draft by the
+// table owner (the service role no longer writes policy relations), with one
+// synthetic authority reference, then walked through the lifecycle the
+// policy_version_integrity trigger allows. Approval, its actor, and the
+// effective start are set in the same update; nothing changes afterwards.
+function policySeedSql(
+  id,
+  jurisdiction,
+  label,
+  parameters,
+  { activate = true, verified = true } = {},
+) {
+  const lines = [
+    `insert into public.policy_versions (id, policy_type_code, jurisdiction_id, version_label, parameters) values ('${id}', 'eligibility', '${jurisdiction}', '${label}', $j$${JSON.stringify(parameters)}$j$::jsonb);`,
+    `insert into public.policy_authority_references (policy_version_id, authority_type, citation_text, source_title, retrieved_at, verified_by_user_id, verification_status) values ('${id}', 'synthetic', 'synthetic citation', 'synthetic source', now(), ${verified ? `'${USER.grantor}'` : "null"}, '${verified ? "verified" : "unverified"}');`,
+  ];
+  if (activate) {
+    lines.push(
+      `update public.policy_versions set status = 'internal_review' where id = '${id}';`,
+      `update public.policy_versions set status = 'counsel_review' where id = '${id}';`,
+      `update public.policy_versions set status = 'approved', approved_at = now() - interval '2 days', approved_by_user_id = '${USER.grantor}', effective_from = now() - interval '1 day' where id = '${id}';`,
+      `update public.policy_versions set status = 'active' where id = '${id}';`,
+    );
+  }
+  return lines.join("\n");
+}
+
+// PS-A2: nothing is selectable before the database records its environment;
+// the owner records it once, as development, and the record is immutable.
+function environmentChecks() {
+  check(
+    "ENV-1 (MVP-001 S1, PS-A2) an unrecorded database refuses eligibility selection; the owner records the environment once, API roles cannot, and the record is immutable",
+    () => {
+      const identity = () =>
+        valueAs(
+          "authenticated",
+          AUTH.attorneyA,
+          "select environment_class || '|' || coalesce(project_ref, '') from public.deployment_environment_identity();",
+        );
+      assert.equal(identity(), "unrecorded|");
+      assert.deepEqual(
+        JSON.parse(
+          sql(
+            `select public.eligibility_selected_policy('${J_A}', now())::text;`,
+          ),
+        ),
+        { status: "undetermined", reason: "environment_unrecorded" },
+      );
+      assert.equal(
+        selectEligibilityPolicy(J_A, Date.now(), [], [], "unrecorded").reason,
+        "environment_unrecorded",
+      );
+      for (const role of ["authenticated", "service_role", "anon"]) {
+        assert.equal(
+          sqlstateOf(
+            as(
+              role,
+              null,
+              "select public.record_deployment_environment('development', null);",
+            ),
+          ),
+          "42501",
+          role,
+        );
+      }
+      assert.match(
+        sql(
+          "select public.record_deployment_environment('development', null);",
+        ),
+        /^[0-9a-f-]{36}$/,
+      );
+      assert.equal(
+        sqlstateOf(
+          psql(
+            "select public.record_deployment_environment('development', null);",
+          ),
+        ),
+        "55000",
+      );
+      assert.equal(
+        sqlstateOf(
+          psql(
+            "begin; update public.deployment_environment set environment_class = 'production', project_ref = 'syntheticprojectrefa'; rollback;",
+          ),
+        ),
+        "55000",
+      );
+      assert.equal(
+        sqlstateOf(
+          psql("begin; delete from public.deployment_environment; rollback;"),
+        ),
+        "55000",
+      );
+      assert.equal(identity(), "development|");
+      return { before: "environment_unrecorded", recorded: "development" };
+    },
+  );
+}
+
+function ensureEnvironmentRecorded() {
+  sql(
+    "select public.record_deployment_environment('development', null) where not exists (select 1 from public.deployment_environment);",
+  );
+}
+
 function probes() {
   // Synthetic professional records: A in SYN_A with evidence; B in SYN_B.
+  // MVP-001 S1: plus an inert synthetic draft policy version (never
+  // selectable) so RLS-3 probes non-empty policy relations.
   sql(`
     insert into public.licenses (id, attorney_id, jurisdiction_id, license_number) values
       ('${U(601)}', '${PROFILE_A}', '${J_A}', 'SYN-A-1'),
@@ -530,6 +749,7 @@ function probes() {
       values ('${U(701)}', '${J_A}', 'synthetic register', 'synthetic entry', now() - interval '1 hour', '${USER.staffA}', 'synthetic', 'synthetic lookup', false),
              ('${U(702)}', '${J_B}', 'synthetic register', 'synthetic entry', now() - interval '1 hour', '${USER.staffGlobal}', 'synthetic', 'synthetic lookup', false);
     insert into public.verification_evidence_subjects (verification_evidence_id, license_id) values ('${U(701)}', '${U(601)}'), ('${U(702)}', '${U(602)}');
+    ${policySeedSql(U(802), J_B, "synthetic-draft-b", {}, { activate: false, verified: false })}
   `);
 
   check(
@@ -549,7 +769,7 @@ function probes() {
   );
 
   check(
-    "RLS-2 the scope predicate and reads for global, jurisdiction-scoped, expired, revoked, resource-scoped, future, and absent grants",
+    "RLS-2 the scope predicate and reads for global, jurisdiction-scoped, expired, revoked, resource-scoped, future, and absent grants; (MVP-001 S2) a global grant holder in an aal1 or claim-less session fails it and reads nothing, while own-row attorney reads need no step-up",
     () => {
       const table = {};
       for (const key of [
@@ -585,6 +805,30 @@ function probes() {
         assert.deepEqual(table[key], ["f", "f", "f", 0, 0, 0], key);
       }
       assert.deepEqual(table.attorneyA, ["f", "f", "f", 1, 0, 1]);
+      // MVP-001 S2: the same global grant holder in an aal1 session (before
+      // MFA step-up) or without claims fails the predicate and reads nothing
+      // of other attorneys; the attorney's own reads need no step-up.
+      for (const aal of ["aal1", null]) {
+        assert.deepEqual(
+          [
+            SCOPE(AUTH.staffGlobal, null, { aal }),
+            SCOPE(AUTH.staffGlobal, J_A, { aal }),
+            COUNT(AUTH.staffGlobal, "licenses", "true", { aal }),
+            COUNT(AUTH.staffGlobal, "verification_evidence", "true", { aal }),
+            COUNT(AUTH.staffGlobal, "attorney_profiles", "true", { aal }),
+          ],
+          ["f", "f", 0, 0, 0],
+          String(aal),
+        );
+        assert.deepEqual(
+          [
+            COUNT(AUTH.attorneyA, "licenses", "true", { aal }),
+            COUNT(AUTH.attorneyA, "attorney_profiles", "true", { aal }),
+          ],
+          [1, 1],
+          String(aal),
+        );
+      }
       // Anonymous callers and the anon role get nothing.
       assert.equal(SCOPE(null, J_A), "f");
       assert.equal(
@@ -606,7 +850,7 @@ function probes() {
   );
 
   check(
-    "RLS-3 ordinary sessions cannot write professional, evidence, evaluation, grant, or audit rows; capability grants and policy are unreadable",
+    "RLS-3 ordinary sessions cannot write professional, evidence, evaluation, grant, policy, jurisdiction, or audit rows; capability grants, policy, and jurisdictions are invisible to them (MVP-001 S1: SELECT is granted under staff-capability row policies, so the read answers zero rows instead of 42501)",
     () => {
       const writes = [
         `insert into public.licenses (attorney_id, jurisdiction_id, license_number) values ('${PROFILE_A}', '${J_A}', 'SYN-SELF');`,
@@ -615,9 +859,17 @@ function probes() {
         `insert into public.verification_evidence (retrieved_at) values (now());`,
         `insert into public.eligibility_evaluations (attorney_id, jurisdiction_id, context_type, evaluated_at, policy_references, result, factor_results, evidence_references, as_of) values ('${PROFILE_A}', '${J_A}', 'jurisdiction', now(), '[]', 'eligible', '[]', '{}', now());`,
         `insert into public.audit_events (actor_type, action_code, resource_type, occurred_at) values ('attorney', 'x', 'y', now());`,
-        `select count(*) from public.capability_grants;`,
-        `select count(*) from public.policy_versions;`,
-        `select count(*) from public.jurisdictions;`,
+        // MVP-001 S1: the relations that became readable under staff row
+        // policies stay closed to every write by an API session.
+        `insert into public.capability_grants (user_id, capability_code, granted_by_user_id) values ('${USER.staffGlobal}', 'manage_attorney_verification', '${USER.staffGlobal}');`,
+        `update public.capability_grants set revoked_at = now();`,
+        `delete from public.capability_grants;`,
+        `insert into public.policy_versions (policy_type_code, jurisdiction_id, version_label, parameters) values ('eligibility', '${J_A}', 'synthetic-self', '{}');`,
+        `update public.policy_versions set status = 'internal_review';`,
+        `delete from public.policy_versions;`,
+        `insert into public.jurisdictions (code, name, region_type) values ('SYN_SELF', 'Synthetic', 'synthetic');`,
+        `update public.jurisdictions set lifecycle_state = 'live';`,
+        `delete from public.jurisdictions;`,
       ];
       for (const subject of [AUTH.attorneyA, AUTH.staffGlobal]) {
         for (const statement of writes) {
@@ -628,6 +880,31 @@ function probes() {
           );
         }
       }
+      // Rows exist in every probed relation, and neither an attorney nor a
+      // verification reviewer (no configuration capability) sees any of them.
+      const hidden = [
+        "capability_grants",
+        "policy_versions",
+        "policy_authority_references",
+        "policy_types",
+        "jurisdictions",
+        "capability_definitions",
+      ];
+      const visible = {};
+      for (const table of hidden) {
+        assert.ok(
+          Number(sql(`select count(*) from public.${table};`)) > 0,
+          `${table} has rows`,
+        );
+        for (const subject of [AUTH.attorneyA, AUTH.staffGlobal]) {
+          assert.equal(COUNT(subject, table), 0, `${table} ${subject}`);
+        }
+        visible[table] = 0;
+      }
+      return {
+        api_writes: "42501",
+        rows_visible_to_ordinary_sessions: visible,
+      };
     },
   );
 
@@ -841,12 +1118,11 @@ function probes() {
         },
         practice_area: { authorisation_required: true },
       };
+      // MVP-001 S1: the 'eligibility' type is seeded by the S1 migration
+      // (SCH-4); the version is created as a draft by the table owner and
+      // walked through the lifecycle (policySeedSql).
       sql(`
-      insert into public.policy_types (code, name) values ('attorney_eligibility', 'Synthetic test fixture');
-      insert into public.policy_versions (id, policy_type_code, jurisdiction_id, version_label, parameters) values ('${U(801)}', 'attorney_eligibility', '${J_A}', 'synthetic-v1', $j$${JSON.stringify(parameters)}$j$::jsonb);
-      insert into public.policy_authority_references (policy_version_id, authority_type, citation_text, source_title, retrieved_at, verified_by_user_id, verification_status)
-        values ('${U(801)}', 'synthetic', 'synthetic citation', 'synthetic source', now(), '${USER.grantor}', 'verified');
-      update public.policy_versions set status = 'active', approved_at = now() - interval '2 days', approved_by_user_id = '${USER.grantor}', effective_from = now() - interval '1 day' where id = '${U(801)}';
+      ${policySeedSql(U(801), J_A, "synthetic-v1", parameters)}
       update public.attorney_profiles set profile_state = 'approved' where id = '${PROFILE_A}';
       update public.licenses set reported_status = 'synthetic-active' where id = '${U(601)}';
       insert into public.insurance_records (id, attorney_id, jurisdiction_id, carrier_name, per_occurrence_limit_minor, currency_code, coverage_from, coverage_until)
@@ -856,13 +1132,56 @@ function probes() {
       insert into public.verification_evidence_subjects (verification_evidence_id, insurance_record_id) values ('${U(703)}', '${U(901)}');
     `);
       // A draft policy is never applied: the trigger refuses an active
-      // version without verified provenance.
-      const unverified = as(
-        "service_role",
-        null,
-        `insert into public.policy_versions (policy_type_code, jurisdiction_id, version_label, parameters, status, approved_at, approved_by_user_id, effective_from) values ('attorney_eligibility', '${J_B}', 'synthetic-unverified', '{}'::jsonb, 'active', now(), '${USER.grantor}', now());`,
+      // version without verified provenance. MVP-001 S1: the service role can
+      // no longer write policy versions at all (42501); as the table owner a
+      // version can only be created as a draft (23514), and walking an
+      // unverified draft to approval is still refused by the provenance
+      // trigger (23514). Both owner attempts are rolled back.
+      const activeInsert = `insert into public.policy_versions (policy_type_code, jurisdiction_id, version_label, parameters, status, approved_at, approved_by_user_id, effective_from) values ('eligibility', '${J_B}', 'synthetic-unverified', '{}'::jsonb, 'active', now(), '${USER.grantor}', now());`;
+      const unverified = as("service_role", null, activeInsert);
+      assert.equal(sqlstateOf(unverified), "42501");
+      const ownerActive = psql(
+        ["begin;", activeInsert, "rollback;", ""].join("\n"),
       );
-      assert.equal(sqlstateOf(unverified), "23514");
+      assert.equal(sqlstateOf(ownerActive), "23514");
+      assert.match(
+        ownerActive.stderr,
+        /a policy version is created as a draft/,
+      );
+      const ownerApproval = psql(
+        [
+          "begin;",
+          policySeedSql(
+            U(803),
+            J_B,
+            "synthetic-unverified",
+            {},
+            { verified: false },
+          ),
+          "rollback;",
+          "",
+        ].join("\n"),
+      );
+      assert.equal(sqlstateOf(ownerApproval), "23514");
+      assert.match(
+        ownerApproval.stderr,
+        /approved policy version requires verified authority provenance/,
+      );
+      assert.equal(
+        sql(
+          `select count(*) from public.policy_versions where version_label = 'synthetic-unverified';`,
+        ),
+        "0",
+      );
+      // The database's own selection agrees now the environment is recorded.
+      assert.equal(
+        JSON.parse(
+          sql(
+            `select public.eligibility_selected_policy('${J_A}', now())::text;`,
+          ),
+        ).policy_version_id,
+        U(801),
+      );
       const nowMs = Number(
         sql("select (extract(epoch from now()) * 1000)::bigint;"),
       );
@@ -903,12 +1222,14 @@ function probes() {
         ),
         policyVersions: jsonRows(
           POLICY_VERSION_COLUMNS,
-          `public.policy_versions where policy_type_code = 'attorney_eligibility' and jurisdiction_id = '${J_A}'`,
+          `public.policy_versions where policy_type_code = 'eligibility' and jurisdiction_id = '${J_A}'`,
         ),
         authorityReferences: jsonRows(
           AUTHORITY_REFERENCE_COLUMNS,
           `public.policy_authority_references where policy_version_id = '${U(801)}'`,
         ),
+        // MVP-001 S1 (PS-A2): the recorded environment class.
+        environment: "development",
       });
       const t1Facts = facts();
       assert.equal(
@@ -917,8 +1238,31 @@ function probes() {
           nowMs,
           t1Facts.policyVersions,
           t1Facts.authorityReferences,
+          "development",
         ).status,
         "selected",
+      );
+      // The same rows select nothing for an unrecorded or misbound
+      // environment (PS-A2).
+      assert.equal(
+        selectEligibilityPolicy(
+          J_A,
+          nowMs,
+          t1Facts.policyVersions,
+          t1Facts.authorityReferences,
+          "unrecorded",
+        ).reason,
+        "environment_unrecorded",
+      );
+      assert.equal(
+        selectEligibilityPolicy(
+          J_A,
+          nowMs,
+          t1Facts.policyVersions,
+          t1Facts.authorityReferences,
+          "mismatch",
+        ).reason,
+        "environment_mismatch",
       );
       for (const row of t1Facts.insurance) {
         assert.notEqual(readInsurance(row), null);
@@ -927,25 +1271,71 @@ function probes() {
       assert.equal(t1.result, "eligible", JSON.stringify(t1.factors));
       // Persisted through the P3-904 staff write function as the
       // jurisdiction-scoped reviewer, never by the service role.
+      // MVP-001 S1 (SCH-1): a caller-chosen evaluation id is refused with
+      // nothing written; with a NULL id the database generates the key, and
+      // the one new row is found by diffing the attorney's evaluation ids.
       const insertEvaluation = (assessment) => {
         const row = evaluationRowOf(assessment, nowMs);
-        const id = randomUUID();
+        const args = (id) => ({
+          p_evaluation_id: id,
+          p_attorney_id: row.attorney_id,
+          p_jurisdiction_id: row.jurisdiction_id,
+          p_context_type: row.context_type,
+          p_context_id: row.context_id,
+          p_as_of: row.as_of,
+          p_result: row.result,
+          p_factor_results: row.factor_results,
+          p_policy_references: row.policy_references,
+          p_evidence_references: row.evidence_references,
+        });
+        const idsBefore = new Set(
+          jsonRows(
+            "id",
+            `public.eligibility_evaluations where attorney_id = '${PROFILE_A}'`,
+          ).map((r) => r.id),
+        );
+        const auditBefore = sql("select count(*) from public.audit_events;");
+        const callerId = randomUUID();
         assert.equal(
-          callAs(AUTH.staffA, "staff_record_eligibility_evaluation", {
-            p_evaluation_id: id,
-            p_attorney_id: row.attorney_id,
-            p_jurisdiction_id: row.jurisdiction_id,
-            p_context_type: row.context_type,
-            p_context_id: row.context_id,
-            p_as_of: row.as_of,
-            p_result: row.result,
-            p_factor_results: row.factor_results,
-            p_policy_references: row.policy_references,
-            p_evidence_references: row.evidence_references,
-          }),
+          callAs(
+            AUTH.staffA,
+            "staff_record_eligibility_evaluation",
+            args(callerId),
+          ),
+          "invalid",
+        );
+        assert.equal(
+          sql(
+            `select count(*) from public.eligibility_evaluations where id = '${callerId}';`,
+          ),
+          "0",
+        );
+        assert.equal(
+          sql("select count(*) from public.audit_events;"),
+          auditBefore,
+        );
+        assert.equal(
+          callAs(
+            AUTH.staffA,
+            "staff_record_eligibility_evaluation",
+            args(null),
+          ),
           "applied",
         );
-        return id;
+        const created = jsonRows(
+          "id",
+          `public.eligibility_evaluations where attorney_id = '${PROFILE_A}'`,
+        )
+          .map((r) => r.id)
+          .filter((id) => !idsBefore.has(id));
+        assert.equal(created.length, 1);
+        assert.equal(
+          sql(
+            `select count(*) || '|' || min(actor_user_id::text) from public.audit_events where resource_id = '${created[0]}' and action_code = 'eligibility_evaluation_recorded';`,
+          ),
+          `1|${USER.staffA}`,
+        );
+        return created[0];
       };
       const t1Id = insertEvaluation(t1);
       const t1Before = jsonRows(
@@ -1082,30 +1472,717 @@ function probes() {
       assert.equal(
         definers,
         [
+          // MVP-001 S3 part 2 re-pin (20261119050000): the AI suggestion
+          // recording function (service_role only), which writes only
+          // ai_suggestions and audit events; no M4 relation.
+          "ai_record_intake_suggestion:v",
+          // MVP-001 S8 (20261124020000): the attorney's decision functions
+          // (authenticated, aal2), which write only Consultation Requests,
+          // Eligibility and Bookability Evaluations (appended), Consultations,
+          // Engagements, Bookings, Holds, payment transitions through the S7
+          // functions, jobs and audit events; no M4 relation (eligibility is
+          // read FOR SHARE by the S5 recorder).
+          "attorney_accept_request:v",
+          // DEV-001 (20261129010000): four participant and finance reads
+          // (authenticated; stable), which write nothing.
+          "attorney_activity_counts:s",
+          // DEV-001 pass 11 (20261208030000): the attorney's own application
+          // history (authenticated, aal2), stable, which writes nothing.
+          "attorney_application_history:s",
           "attorney_change_practice_area_request:v",
+          // MVP-001 S11 pass 2B (20261127170000): the participants' own
+          // workspace reads (authenticated; the attorney reads at aal2), which
+          // write nothing.
+          "attorney_compliance_records:s",
+          // MVP-001 S9 (20261125030000): the attorney's own Consultation reads
+          // (authenticated, aal2), which write nothing.
+          "attorney_consultation:s",
+          // MVP-001 S11 pass 2B (see attorney_compliance_records above).
+          "attorney_consultation_history:s",
+          // MVP-001 S6 PS-A3 re-pin (20261122040000): the attorney's own offer
+          // options and offer list reads (authenticated, aal2), which write
+          // nothing.
+          "attorney_consultation_offer_options:s",
+          "attorney_consultation_offers:s",
+          "attorney_consultations:s",
+          // MVP-001 S4 re-pin (20261120020000): the attorney's own schedule
+          // functions (authenticated, aal2), which write only availability
+          // rules, Blackouts, application sessions, Instant intents and
+          // audit events; no M4 relation.
+          "attorney_create_availability_rule:v",
+          "attorney_create_blackout:v",
+          "attorney_deactivate_availability_rule:v",
+          "attorney_decline_request:v",
+          // DEV-001 pass 5 (20261203010000-030000): the practice-area functions
+          // (authenticated, aal2; the public read anon too), which write only the
+          // practice-area relations, Notifications, delivery jobs, resources and
+          // audit events, and practice_area_authorisations only through the
+          // operation-specific staff review and the attorney's request submission
+          // (requested) and withdrawal.
+          "attorney_detach_practice_area_document:v",
+          // MVP-001 S11 pass 2B (see attorney_compliance_records above).
+          "attorney_documents:s",
+          "attorney_instant_status:s",
+          // MVP-001 S7 re-pin (20261123020000): the attorney's own ledger-derived
+          // earnings read (authenticated, aal2), which writes nothing.
+          "attorney_payment_earnings:s",
+          // DEV-001 pass 5 (see attorney_detach_practice_area_document above).
+          "attorney_practice_area_standing:s",
+          // DEV-001 pass 5 (20261203050000): the attorney profile photo functions
+          // (authenticated; the content and digest reads anon too), which write
+          // only attorney_profile_photos and audit events; no M4 relation.
+          "attorney_profile_photo_content:s",
+          "attorney_profile_photo_requirements:s",
+          "attorney_profile_photo_status:s",
+          // MVP-001 S11 pass 2 (20261127110000): the rejoin detection triggers,
+          // which write only Reconciliation Exceptions and audit events; no M4
+          // relation.
+          "attorney_rejoin_application_submitted:v",
+          "attorney_rejoin_license_saved:v",
+          "attorney_remove_blackout:v",
+          // DEV-001 pass 5 (see attorney_profile_photo_content above).
+          "attorney_remove_profile_photo:v",
+          // MVP-001 S8 (20261124020000): the attorney's own request reads
+          // (authenticated, aal2), which write nothing.
+          "attorney_request:s",
           "attorney_request_practice_area:v",
+          "attorney_requests:s",
+          // DEV-001 pass 9 (20261207010000): the attorney's resolved Requests
+          // (authenticated; the authorization of attorney_requests), stable,
+          // which writes nothing.
+          "attorney_requests_resolved:s",
+          // MVP-001 S11 (20261127040000): the attorney's own published reviews
+          // (authenticated, aal2), which writes nothing.
+          "attorney_reviews:s",
           "attorney_save_insurance_claim:v",
           "attorney_save_license_claim:v",
+          // DEV-001 pass 5 (see attorney_detach_practice_area_document above).
+          "attorney_save_practice_area_request:v",
           "attorney_save_profile_details:v",
+          // DEV-001 pass 5 (see attorney_profile_photo_content above).
+          "attorney_save_profile_photo:v",
+          // MVP-001 S4 re-pin (20261120020000): read and switch, as above.
+          "attorney_schedule_calendar:s",
+          // MVP-001 S6 PS-A3 re-pin (20261122040000): the attorney's offer
+          // price function (authenticated, aal2), which writes only
+          // attorney_consultation_offers and audit events; no M4 relation.
+          "attorney_set_consultation_offer:v",
+          "attorney_set_instant_intent:v",
+          // DEV-001 pass 5 (see attorney_detach_practice_area_document above).
+          "attorney_set_practice_subcategory:v",
           "attorney_start_application:v",
           "attorney_submit_application:v",
+          // DEV-001 pass 5 (see attorney_detach_practice_area_document above).
+          "attorney_submit_practice_area_request:v",
+          // MVP-001 S6 PS-A3 re-pin (20261122040000): the attorney's offer
+          // withdrawal (authenticated, aal2), which writes only the offer's
+          // withdrawal and an audit event; no M4 relation.
+          "attorney_withdraw_consultation_offer:v",
+          // DEV-001 pass 5 (see attorney_detach_practice_area_document above).
+          "attorney_withdraw_practice_area_request:v",
+          // MVP-001 S2 re-pin (20261118040000, PS-A4): the authentication-
+          // abuse decision functions (service_role only), which write only
+          // their own counters and security audit events, no M4 relation.
+          "authentication_abuse_record_failure:v",
+          "authentication_abuse_record_success:v",
+          "authentication_abuse_report_unavailable:v",
+          "authentication_abuse_reserve:v",
+          // MVP-001 S1 re-pin (20261117030000): the staff read predicates for
+          // the configuration row policies, which write nothing.
+          "capability_admin_may_read_user:s",
+          // MVP-001 S11 pass 2B (20261127170000): the participants' own
+          // workspace reads (authenticated; the attorney reads at aal2), which
+          // write nothing.
+          "client_account_overview:s",
+          // MVP-001 S7 re-pin (20261123020000): the client's payment
+          // authorization (authenticated only), which writes only the payment
+          // attempt, an operational job and audit events; no M4 relation.
+          "client_authorize_payment:v",
           // P5-001 re-pin: the client intake and configuration-publication
           // functions, which write no M4 relation.
           "client_close_intake:v",
+          // MVP-001 S3 part 2 re-pin (20261119050000): the client's AI
+          // suggestion decision, which writes only ai_suggestions,
+          // unreviewed jurisdiction assessments and audit events.
+          "client_confirm_ai_suggestion:v",
+          // MVP-001 S9 (20261125030000): the client's own Consultation read
+          // (authenticated), which writes nothing.
+          "client_consultation:s",
+          // DEV-001 (20261129010000): four participant and finance reads
+          // (authenticated; stable), which write nothing.
+          "client_consultation_parties:s",
+          // MVP-001 S11 (20261127020000): the client's own Consultation list
+          // (authenticated), which writes nothing.
+          "client_consultations:s",
           "client_create_intake:v",
+          // MVP-001 S11 PS-A6 (20261127190000 and 20261127200000): break-glass
+          // access and data requests (authenticated; staff at aal2), which write
+          // only break_glass_grants, data_requests and audit events; no M4 relation.
+          "client_data_requests:s",
+          // DEV-001 pass 9 (20261207020000): the client's documents across
+          // their Consultations (authenticated; the authorization of
+          // consultation_documents for the client), stable, which writes
+          // nothing.
+          "client_documents:s",
           "client_intake_jurisdictions:s",
           "client_intake_practice_areas:s",
+          // MVP-001 S6 re-pin (20261122030000): the client's own Intake
+          // attempts with their Requests (authenticated only), which write
+          // nothing.
+          "client_intake_requests:s",
+          // MVP-001 S7 re-pin (20261123020000): the client's own checkout link
+          // and receipt reads (authenticated only), which write nothing.
+          "client_payment_checkout:s",
+          "client_payment_receipt:s",
+          // MVP-001 S11 pass 2B (see attorney_compliance_records above).
+          "client_payments:s",
+          // DEV-001 (20261202020000): the client's own Referral's practice
+          // area (authenticated; client_request_review's authorization;
+          // stable), which writes nothing.
+          "client_referral_matter:s",
+          // MVP-001 S5 re-pin (20261121030000): the client's own attempt
+          // list (authenticated only), which writes nothing.
+          "client_referrals:s",
+          // MVP-001 S3 part 2 re-pin (20261119050000, 20261119040000): the
+          // rejection, and the post-submission change seam, which writes
+          // nothing but an expiry transition; no M4 relation.
+          "client_reject_ai_suggestion:v",
+          // MVP-001 S6 re-pin (20261122030000): the client's own Request
+          // (authenticated only), which writes nothing.
+          "client_request:s",
+          // MVP-001 S8 (20261124020000): the client's own decision read
+          // (authenticated), which writes nothing.
+          "client_request_decision:s",
+          "client_request_intake_change:v",
+          // MVP-001 S7 re-pin (20261123020000): the client's own payment step
+          // read (authenticated only), which writes nothing.
+          "client_request_payment:s",
+          // MVP-001 S6 re-pin (20261122020000): the client's request review
+          // read (authenticated only), which writes nothing.
+          "client_request_review:s",
+          // DEV-001 (20261129010000): four participant and finance reads
+          // (authenticated; stable), which write nothing.
+          "client_requests:s",
+          // MVP-001 S11 (20261127040000): the client's own reviews and reviewable
+          // Consultations (authenticated), which writes nothing.
+          "client_reviews:s",
           "client_save_intake_revision:v",
+          // MVP-001 S11 PS-A6 (see client_data_requests above).
+          "client_submit_data_request:v",
           "client_submit_intake:v",
+          // DEV-001 pass 8 (20261206010000): the client's accepted Talk Now
+          // consultation (authenticated; the authorization of
+          // client_requests), stable, which writes nothing.
+          "client_talk_now_consultation:s",
+          // MVP-001 S11 PS-A6 (see client_data_requests above).
+          "client_withdraw_data_request:v",
+          // MVP-001 S11 (20261127060000): the complainant's own Complaint Cases
+          // (authenticated), and a participant's complaint intake, which writes
+          // only one Complaint Case, the complainant's Notifications and an
+          // audit event; no M4 relation.
+          "complaint_cases_mine:s",
+          "complaint_open:v",
+          // MVP-001 S11 (20261127020000): a participant's cancellation
+          // (authenticated; the attorney at aal2), which writes only the
+          // Consultation, its Booking, the Media Room through the S9 lifecycle,
+          // a Reconciliation Exception, Notifications and audit events; no M4
+          // relation.
+          "consultation_cancel:v",
+          // MVP-001 S10 (20261126030000, 20261126040000): the participants' own
+          // Consultation communication reads (authenticated; the attorney at
+          // aal2), which write nothing.
+          "consultation_documents:s",
+          // MVP-001 S9 (20261125020000): the participants' media access and the
+          // attorney's start and end (authenticated), which write only
+          // Consultations, Media Rooms, Engagements, appended Eligibility
+          // Evaluations, payment transitions through the S7 functions, jobs,
+          // Reconciliation Exceptions and audit events; and the Media Room
+          // lifecycle trigger (no API role), which writes only Media Rooms,
+          // jobs and audit events; no M4 relation.
+          "consultation_end:v",
+          // MVP-001 S11 (20261127020000): the attorney's early completion by
+          // agreement (authenticated, aal2), which writes what consultation_end
+          // writes; no M4 relation.
+          "consultation_end_early:v",
+          "consultation_media_access:v",
+          "consultation_media_lifecycle:v",
+          // MVP-001 S10 (see consultation_documents above).
+          "consultation_messages:s",
+          "consultation_messaging:s",
+          // MVP-001 S11 (20261127010000): the deferred outcome vocabulary check of
+          // consultations (trigger; no API role), which reads only its own row
+          // and writes nothing.
+          "consultation_outcome_integrity:v",
+          "consultation_start:v",
+          // MVP-001 S11 pass 2B (see attorney_compliance_records above).
+          "consultation_threads:s",
+          // MVP-001 S8 (20261124020000): the capture trigger (no API role),
+          // which writes only Consultations, Engagements, payment associations
+          // and audit events; no M4 relation.
+          "decision_payment_captured:v",
+          // MVP-001 S8 (20261124030000): the deferred review triggers (no API
+          // role), which read eligibility facts and write only Reconciliation
+          // Exceptions and audit events; no M4 relation.
+          "decision_review_attorney_fact:v",
+          "decision_review_attorney_profile:v",
+          "decision_review_attorney_user:v",
+          "decision_review_authority_reference:v",
+          "decision_review_eligibility_policy:v",
+          "decision_review_evidence:v",
+          "decision_review_evidence_subject:v",
+          "decision_review_jurisdiction_state:v",
+          // MVP-001 S1 re-pin (20261117010000): the environment identity
+          // accessors and the environment-anchored policy resolver.
+          "deployment_environment_identity:s",
+          // MVP-001 S10 (20261126040000): a participant's document upload start
+          // and the uploader's grant revocation (authenticated; the attorney
+          // at aal2), which write only resources, documents, Resource Sharing
+          // Grants and audit events; no M4 relation.
+          // MVP-001 S10 PS-A5 (20261126050000): the uploader's replacement
+          // start and completion (authenticated; the attorney at aal2), which
+          // write only resources, documents, Resource Sharing Grants,
+          // Notifications, jobs and audit events; no M4 relation.
+          "document_begin_replacement:v",
+          "document_begin_upload:v",
+          "document_finalize_replacement:v",
+          "document_revoke_sharing:v",
+          // MVP-001 S10 PS-A5 (20261126050000): a participant's version
+          // history read (authenticated; the attorney at aal2), which writes
+          // nothing.
+          "document_versions:s",
+          // MVP-001 S8 re-pin (20261124010000): the P1 deferred
+          // Consultation/payment check, now security definer like the S6
+          // Request checks; read only.
+          "enforce_payment_consultation_consistency:v",
+          // MVP-001 S6 re-pin (20261122010000): the two P1 deferred
+          // Request/payment and Request/Hold consistency checks, now security
+          // definer (trigger functions, executable by no API role), which
+          // only read.
+          "enforce_payment_request_consistency:v",
+          "enforce_request_hold_consistency:v",
+          // MVP-001 S6 re-pin (20261122010000): the deferred Fee Calculation
+          // evidence check (a trigger function, executable by no API role),
+          // which only reads.
+          "fee_calculation_with_request:v",
           "has_manage_attorney_verification_scope:s",
           "has_resource_metadata_access:s",
+          // MVP-001 S1 re-pin (20261117030000).
+          "has_staff_capability:s",
+          // MVP-001 S2 re-pin (20261118010000): the worker functions
+          // (service_role only), which write no M4 relation.
+          "job_claim:v",
+          // DEV-001 pass 5 (20261203040000): the scoped worker claim of one
+          // matter (service_role only), which writes no M4 relation.
+          "job_claim_for_matter:v",
+          "job_complete:v",
+          "job_fail:v",
+          // MVP-001 S9 (20261125030000): the media worker and webhook recording
+          // functions (service_role only), which write only Media Rooms, Media
+          // Sessions, participation records, receipts, jobs, Reconciliation
+          // Exceptions and audit events; no M4 relation.
+          "media_job_context:s",
+          "media_record_operation:v",
+          "media_record_provider_event:v",
+          // MVP-001 S10 (20261126030000): a participant's Message
+          // (authenticated; the attorney at aal2), which writes only Messages,
+          // Notifications, jobs and audit events; no M4 relation.
+          "message_send:v",
+          // MVP-001 S10 (20261126020000): the notification center read and
+          // acknowledgement (authenticated), which write only Notifications
+          // and audit events; the two outbox triggers and the delivery
+          // escalation trigger (no API role), which write only Notifications,
+          // jobs, Reconciliation Exceptions and audit events; and the worker
+          // and webhook recording functions (service_role only), which write
+          // only Notifications, delivery attempts, receipts, Reconciliation
+          // Exceptions and audit events; no M4 relation.
+          "notification_acknowledge:v",
+          "notification_center:s",
+          "notification_consultation_events:v",
+          // MVP-001 S11 (20261127070000): the outcome outbox trigger of
+          // consultations (no API role), which writes only Notifications, their
+          // delivery jobs and audit events; no M4 relation.
+          "notification_consultation_outcome_events:v",
+          "notification_job_context:s",
+          "notification_job_escalated:v",
+          // DEV-001 pass 8 (20261206020000): the recipient's mark of the
+          // shown Notifications (authenticated; the notification center's
+          // caller), which writes only notification_reads, and the unread
+          // count (authenticated), stable, which writes nothing; no M4
+          // relation.
+          "notification_mark_read:v",
+          "notification_record_attempt:v",
+          "notification_record_provider_event:v",
+          "notification_request_events:v",
+          "notification_unread_count:s",
+          // MVP-001 S7 re-pin (20261123020000): the payment worker and webhook
+          // recording functions (service_role only) and the two payment
+          // trigger functions (executable by no API role), which write only
+          // payment attempts, ledger entries, reconciliation exceptions,
+          // event receipts, Request states, operational jobs and audit
+          // events; no M4 relation.
+          "payment_job_context:s",
+          "payment_job_escalated:v",
+          "payment_record_operation:v",
+          "payment_record_provider_event:v",
+          "payment_request_terminated:v",
+          // MVP-001 S1 re-pin (20261117010000, 20261117030000): read-only
+          // definers executable by no API role.
+          "policy_select_version:s",
+          "production_financial_gate:s",
+          // MVP-001 S5 re-pin (20261121020000): the three public discovery
+          // reads (anon and authenticated), stable, which write nothing.
+          "public_attorney_directory:s",
+          // DEV-001 pass 6 (20261204010000): the directory with the client's
+          // offer refinements and the two public reads of the menus' choices
+          // and the cards' offers (anon and authenticated), stable, which
+          // write nothing.
+          "public_attorney_directory_filtered:s",
+          // MVP-001 S6 PS-A3 re-pin (20261122040000): the public offer read
+          // (anon and authenticated), stable, which writes nothing.
+          "public_attorney_offers:s",
+          // DEV-001 pass 5 (see attorney_profile_photo_content above).
+          "public_attorney_photo_digests:s",
+          // DEV-001 pass 5 (see attorney_detach_practice_area_document above).
+          "public_attorney_practice_areas:s",
+          "public_attorney_profile:s",
+          // MVP-001 S11 (20261127040000): the public read of a listed attorney's
+          // published reviews (anon and authenticated), which writes nothing.
+          "public_attorney_reviews:s",
+          "public_directory_card_details:s",
+          "public_discovery_filters:s",
+          "public_discovery_offer_options:s",
+          // DEV-001 pass 7 (20261205020000): the public read of the practice
+          // areas' home page copy (anon and authenticated), stable, which
+          // writes nothing.
+          "public_practice_area_presentations:s",
+          // DEV-001: website & appearance studio (20261130010000): the public
+          // reads of the published appearance (anon, authenticated; stable)
+          // and the staff appearance reads (authenticated, aal2,
+          // manage_site_appearance; stable), which write nothing.
+          "public_site_appearance:s",
+          "public_site_appearance_asset:s",
+          // MVP-001 S5 re-pin (20261121030000): the client's selection
+          // (authenticated only), which writes Referral evidence, audit
+          // events and, of the M4 relations, only appends decision-point
+          // eligibility_evaluations rows (append-only for every role since
+          // 20261121010000).
+          "referral_create:v",
+          // DEV-001 pass 6 (20261204010000): the client's selection with the
+          // client's offer refinements (authenticated only), the body of
+          // referral_create; referral_create is now its exact wrapper.
+          "referral_create_filtered:v",
+          // MVP-001 S5 re-pin (20261121010000): the two deferred referral
+          // evidence checks (trigger functions, executable by no API role),
+          // which only read.
+          "referral_evidence_with_referral:v",
+          "referral_point_in_time_evidence:v",
+          // MVP-001 S8 (20261124010000): the deferred acceptance evidence check
+          // (no API role); read only.
+          "request_acceptance_evidence:v",
+          // MVP-001 S6 re-pin (20261122030000): the client's Request creation
+          // (authenticated only), which writes the Request, its evidence, Fee
+          // Calculation, Hold and audit event and, of the M4 relations, only
+          // appends decision-point eligibility_evaluations rows (append-only
+          // for every role since 20261121010000). MVP-001 S7 re-pin
+          // (20261123020000): replaced under its own name (the payment flow
+          // policy joins its evidence); the same writes.
+          "request_create:v",
+          // MVP-001 S6 re-pin (20261122020000): the request options read
+          // (authenticated only), which writes nothing.
+          "request_options:s",
+          // MVP-001 S6 re-pin (20261122010000): the deferred request evidence
+          // check (a trigger function, executable by no API role), which only
+          // reads.
+          "request_point_in_time_evidence:v",
+          // MVP-001 S6 re-pin (20261122020000): the quote preview and slot
+          // start reads (authenticated only), which write nothing.
+          "request_quote_preview:s",
+          "request_slot_starts:s",
+          // MVP-001 S6 re-pin (20261122030000): the client's withdrawal
+          // (authenticated only), which writes the Request's state, its Hold's
+          // end and an audit event; no M4 relation.
+          "request_withdraw:v",
+          // MVP-001 S3 re-pin (20261119010000-030000): the protected resource
+          // functions (authenticated only), which write only resources, voice
+          // memos and audit events; no M4 relation (an evidence row refers to
+          // an artifact only through the M4 finding functions).
+          "resource_abandon_upload:v",
+          "resource_authorize_access:v",
+          // DEV-001 pass 5 (see attorney_detach_practice_area_document above).
+          "resource_begin_practice_area_document:v",
+          "resource_begin_verification_artifact:v",
+          "resource_begin_voice_memo:v",
+          "resource_finalize_upload:v",
+          // MVP-001 S11 (20261127040000): the client's review submission
+          // (authenticated), which writes only one review and an audit event; no
+          // M4 relation.
+          "review_submit:v",
+          "rosuno_environment_class:s",
+          "rosuno_environment_status:s",
+          // MVP-001 S4 re-pin (20261120020000): the application session
+          // observation and sign-out, which write only application
+          // sessions, Instant intents and audit events; no M4 relation.
+          "scheduling_end_session:v",
+          "scheduling_touch_session:v",
+          // MVP-001 S1 re-pin (20261117030000): the configuration
+          // administration functions, which write no M4 relation.
+          "staff_add_policy_authority_reference:v",
+          // MVP-001 S11 PS-A6 (see client_data_requests above).
+          "staff_approve_break_glass:v",
+          "staff_assign_data_request:v",
+          // MVP-001 S7 re-pin (20261123020000): the finance workspace functions
+          // (authenticated, aal2, manage_financial_operations): the reads
+          // write nothing; the refund, reconciliation and exception functions
+          // write only payment attempts, reconciliation exceptions,
+          // operational jobs and audit events; no M4 relation.
+          "staff_assign_reconciliation_exception:v",
+          // MVP-001 S2 re-pin (20261118010000): the staff job functions,
+          // which write no M4 relation.
+          // MVP-001 S11 pass 2 (20261127110000, 20261127090000): one Attorney Profile
+          // for the lifecycle commands (authenticated, aal2, global
+          // manage_attorney_verification), which writes nothing; the audit
+          // workspace reads (authenticated, aal2, view_audit_events), which write
+          // only their own audit event; no M4 relation.
+          "staff_attorney_profile:s",
+          // DEV-001 pass 5 (see attorney_profile_photo_content above).
+          "staff_attorney_profile_photo:s",
+          "staff_audit_event:v",
+          "staff_audit_events:v",
+          // MVP-001 S11 PS-A6 (see client_data_requests above).
+          "staff_break_glass_consultation:v",
+          "staff_break_glass_grant:s",
+          "staff_break_glass_grants_mine:s",
+          "staff_break_glass_queue:s",
+          "staff_cancel_job:v",
+          // MVP-001 S11 pass 2 (20261127110000, 20261127120000): reinstatement and
+          // removal (authenticated, aal2, global manage_attorney_verification), an
+          // operation-specific write of attorney_profiles.profile_state with its
+          // audit event, like staff_change_profile_stage; the client account-state
+          // command (authenticated, aal2, manage_client_accounts), which writes only
+          // users.account_state, Reconciliation Exceptions and audit events.
+          "staff_change_attorney_lifecycle:v",
+          "staff_change_client_account:v",
+          "staff_change_jurisdiction_lifecycle:v",
+          // DEV-001 pass 5 (see attorney_detach_practice_area_document above).
+          "staff_change_practice_area_subcategory:v",
           "staff_change_profile_stage:v",
+          // MVP-001 S11 (20261127060000): the complaint workspace (authenticated,
+          // aal2, manage_complaints): reads, and steps that write only Complaint
+          // Cases and audit events; no M4 relation.
+          "staff_classify_complaint:v",
+          // MVP-001 S11 pass 2 (20261127120000): client administration reads
+          // (authenticated, aal2, manage_client_accounts), which write nothing.
+          "staff_client:s",
+          "staff_clients:s",
+          "staff_complaint_case:s",
+          "staff_complaint_queue:s",
+          // MVP-001 S11 pass 2 (20261127110000): the compliance workspace reads
+          // (authenticated, aal2), which write nothing.
+          "staff_compliance_records:s",
+          "staff_compliance_summary:s",
+          // MVP-001 S11 (20261127020000): one Consultation for operations staff
+          // (authenticated, aal2, manage_consultation_operations), which writes
+          // nothing.
+          "staff_consultation:s",
+          // DEV-001 pass 10 (20261208010000): one Consultation's latest
+          // payment id for finance staff (authenticated, aal2, global
+          // manage_financial_operations), stable, which writes nothing.
+          "staff_consultation_payment:s",
+          // DEV-001 pass 11 (20261208020000): the Consultations of one state
+          // group for operations staff (authenticated, aal2,
+          // manage_consultation_operations), stable, which writes nothing.
+          "staff_consultations:s",
+          "staff_create_jurisdiction:v",
+          "staff_create_policy_version:v",
+          "staff_create_practice_area:v",
+          // DEV-001 pass 5 (see attorney_detach_practice_area_document above).
+          "staff_create_practice_area_subcategory:v",
+          "staff_create_service_area:v",
+          // DEV-001 pass 6 (20261204020000): the staff dashboard reads (authenticated,
+          // aal2), stable, which write nothing.
+          "staff_dashboard_schedule:s",
+          // MVP-001 S11 PS-A6 (see client_data_requests above).
+          "staff_data_request:s",
+          "staff_data_request_queue:s",
+          "staff_decide_data_request:v",
+          "staff_decide_policy_authority_reference:v",
           "staff_decide_practice_area:v",
+          // DEV-001 pass 5 (see attorney_profile_photo_content above).
+          "staff_decide_profile_photo:v",
+          "staff_define_launch_gate:v",
+          // DEV-001: website & appearance studio (20261130010000): the staff
+          // appearance commands (authenticated, aal2, manage_site_appearance),
+          // which write only the appearance relations and audit events; no M4
+          // relation.
+          "staff_discard_site_appearance_draft:v",
+          "staff_end_policy_version:v",
+          // MVP-001 S7 re-pin (20261123020000): finance reads, as above.
+          "staff_finance_exceptions:s",
+          "staff_finance_ledger:s",
+          "staff_finance_payment:s",
+          // DEV-001 pass 8 (20261206030000): the parties of payments
+          // (authenticated, aal2, global manage_financial_operations),
+          // stable, which writes nothing.
+          "staff_finance_payment_parties:s",
+          "staff_finance_payments:s",
+          "staff_finance_receipts:s",
+          // MVP-001 S11 pass 2 (20261127130000): the financial activity summary
+          // (authenticated, aal2, manage_financial_operations), which writes
+          // nothing.
+          "staff_finance_summary:s",
+          "staff_grant_capability:v",
+          "staff_grant_launch_authorization:v",
+          // MVP-001 S3 part 2 re-pin (20261119060000): the jurisdiction
+          // assessment review reads, which write nothing.
+          // MVP-001 S11 pass 2 (20261127130000, 20261127140000): jurisdiction names
+          // for staff surfaces and the Regulatory Modes of a jurisdiction
+          // (authenticated, aal2), which write nothing.
+          "staff_jurisdiction_names:s",
+          "staff_jurisdiction_regulatory_modes:s",
+          "staff_jurisdiction_review_assessments:s",
+          "staff_jurisdiction_review_intakes:s",
+          // MVP-001 S11 (20261127050000): the Legal Hold list (authenticated,
+          // aal2, manage_legal_holds), which writes nothing.
+          "staff_legal_holds:s",
+          // DEV-001 pass 6 (see staff_dashboard_schedule above).
+          "staff_marketplace_counts:s",
+          // DEV-001 (20261201010000): the staff member identity read of the
+          // capability administration pages (authenticated, aal2, a global
+          // manage_staff_capabilities grant; stable), which writes nothing.
+          "staff_member_identities:s",
+          // MVP-001 S11 (20261127040000): review moderation (authenticated, aal2,
+          // moderate_reviews), which writes only reviews and audit events; no M4
+          // relation.
+          "staff_moderate_review:v",
+          // MVP-001 S11 (20261127050000): placing a Legal Hold (authenticated,
+          // aal2, manage_legal_holds), which writes only legal_holds and audit
+          // events; no M4 relation.
+          // MVP-001 S11 pass 2 (20261127100000): the counts-only operations summary
+          // (authenticated, aal2, view_operations), which writes nothing.
+          // DEV-001 pass 11 (20261208020000): the Requests awaiting the
+          // attorney's response for referral operations staff (authenticated,
+          // aal2, view_referral_operations), stable, which writes nothing.
+          "staff_open_requests:s",
+          "staff_operations_summary:s",
+          // DEV-001 (20261202020000): one payment's Consultation id for
+          // finance staff (authenticated, aal2, manage_financial_operations;
+          // stable), which writes nothing.
+          "staff_payment_consultation:s",
+          // DEV-001 (20261129010000): four participant and finance reads
+          // (authenticated; stable), which write nothing.
+          "staff_payment_dispute_events:s",
+          "staff_place_legal_hold:v",
+          // MVP-001 S11 pass 2 (20261127110000): policy version status changes
+          // (authenticated, aal2, manage_policy_configuration), which writes nothing.
+          "staff_policy_changes:s",
+          // DEV-001 pass 5 (see attorney_detach_practice_area_document above).
+          "staff_practice_area_queue:s",
+          "staff_practice_area_review:s",
           "staff_publish_intake_question_set:v",
+          // DEV-001: website & appearance studio (20261130010000): the staff
+          // appearance commands (authenticated, aal2, manage_site_appearance),
+          // which write only the appearance relations and audit events; no M4
+          // relation.
+          "staff_publish_site_appearance:v",
+          // DEV-001 pass 6 (see staff_dashboard_schedule above).
+          "staff_queue_counts:s",
+          // MVP-001 S11 (20261127020000): staff outcome recording (authenticated,
+          // aal2, manage_consultation_operations), which writes only the
+          // Consultation, payment transitions through the S7 release path,
+          // Reconciliation Exceptions, Notifications, jobs and audit events; no
+          // M4 relation.
+          "staff_record_consultation_outcome:v",
           "staff_record_discipline_finding:v",
           "staff_record_eligibility_evaluation:v",
+          "staff_record_launch_gate_evaluation:v",
           "staff_record_source_unavailable:v",
           "staff_record_verification_finding:v",
+          // MVP-001 S11 (20261127050000): releasing a Legal Hold (authenticated,
+          // aal2, manage_legal_holds), which writes only legal_holds and audit
+          // events; no M4 relation.
+          // MVP-001 S11 pass 2 (20261127130000): referral operations reads
+          // (authenticated, aal2, view_referral_operations), which write nothing.
+          "staff_referral_counts:s",
+          "staff_referrals:s",
+          "staff_release_legal_hold:v",
+          // MVP-001 S11 PS-A6 (see client_data_requests above).
+          "staff_request_break_glass:v",
+          // MVP-001 S7 re-pin (20261123020000): finance writes, as above.
+          "staff_request_reconciliation:v",
+          "staff_request_refund:v",
+          // MVP-001 S11 (20261127020000): the finance release of an uncaptured
+          // attempt after a terminal outcome (authenticated, aal2,
+          // manage_financial_operations), which writes only the payment
+          // transition, a job and an audit event; no M4 relation.
+          "staff_request_release:v",
+          // DEV-001: website & appearance studio (20261130010000): the staff
+          // appearance commands (authenticated, aal2, manage_site_appearance),
+          // which write only the appearance relations and audit events; no M4
+          // relation.
+          "staff_reset_site_appearance:v",
+          // MVP-001 S11 (20261127060000): complaint resolution (authenticated,
+          // aal2, manage_complaints), which writes only Complaint Cases and audit
+          // events; no M4 relation.
+          "staff_resolve_complaint:v",
+          "staff_resolve_reconciliation_exception:v",
+          // DEV-001: website & appearance studio (20261130010000): the staff
+          // appearance commands (authenticated, aal2, manage_site_appearance),
+          // which write only the appearance relations and audit events; no M4
+          // relation.
+          "staff_restore_site_appearance:v",
+          "staff_retry_job:v",
+          // MVP-001 S11 (20261127030000): one family's review exceptions
+          // (authenticated, aal2, the family's capability), which writes nothing.
+          "staff_review_exceptions:s",
+          // MVP-001 S3 part 2 re-pin (20261119060000): the review, which
+          // writes only a jurisdiction assessment's review and its audit
+          // event; no M4 relation.
+          "staff_review_jurisdiction_assessment:v",
+          // DEV-001 pass 5 (see attorney_detach_practice_area_document above).
+          "staff_review_practice_area:v",
+          // MVP-001 S11 (20261127040000): the review moderation queue
+          // (authenticated, aal2, moderate_reviews), which writes nothing.
+          "staff_review_queue:s",
+          "staff_revise_policy_draft:v",
+          // MVP-001 S11 PS-A6 (see client_data_requests above).
+          "staff_revoke_break_glass:v",
+          "staff_revoke_capability:v",
+          "staff_revoke_launch_authorization:v",
+          // DEV-001: website & appearance studio (20261130010000): the staff
+          // appearance commands (authenticated, aal2, manage_site_appearance),
+          // which write only the appearance relations and audit events; no M4
+          // relation.
+          "staff_save_site_appearance_draft:v",
+          "staff_set_practice_area_active:v",
+          // DEV-001 pass 7 (20261205020000): a practice area's home page copy
+          // (authenticated, aal2, manage_jurisdiction_configuration), which
+          // writes only practice_area_presentations and audit events; no M4
+          // relation.
+          "staff_set_practice_area_presentation:v",
+          // DEV-001: website & appearance studio (20261130010000): the public
+          // reads of the published appearance (anon, authenticated; stable)
+          // and the staff appearance reads (authenticated, aal2,
+          // manage_site_appearance; stable), which write nothing.
+          "staff_site_appearance_asset:s",
+          "staff_site_appearance_assets:s",
+          "staff_site_appearance_overview:s",
+          "staff_site_appearance_preview:s",
+          "staff_site_appearance_version:s",
+          "staff_site_appearance_versions:s",
+          // MVP-001 S11 (20261127020000): the undecided Consultations whose
+          // outcome may be recorded (authenticated, aal2,
+          // manage_consultation_operations), which writes nothing.
+          "staff_stale_consultations:s",
+          "staff_transition_policy_version:v",
+          // MVP-001 S11 (20261127060000): complaint assignment and status
+          // (authenticated, aal2, manage_complaints), which writes only Complaint
+          // Cases and audit events; no M4 relation.
+          "staff_update_complaint:v",
+          // DEV-001: website & appearance studio (20261130010000): the staff
+          // appearance commands (authenticated, aal2, manage_site_appearance),
+          // which write only the appearance relations and audit events; no M4
+          // relation.
+          "staff_upload_site_appearance_asset:v",
         ].join(","),
       );
       assert.equal(
@@ -1134,11 +2211,54 @@ function probes() {
         ),
         "0",
       );
+      // MVP-001 S3 admits exactly one more trigger on an M4 relation: the
+      // check of an evidence row's reference to an uploaded artifact, which
+      // only refuses (it writes nothing), on verification_evidence only.
+      // MVP-001 S5 admits exactly two more, on eligibility_evaluations: the
+      // append-only guard for every role (row update or delete, and
+      // truncate), which only refuses. The list is now read in a fixed order.
+      // MVP-001 S8 admits exactly seven more, one per eligibility fact relation
+      // the review reads (attorney_profiles, discipline_records,
+      // insurance_records, licenses, practice_area_authorisations,
+      // verification_evidence, verification_evidence_subjects): deferred
+      // constraint triggers that never write an M4 relation (they read the
+      // facts and open review Reconciliation Exceptions, 20261124030000),
+      // pinned below to their function, deferral and timing.
+      // MVP-001 S11 pass 2 admits exactly two more, the rejoin detection of
+      // MB section 19 (20261127110000): one after a licence is inserted or
+      // its number or jurisdiction changes, one after a profile enters
+      // under_review. They never write an M4 relation (they read the licences
+      // and profiles and open rejoin_review Reconciliation Exceptions), pinned
+      // below to their function and timing.
       assert.equal(
         sql(
-          `select count(*) from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relname in (${m4}, 'audit_events') and not t.tgisinternal and t.tgname not like '%set_updated_at' and t.tgname <> 'audit_events_immutable';`,
+          `select coalesce(string_agg(c.relname || ':' || t.tgname, ',' order by c.relname, t.tgname), '') from pg_trigger t join pg_class c on c.oid = t.tgrelid where c.relname in (${m4}, 'audit_events') and not t.tgisinternal and t.tgname not like '%set_updated_at' and t.tgname <> 'audit_events_immutable';`,
         ),
-        "0",
+        "attorney_profiles:attorney_profiles_decision_review,attorney_profiles:attorney_profiles_rejoin_detection,discipline_records:discipline_records_decision_review,eligibility_evaluations:eligibility_evaluations_append_only,eligibility_evaluations:eligibility_evaluations_no_truncate,insurance_records:insurance_records_decision_review,licenses:licenses_decision_review,licenses:licenses_rejoin_detection,practice_area_authorisations:practice_area_authorisations_decision_review,verification_evidence:verification_evidence_artifact_guard,verification_evidence:verification_evidence_decision_review,verification_evidence_subjects:verification_evidence_subjects_decision_review",
+      );
+      assert.equal(
+        sql(
+          "select string_agg(t.tgname || '|' || p.proname || '|' || p.prosecdef::text || '|' || t.tgdeferrable::text || '|' || t.tgtype::text || '|' || (pg_get_triggerdef(t.oid) like '%WHEN (((new.profile_state = ''under_review''::text) AND (old.profile_state IS DISTINCT FROM ''under_review''::text)))%')::text, ',' order by t.tgname) from pg_trigger t join pg_proc p on p.oid = t.tgfoid where t.tgname like '%_rejoin_detection';",
+        ),
+        "attorney_profiles_rejoin_detection|attorney_rejoin_application_submitted|true|false|17|true,licenses_rejoin_detection|attorney_rejoin_license_saved|true|false|21|false",
+      );
+      assert.equal(
+        sql(
+          "select string_agg(t.tgname || '|' || p.proname || '|' || p.prosecdef::text || '|' || t.tgdeferrable::text || '|' || t.tginitdeferred::text || '|' || t.tgtype::text, ',' order by t.tgname) from pg_trigger t join pg_proc p on p.oid = t.tgfoid where t.tgname like '%_decision_review' and t.tgrelid in ('public.attorney_profiles'::regclass, 'public.discipline_records'::regclass, 'public.insurance_records'::regclass, 'public.licenses'::regclass, 'public.practice_area_authorisations'::regclass, 'public.verification_evidence'::regclass, 'public.verification_evidence_subjects'::regclass);",
+        ),
+        "attorney_profiles_decision_review|decision_review_attorney_profile|true|true|true|17,discipline_records_decision_review|decision_review_attorney_fact|true|true|true|29,insurance_records_decision_review|decision_review_attorney_fact|true|true|true|29,licenses_decision_review|decision_review_attorney_fact|true|true|true|29,practice_area_authorisations_decision_review|decision_review_attorney_fact|true|true|true|29,verification_evidence_decision_review|decision_review_evidence|true|true|true|17,verification_evidence_subjects_decision_review|decision_review_evidence_subject|true|true|true|29",
+      );
+      assert.equal(
+        sql(
+          "select p.prosecdef::text || '|' || p.provolatile::text from pg_trigger t join pg_proc p on p.oid = t.tgfoid where t.tgname = 'verification_evidence_artifact_guard';",
+        ),
+        "false|v",
+      );
+      assert.equal(
+        sql(
+          "select string_agg(t.tgname || '|' || p.proname || '|' || p.prosecdef::text || '|' || t.tgtype::text, ',' order by t.tgname) from pg_trigger t join pg_proc p on p.oid = t.tgfoid where t.tgname in ('eligibility_evaluations_append_only', 'eligibility_evaluations_no_truncate');",
+        ),
+        "eligibility_evaluations_append_only|eligibility_evaluation_append_only|false|27,eligibility_evaluations_no_truncate|eligibility_evaluation_append_only|false|34",
       );
       assert.equal(
         sql(
@@ -1219,7 +2339,7 @@ function probes() {
   );
 
   check(
-    "APP-4 (P3-904) a server-generated id is written once through the attorney write function with exactly one audit row naming the attorney; the same id cannot be written twice and no write-ahead attempt or outcome row exists",
+    "APP-4 (P3-904; MVP-001 S1 SCH-1) a caller-chosen id is refused with nothing written; a create with a NULL id writes exactly one license with a server-generated key and exactly one audit row naming the attorney; neither a replay of the create (natural-key conflict) nor a create naming the server key writes anything more, and no write-ahead attempt or outcome row exists",
     () => {
       const auth = U(121);
       const user = U(221);
@@ -1227,9 +2347,9 @@ function probes() {
       sql(`insert into auth.users (id) values ('${auth}');
         insert into public.users (id, auth_user_id, account_state) values ('${user}', '${auth}', 'active');
         insert into public.attorney_profiles (id, user_id, profile_state) values ('${profile}', '${user}', 'applicant');`);
-      const licenseId = U(611);
-      const claim = (number) => ({
-        p_license_id: licenseId,
+      const callerId = U(611);
+      const claim = (id, number) => ({
+        p_license_id: id,
         p_expected_updated_at: null,
         p_jurisdiction_id: J_B,
         p_license_number: number,
@@ -1237,16 +2357,64 @@ function probes() {
         p_effective_from: null,
         p_effective_until: null,
       });
+      const ownLicenses = () =>
+        jsonRows(
+          "id, license_number",
+          `public.licenses where attorney_id = '${profile}'`,
+        );
+      const ownAudit = () =>
+        sql(
+          `select count(*) from public.audit_events where actor_user_id = '${user}';`,
+        );
+      // A caller-chosen id on create is refused before anything is written.
       assert.equal(
-        callAs(auth, "attorney_save_license_claim", claim("SYN-GEN-1")),
+        callAs(
+          auth,
+          "attorney_save_license_claim",
+          claim(callerId, "SYN-GEN-0"),
+        ),
+        "invalid",
+      );
+      assert.equal(
+        sql(
+          `select count(*) from public.licenses where id = '${callerId}' or license_number = 'SYN-GEN-0';`,
+        ),
+        "0",
+      );
+      assert.equal(ownAudit(), "0");
+      // The create with a NULL id writes one row with a server key.
+      assert.equal(
+        callAs(auth, "attorney_save_license_claim", claim(null, "SYN-GEN-1")),
         "applied",
       );
+      const created = ownLicenses();
+      assert.equal(created.length, 1);
+      const licenseId = created[0].id;
+      assert.equal(created[0].license_number, "SYN-GEN-1");
+      assert.notEqual(licenseId, callerId);
+      assert.match(
+        licenseId,
+        /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+      );
+      // A replay of the same create cannot duplicate the license.
       assert.equal(
-        callAs(auth, "attorney_save_license_claim", claim("SYN-GEN-2")),
+        callAs(auth, "attorney_save_license_claim", claim(null, "SYN-GEN-1")),
         "conflict",
       );
+      // The server key cannot be written again as a new claim either.
       assert.equal(
-        sql(`select count(*) from public.licenses where id = '${licenseId}';`),
+        callAs(
+          auth,
+          "attorney_save_license_claim",
+          claim(licenseId, "SYN-GEN-2"),
+        ),
+        "invalid",
+      );
+      assert.deepEqual(ownLicenses(), created);
+      assert.equal(
+        sql(
+          `select count(*) from public.licenses where license_number in ('SYN-GEN-1', 'SYN-GEN-2');`,
+        ),
         "1",
       );
       assert.equal(
@@ -1255,13 +2423,20 @@ function probes() {
         ),
         `1|${user}|attorney`,
       );
+      assert.equal(ownAudit(), "1");
       assert.equal(
         sql(
           "select count(*) from public.audit_events where action_code = 'audited_change_outcome' or after_snapshot ? 'audit_phase';",
         ),
         "0",
       );
-      return { first: "applied", repeated: "conflict", audit_rows: 1 };
+      return {
+        caller_id: "invalid",
+        first: "applied",
+        replay: "conflict",
+        server_key_rewrite: "invalid",
+        audit_rows: 1,
+      };
     },
   );
 }
@@ -1272,6 +2447,10 @@ function main() {
     sql(FIXTURE, "postgres");
     applyMigrations();
     sql(seedSql());
+    // MVP-001 S1 (PS-A2): record the environment as the owner, once, after
+    // ENV-1 has proved the unrecorded refusal.
+    environmentChecks();
+    ensureEnvironmentRecorded();
     probes();
   } catch (error) {
     report.checks.push({

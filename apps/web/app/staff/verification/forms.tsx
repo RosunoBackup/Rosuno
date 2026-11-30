@@ -5,12 +5,31 @@
 // Each form posts to its server action and shows only the fixed message for
 // the state that action returns. Hidden fields only name the record or
 // attorney a form concerns; the server re-checks the reviewer's identity,
-// scope, and the record's current state before writing anything.
+// scope, and the record's current state before writing anything. MVP-001 S3:
+// a finding may attach its source document, which the server checks and
+// stores before the finding refers to it; opening an uploaded document asks
+// the server for a short-lived download link each time.
+//
+// DEV-001 (hosted-test D5 on staff pages): a form whose change was recorded
+// also tells the page's "Recorded" notice (RecordedNotice, at the top of the
+// review), which stays in view after the page refreshes, although the
+// decided form's own panel may then be gone (an approved stage, a decided
+// request). The notice says only that a change and its audit record were
+// saved; nothing is stored.
+//
+// DEV-001 pass 5 (Feature 4): the decision on an attorney's pending profile
+// photo (publish or reject, with an optional staff note), naming the
+// attorney and the digest the reviewer saw; the server decides again.
+//
+// DEV-001 pass 11 (PASS3 S-APP-4): a recorded stage decision also says what
+// the attorney now sees, in the attorney status page's own words.
 
-import { useActionState } from "react";
+import { useActionState, useEffect, useMemo } from "react";
 
 import {
+  INITIAL_ARTIFACT_ACCESS,
   INITIAL_STAFF_STATE,
+  type ArtifactAccessState,
   type ReviewIntent,
   type StaffActionState,
 } from "../../../src/application/staff-verification.ts";
@@ -27,8 +46,13 @@ import {
   TextField,
 } from "../../../src/presentation/design-system.tsx";
 import {
+  announcing,
+  RecordedNotice,
+} from "../../../src/presentation/recorded-notice.tsx";
+import {
   changeStage,
-  decideArea,
+  decidePhoto,
+  openArtifact,
   recordDetermination,
   recordDiscipline,
   recordFinding,
@@ -99,42 +123,80 @@ function Outcome({ state }: { readonly state: StaffActionState }) {
           This could not be completed right now. Please try again later.
         </Alert>
       );
+    case "step-up-required":
+      return (
+        <Alert tone="warning" title="Confirm your sign-in" role="alert">
+          Nothing was sent. This change needs a sign-in confirmed with a code
+          from your authenticator app. Reload this page to confirm it, then try
+          again.
+        </Alert>
+      );
     default:
       return null;
   }
 }
 
+// DEV-001 (hosted E2E D7): a recorded answer is announced to the page's
+// notice when it arrives, before the refreshed page may remove the form
+// (the effect-based announcement never ran for a form that was removed).
+const isRecorded = (state: StaffActionState) => state.status === "recorded";
+
 function useForm(action: Action) {
-  return useActionState(action, INITIAL_STAFF_STATE);
+  const announced = useMemo(() => announcing(action, isRecorded), [action]);
+  return useActionState(announced, INITIAL_STAFF_STATE);
 }
+
+export { RecordedNotice };
 
 function EvidenceFields({
   prefix,
   state,
+  document = false,
 }: {
   readonly prefix: string;
   readonly state: StaffActionState;
+  // MVP-001 S3: the form can attach the source document instead.
+  readonly document?: boolean;
 }) {
   return (
     <>
       <TextField
         id={`${prefix}-source-type`}
         name="source_type"
-        label="Source type"
+        label={
+          document
+            ? "Source type (unless you attach the document)"
+            : "Source type"
+        }
         hint="For example, the licensing authority's public register."
         maxLength={80}
-        required
+        required={!document}
         errors={errorsOf(state, "source_type")}
       />
       <TextField
         id={`${prefix}-source-reference`}
         name="source_reference"
-        label="Source reference"
+        label={
+          document
+            ? "Source reference (unless you attach the document)"
+            : "Source reference"
+        }
         hint="The record, entry, or document consulted at that source."
         maxLength={200}
-        required
+        required={!document}
         errors={errorsOf(state, "source_reference")}
       />
+      {document ? (
+        <TextField
+          id={`${prefix}-artifact`}
+          name="artifact"
+          type="file"
+          accept="application/pdf,image/png,image/jpeg"
+          label="Source document (optional)"
+          hint="A PDF, PNG, or JPEG of at most 1 MB. When you attach it, leave the source type and reference empty: the document is the source."
+          errors={errorsOf(state, "artifact")}
+        />
+      ) : null}
       <TextField
         id={`${prefix}-source-uri`}
         name="source_uri"
@@ -215,7 +277,7 @@ export function FindingForm({ kind, record }: RecordFormProps) {
         <Outcome state={state} />
         <input type="hidden" name="subject_kind" value={kind} />
         <input type="hidden" name="record" value={record} />
-        <EvidenceFields prefix={prefix} state={state} />
+        <EvidenceFields prefix={prefix} state={state} document />
         {kind === "license" ? (
           <TextField
             id={`${prefix}-observed`}
@@ -360,66 +422,22 @@ export function DisciplineForm({
   );
 }
 
-export function DecisionForm({ record }: { readonly record: string }) {
-  const [state, formAction, pending] = useForm(decideArea);
-  const prefix = `decision-${record}`;
-  return (
-    <form action={formAction}>
-      <Stack>
-        <Outcome state={state} />
-        <input type="hidden" name="record" value={record} />
-        <FieldGroup id={`${prefix}-decision`} legend="Decision">
-          <Choice
-            type="radio"
-            name="decision"
-            value="authorised"
-            label="Authorise this practice area"
-            required
-          />
-          <Choice
-            type="radio"
-            name="decision"
-            value="refused"
-            label="Do not authorise"
-          />
-        </FieldGroup>
-        <TextField
-          id={`${prefix}-from`}
-          name="effective_from"
-          type="datetime-local"
-          label="Effective from (UTC, required to authorise)"
-          errors={errorsOf(state, "effective_from")}
-        />
-        <TextField
-          id={`${prefix}-until`}
-          name="effective_until"
-          type="datetime-local"
-          label="Effective until (UTC, optional)"
-          errors={errorsOf(state, "effective_until")}
-        />
-        <TextAreaField
-          id={`${prefix}-note`}
-          name="note"
-          label="Basis for the decision"
-          maxLength={500}
-          rows={3}
-          required
-          errors={errorsOf(state, "note")}
-        />
-        <Cluster>
-          <Button variant="primary" type="submit" disabled={pending}>
-            Record decision
-          </Button>
-        </Cluster>
-      </Stack>
-    </form>
-  );
-}
-
 const INTENT_LABELS: Readonly<Record<ReviewIntent, string>> = {
   approve: "Approve the profile stage",
   request_information: "Return to the applicant for more information",
   suspend: "Suspend the profile",
+};
+
+// DEV-001 pass 11 (PASS3 S-APP-4): once a stage decision is recorded, what
+// the attorney's own application status page now says (its own wording; the
+// attorney is also notified, with no outcome in the email).
+const ATTORNEY_NOW_SEES: Readonly<Record<ReviewIntent, string>> = {
+  approve:
+    "Approved: “Your application is approved. Next, complete your professional setup.” They appear to clients only once they’re verified, eligible and set up.",
+  request_information:
+    "More information requested, with your message: “Your application is back with you. Update what review staff asked for in your professional details, then submit it again.”",
+  suspend:
+    "Suspended: “While it is suspended you can’t use the attorney workspace or take requests.”",
 };
 
 export function StageForm({
@@ -435,6 +453,11 @@ export function StageForm({
     <form action={formAction}>
       <Stack>
         <Outcome state={state} />
+        {state.status === "recorded" ? (
+          <p className="st-note" role="status">
+            {`The attorney now sees: ${ATTORNEY_NOW_SEES[intent]}`}
+          </p>
+        ) : null}
         <input type="hidden" name="attorney" value={attorney} />
         <input type="hidden" name="intent" value={intent} />
         {intent === "request_information" ? (
@@ -465,6 +488,45 @@ export function StageForm({
             disabled={pending}
           >
             {INTENT_LABELS[intent]}
+          </Button>
+        </Cluster>
+      </Stack>
+    </form>
+  );
+}
+
+export function PhotoReviewForm({
+  attorney,
+  photo,
+  decision,
+}: {
+  readonly attorney: string;
+  readonly photo: string;
+  readonly decision: "publish" | "reject";
+}) {
+  const [state, formAction, pending] = useForm(decidePhoto);
+  return (
+    <form action={formAction}>
+      <Stack>
+        <Outcome state={state} />
+        <input type="hidden" name="attorney" value={attorney} />
+        <input type="hidden" name="photo" value={photo} />
+        <input type="hidden" name="decision" value={decision} />
+        <TextAreaField
+          id={`photo-${decision}-note`}
+          name="note"
+          label="Staff note (optional, staff only)"
+          maxLength={1000}
+          rows={3}
+          errors={errorsOf(state, "note")}
+        />
+        <Cluster>
+          <Button
+            variant={decision === "publish" ? "primary" : "secondary"}
+            type="submit"
+            disabled={pending}
+          >
+            {decision === "publish" ? "Approve the photo" : "Reject the photo"}
           </Button>
         </Cluster>
       </Stack>
@@ -507,6 +569,82 @@ export function DeterminationForm({
             Record eligibility determination
           </Button>
         </Cluster>
+      </Stack>
+    </form>
+  );
+}
+
+function ArtifactMessage({ state }: { readonly state: ArtifactAccessState }) {
+  switch (state.status) {
+    case "ready":
+      return (
+        <Alert tone="information" title="Download started" role="status">
+          The download link works for one minute. To download the document again
+          later, press the button again.
+        </Alert>
+      );
+    case "not-found":
+      return (
+        <Alert tone="warning" title="Not available" role="alert">
+          This document is not available within your current verification
+          access.
+        </Alert>
+      );
+    case "not-available":
+    case "held":
+      return (
+        <Alert tone="warning" title="Not available" role="alert">
+          This document cannot be opened at the moment.
+        </Alert>
+      );
+    case "sign-in-required":
+      return (
+        <Alert tone="warning" title="Sign in again" role="alert">
+          Your session has ended. Sign in again to continue.
+        </Alert>
+      );
+    case "denied":
+      return (
+        <Alert tone="warning" title="Not authorized" role="alert">
+          Your current staff access does not cover this document.
+        </Alert>
+      );
+    case "step-up-required":
+      return (
+        <Alert tone="warning" title="Confirm your sign-in" role="alert">
+          Opening this document needs a sign-in confirmed with a code from your
+          authenticator app. Reload this page to confirm it, then try again.
+        </Alert>
+      );
+    case "unavailable":
+      return (
+        <Alert tone="error" title="Unavailable" role="alert">
+          The document could not be opened right now. Please try again later.
+        </Alert>
+      );
+    default:
+      return null;
+  }
+}
+
+export function ArtifactDownload({ artifact }: { readonly artifact: string }) {
+  const [state, formAction, pending] = useActionState(
+    openArtifact,
+    INITIAL_ARTIFACT_ACCESS,
+  );
+  useEffect(() => {
+    if (state.status === "ready") {
+      window.location.assign(state.url);
+    }
+  }, [state]);
+  return (
+    <form action={formAction}>
+      <Stack>
+        <input type="hidden" name="artifact" value={artifact} />
+        <Button variant="tertiary" type="submit" disabled={pending}>
+          Download the source document
+        </Button>
+        <ArtifactMessage state={state} />
       </Stack>
     </form>
   );

@@ -1,162 +1,450 @@
-// Protected client workspace (P5-001).
+// Protected client workspace overview (P5-001; MVP-001 S11 pass 2B, MBS
+// section 18.2 "home / dashboard"; DEV-001: the owner's UI/UX design, the
+// client account's Overview).
 //
 // Rendered on the server for every request: the trusted server session, the
 // trusted client principal source and the Security Shell decide access, and
-// the client's own Intakes are read through the request's own session under
-// the database's row policies. The page reads no route parameter, query,
-// header, cookie, or form field of its own. Refused and unavailable requests
-// each see one fixed message and no Intake data.
+// the client's own Consultations are read through the request's own session
+// under the database's row policies (the existing S11 read, decided again by
+// the database). The page reads no route parameter, query value, header,
+// cookie, or form field of its own. An admitted client sees the Consultation
+// in progress or ready now, or else the next upcoming one, as the design's
+// next-consultation card (or the design's "No upcoming consultations" and
+// first-visit states), and the recent activity from the client's own
+// notification center (the existing S10 read). The client's Intakes are
+// listed on the Legal matters page. Refused and unavailable requests each see
+// one fixed message and no data; an unavailable workspace also writes one log
+// line with no client data.
+//
+// DEV-001: the owner's UI/UX design's "Awaiting attorney response": the first
+// page of the client's own open Requests (the client_requests read, through
+// the participant workspace sources, which re-verify the client), each with
+// the attorney's presentable name, the path, the time asked for and the
+// response deadline (UTC) and a link to its request page; one the server
+// reports past its deadline is shown expired, as the request page shows it.
+// Nothing else of a Request (no message, amount or quote) is read here. With
+// none the card is not shown, as in the design; an unreadable list shows the
+// card's unavailable line and writes one log line with no client data.
+//
+// DEV-001 (journey fixes; screenshot 10, CX-04): the next-consultation card
+// names the attorney and the practice area (client_consultation_parties, the
+// read the consultation pages use, made only when there is a card to show)
+// and says "Join" when the room is ready or live, linking to the
+// consultation page's join form; times are shown in the viewer's own time
+// zone, and the page refreshes itself every 30 seconds while visible.
 
 import type { Metadata } from "next";
 import { connection } from "next/server";
-import type { ReactNode } from "react";
 
-import { resolveClientWorkspace } from "../../src/application/client-intake.ts";
-import { CLIENT_INTAKE_SOURCES } from "../../src/infrastructure/client/client-intake-adapter.ts";
 import {
-  Alert,
-  ButtonLink,
-  Cluster,
-  Eyebrow,
-  Heading,
-  Page,
-  Stack,
-  Status,
-  Surface,
-  Table,
-  Text,
-} from "../../src/presentation/design-system.tsx";
-import { INTAKE_STATE_LABELS } from "../../src/presentation/client-intake-labels.ts";
-import { StartIntakeForm } from "./forms.tsx";
+  clientDisplayStateOf,
+  resolveClientConsultationParties,
+  resolveClientConsultations,
+  type ClientConsultationEntry,
+} from "../../src/application/consultation-outcomes.ts";
+import {
+  resolveClientNotifications,
+  type CenterEntry,
+} from "../../src/application/notification-center.ts";
+import {
+  clientHomeOf,
+  resolveClientRequests,
+} from "../../src/application/participant-workspaces.ts";
+import { getShellView } from "../../src/application/shell.ts";
+import { CLIENT_CENTER_SOURCES } from "../../src/infrastructure/communications/communication-adapter.ts";
+import { CLIENT_OUTCOME_SOURCES } from "../../src/infrastructure/consultations/completion-adapter.ts";
+import { SUPABASE_SERVER_SESSION_SOURCE } from "../../src/infrastructure/identity/server-session-source.ts";
+import { logRequestEvent } from "../../src/infrastructure/observability/request-log.ts";
+import { CLIENT_WORKSPACE_SOURCES } from "../../src/infrastructure/workspaces/workspace-adapter.ts";
+import {
+  AwaitingRequests,
+  ClientAccount,
+  ClientGate,
+  ClientPill,
+  ConsultationTile,
+  ModalityIcon,
+  clockText,
+  dayText,
+  monthDayText,
+} from "../../src/presentation/client-account.tsx";
+import { NOTIFICATION_LABELS } from "../../src/presentation/communication-labels.ts";
+import {
+  CLIENT_STATE_LABELS,
+  durationText,
+  modalityText,
+  PATH_LABELS,
+} from "../../src/presentation/consultation-labels.ts";
+import { Alert } from "../../src/presentation/design-system.tsx";
+import { LiveRefresh } from "../../src/presentation/live-refresh.tsx";
+import { LocalTime } from "../../src/presentation/local-time.tsx";
+import { SitePage } from "../../src/presentation/site-chrome.tsx";
+import { SECTION_UNAVAILABLE } from "../../src/presentation/workspace-labels.ts";
+import { signOut } from "../sign-in/actions.ts";
 
 export const metadata: Metadata = {
   title: "Client workspace",
   robots: { index: false, follow: false },
 };
 
-function WorkspaceFrame({
-  title,
-  children,
+// The design's recent activity shows the latest few entries; the full list
+// is the notification center.
+const RECENT_ACTIVITY = 5;
+
+function NextConsultation({
+  entry,
+  current,
+  attorneyName,
+  practiceArea,
 }: {
-  readonly title: string;
-  readonly children: ReactNode;
+  readonly entry: ClientConsultationEntry;
+  readonly current: boolean;
+  readonly attorneyName: string | null;
+  readonly practiceArea: string | null;
 }) {
+  const shown = clientDisplayStateOf(entry);
+  const state = CLIENT_STATE_LABELS[shown];
+  const joinNow = shown === "ready" || shown === "live";
   return (
-    <Page density="client">
-      <Surface emphasis="raised" labelledBy="client-workspace-title">
-        <Stack>
-          <Eyebrow>Client workspace</Eyebrow>
-          <Heading as="h1" size="lg" id="client-workspace-title">
-            {title}
-          </Heading>
-          {children}
-        </Stack>
-      </Surface>
-    </Page>
+    <section className="cx-card cx-next" aria-labelledby="cx-next-h">
+      <ConsultationTile modality={entry.modality} size="next" />
+      <div className="cx-next-main">
+        <div className="cx-next-top">
+          <h2 className="cx-eyebrow" id="cx-next-h">
+            {current ? "Current consultation" : "Next consultation"}
+          </h2>
+          <ClientPill tone={state.tone}>{state.label}</ClientPill>
+        </div>
+        {entry.bookingStart === null ? (
+          <p className="cx-when">
+            <span className="nw">{PATH_LABELS[entry.path]}</span>
+          </p>
+        ) : (
+          <p className="cx-when">
+            <span className="nw">
+              <LocalTime at={entry.bookingStart} style="day-time" />
+            </span>
+          </p>
+        )}
+        {attorneyName === null && practiceArea === null ? null : (
+          <p className="cx-next-who">
+            {attorneyName === null ? null : (
+              <span className="nw">{attorneyName}</span>
+            )}
+            {attorneyName === null || practiceArea === null ? null : (
+              <span className="cx-sep">·</span>
+            )}
+            {practiceArea === null ? null : (
+              <span className="cx-next-area">{practiceArea}</span>
+            )}
+          </p>
+        )}
+        <p className="cx-next-meta">
+          {entry.durationMinutes === null ? null : (
+            <>
+              <span className="nw">{durationText(entry.durationMinutes)}</span>
+              <span className="cx-sep">·</span>
+            </>
+          )}
+          <span className="nw cux-ty">
+            <ModalityIcon modality={entry.modality} />
+            <span>{modalityText(entry.modality)}</span>
+          </span>
+        </p>
+      </div>
+      <div className="cx-next-act">
+        {joinNow ? (
+          <a
+            className="btn btn-ink"
+            href={`/client/consultations/${entry.id}#room`}
+          >
+            Join
+          </a>
+        ) : (
+          <>
+            {/* DEV-001 pass 3 (N-C5): Join is offered once the room opens;
+                until then it is shown disabled with the opening time. */}
+            {entry.opensAt === null ? null : (
+              <>
+                <button
+                  className="btn btn-ink"
+                  type="button"
+                  disabled
+                  aria-describedby={`join-opens-${entry.id}`}
+                >
+                  Join
+                </button>
+                <span className="xs subtle" id={`join-opens-${entry.id}`}>
+                  {"Join opens at "}
+                  <LocalTime at={entry.opensAt} style="day-time" />
+                </span>
+              </>
+            )}
+            <a
+              className="btn btn-line btn-sm"
+              href={`/client/consultations/${entry.id}`}
+            >
+              View details
+            </a>
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 
-function dateTime(timestamp: string): string {
-  return `${new Date(timestamp).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+function ActivityItem({ entry }: { readonly entry: CenterEntry }) {
+  const label = NOTIFICATION_LABELS[entry.type];
+  const attention =
+    entry.acknowledgementRequired && entry.state !== "acknowledged";
+  const text = (
+    <>
+      <span className="cx-at">{label}</span>
+      <span className="cx-aw">{monthDayText(entry.createdAt)}</span>
+    </>
+  );
+  return (
+    <div className={attention ? "cx-act unread" : "cx-act"}>
+      <span className="cx-adot" aria-hidden="true" />
+      {entry.linkPath === null ? (
+        <span className="cx-abtn">{text}</span>
+      ) : (
+        <a className="cx-abtn" href={entry.linkPath}>
+          {text}
+        </a>
+      )}
+      {entry.type === "review_available" ? (
+        <a className="btn btn-line btn-sm" href="/client/reviews">
+          Leave a review
+        </a>
+      ) : null}
+    </div>
+  );
 }
 
 export default async function ClientWorkspacePage() {
   // Access belongs to each request on the server; never prerender or cache it.
   await connection();
-  const view = await resolveClientWorkspace(CLIENT_INTAKE_SOURCES);
-  if (view.status === "ready") {
-    return (
-      <WorkspaceFrame title="Your Intakes">
-        <Text tone="muted">
-          An Intake keeps what you tell us about your legal matter. Every time
-          you save, a new version is kept; earlier versions are never changed or
-          deleted.
-        </Text>
-        {view.intakes.length === 0 ? (
-          <Text>You have not started an Intake yet.</Text>
-        ) : (
-          <Table id="client-intakes" caption="Your Intakes">
-            <thead>
-              <tr>
-                <th scope="col">Started</th>
-                <th scope="col">State</th>
-                <th scope="col">Last saved</th>
-                <th scope="col">Open</th>
-              </tr>
-            </thead>
-            <tbody>
-              {view.intakes.map((intake) => (
-                <tr key={intake.id}>
-                  <th scope="row">{dateTime(intake.createdAt)}</th>
-                  <td>
-                    <Status tone={INTAKE_STATE_LABELS[intake.state].tone}>
-                      {INTAKE_STATE_LABELS[intake.state].label}
-                    </Status>
-                  </td>
-                  <td>
-                    {intake.lastSavedAt === null
-                      ? "Not saved yet"
-                      : `${dateTime(intake.lastSavedAt)} (version ${intake.revisions})`}
-                  </td>
-                  <td>
-                    <ButtonLink
-                      variant="tertiary"
-                      href={`/client/intakes/${intake.id}`}
-                    >
-                      Open
-                    </ButtonLink>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-        )}
-        {view.canStart ? (
-          <StartIntakeForm />
-        ) : (
-          <Alert tone="information" title="Intake is not available yet">
-            New Intakes cannot be started right now. Please come back later.
-          </Alert>
-        )}
-        <Cluster>
-          <ButtonLink variant="tertiary" href="/">
-            Return to the home page
-          </ButtonLink>
-        </Cluster>
-      </WorkspaceFrame>
-    );
-  }
+  const shell = await getShellView(SUPABASE_SERVER_SESSION_SOURCE);
+  const view = await resolveClientConsultations(CLIENT_OUTCOME_SOURCES);
   if (view.status === "sign-in-required") {
     return (
-      <WorkspaceFrame title="Sign in to continue">
-        <Text>Sign in to see your Intakes.</Text>
-        <Cluster>
-          <ButtonLink variant="primary" href="/sign-in">
+      <SitePage session={shell.session} signOut={signOut}>
+        <ClientGate heading="Sign in to continue">
+          <p className="sm muted">Sign in to see your account.</p>
+          <a className="btn btn-ink" href="/sign-in?continuation=%2Fclient">
             Sign in
-          </ButtonLink>
-        </Cluster>
-      </WorkspaceFrame>
+          </a>
+        </ClientGate>
+      </SitePage>
     );
   }
   if (view.status === "denied") {
     return (
-      <WorkspaceFrame title="Client workspace unavailable">
-        <Alert tone="error" title="Not available for this account" role="alert">
-          The client workspace is available to signed-in client accounts.
-        </Alert>
-        <Cluster>
-          <ButtonLink variant="tertiary" href="/">
+      <SitePage session={shell.session} signOut={signOut}>
+        <ClientGate heading="Client workspace unavailable">
+          <Alert
+            tone="error"
+            title="Not available for this account"
+            role="alert"
+          >
+            The client workspace is available to signed-in client accounts.
+          </Alert>
+          <a className="cx-link" href="/">
             Return to the home page
-          </ButtonLink>
-        </Cluster>
-      </WorkspaceFrame>
+          </a>
+        </ClientGate>
+      </SitePage>
     );
   }
+  if (view.status !== "ready") {
+    await logRequestEvent("warn", "client_workspace.unavailable", {
+      route: "/client",
+      outcome: view.status,
+    });
+    return (
+      <SitePage session={shell.session} signOut={signOut}>
+        <ClientGate heading="Client workspace unavailable">
+          <Alert tone="error" title="Something went wrong" role="alert">
+            Your workspace could not be shown. Please try again later.
+          </Alert>
+        </ClientGate>
+      </SitePage>
+    );
+  }
+  const home = clientHomeOf(view, Date.now());
+  const focus = home === null ? null : (home.active[0] ?? home.next);
+  const center = await resolveClientNotifications(CLIENT_CENTER_SOURCES);
+  if (center.status !== "ready") {
+    await logRequestEvent("warn", "client_workspace.unavailable", {
+      route: "/client",
+      operation: "resolveClientNotifications",
+      outcome: center.status,
+    });
+  }
+  // DEV-001: the owner's UI/UX design's "Awaiting attorney response": the
+  // first page of the client's own open Requests, after the existing reads.
+  const requests = await resolveClientRequests(
+    CLIENT_WORKSPACE_SOURCES,
+    "open",
+    "1",
+  );
+  if (requests.status !== "ready") {
+    await logRequestEvent("warn", "client_workspace.unavailable", {
+      route: "/client",
+      operation: "resolveClientRequests",
+      outcome: requests.status,
+    });
+  }
+  const open = requests.status === "ready" ? requests.requests : [];
+  // Requests still awaiting the attorney (one shown expired is not): as in
+  // the design, they stand in for the "No upcoming consultations" card.
+  const awaiting = open.filter((entry) => entry.displayState !== "expired");
+  const activity =
+    center.status === "ready" ? center.entries.slice(0, RECENT_ACTIVITY) : [];
+  const firstVisit =
+    view.entries.length === 0 &&
+    center.status === "ready" &&
+    center.entries.length === 0 &&
+    requests.status === "ready" &&
+    open.length === 0;
+  const pendingCard = requests.status !== "ready" || open.length > 0;
+  // DEV-001: the next consultation's attorney and practice area, read only
+  // when the card is shown.
+  const parties =
+    focus === null
+      ? null
+      : await resolveClientConsultationParties(CLIENT_OUTCOME_SOURCES);
+  const party =
+    focus !== null && parties !== null && parties.status === "ready"
+      ? (parties.parties.get(focus.id) ?? null)
+      : null;
   return (
-    <WorkspaceFrame title="Client workspace unavailable">
-      <Alert tone="error" title="Something went wrong" role="alert">
-        Your workspace could not be shown. Please try again later.
-      </Alert>
-    </WorkspaceFrame>
+    <SitePage session={shell.session} signOut={signOut}>
+      <LiveRefresh seconds={30} />
+      <ClientAccount area="overview" heading="Overview">
+        <div className="cx-ov2">
+          {home === null ? (
+            <section className="cx-card cx-none" aria-labelledby="cx-none-h">
+              <div>
+                <h2 className="cx-ct2" id="cx-none-h">
+                  Your consultations
+                </h2>
+                <p className="sm muted l-mt4">
+                  Your consultations could not be shown right now.
+                </p>
+              </div>
+            </section>
+          ) : focus !== null ? (
+            <NextConsultation
+              entry={focus}
+              current={home.active.length > 0}
+              attorneyName={party?.attorneyName ?? null}
+              practiceArea={party?.practiceArea ?? null}
+            />
+          ) : firstVisit ? (
+            <section
+              className="cx-card cx-empty-hero"
+              aria-labelledby="cx-start-h"
+            >
+              <div>
+                <p className="cx-eyebrow">Welcome to Rosuno</p>
+                <h2 className="h3 l-mt8" id="cx-start-h">
+                  Let’s find you the right attorney
+                </h2>
+                <p className="sm muted l-mt8-mw420">
+                  Browse attorneys, or answer a few questions about your matter.
+                  You choose who to contact.
+                </p>
+                <div className="row l-g10-mt20-fwrwrap">
+                  <a className="btn btn-ink" href="/client/intakes">
+                    Help me find an attorney
+                  </a>
+                  <a className="btn btn-line" href="/find-an-attorney">
+                    Browse attorneys
+                  </a>
+                </div>
+              </div>
+              <ol className="cx-steps" aria-label="How a consultation works">
+                <li className="cx-step">
+                  <b>1</b>
+                  <span>
+                    Send a request — now, or for a time that suits you.
+                  </span>
+                </li>
+                <li className="cx-step">
+                  <b>2</b>
+                  <span>
+                    The attorney accepts or declines. Nothing is booked until
+                    they accept.
+                  </span>
+                </li>
+                <li className="cx-step">
+                  <b>3</b>
+                  <span>Meet by video or audio call in your browser.</span>
+                </li>
+              </ol>
+            </section>
+          ) : awaiting.length > 0 ? null : (
+            <section className="cx-card cx-none" aria-labelledby="cx-none-h">
+              <div>
+                <h2 className="cx-ct2" id="cx-none-h">
+                  No upcoming consultations
+                </h2>
+                <p className="sm muted l-mt4">
+                  When an attorney accepts a request, it appears here.
+                </p>
+              </div>
+              <a className="btn btn-ink" href="/find-an-attorney">
+                Find an attorney
+              </a>
+            </section>
+          )}
+          {firstVisit ? null : (
+            <div className={pendingCard ? "cx-ov2-row" : "cx-ov2-row one"}>
+              <AwaitingRequests view={requests} primary={focus === null} />
+              <section className="cx-card cx-sec" aria-labelledby="cx-act-h">
+                <div className="cx-ch">
+                  <h2 className="cx-ct2" id="cx-act-h">
+                    Recent activity
+                  </h2>
+                  <a className="cx-link" href="/client/consultations?show=past">
+                    Past consultations
+                  </a>
+                </div>
+                {center.status !== "ready" ? (
+                  <p className="cx-once">{SECTION_UNAVAILABLE}</p>
+                ) : activity.length === 0 ? (
+                  <p className="cx-once">No recent activity.</p>
+                ) : (
+                  <div className="cx-list2">
+                    {activity.map((entry) => (
+                      <ActivityItem key={entry.id} entry={entry} />
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          )}
+        </div>
+        <nav className="rz-cx-links" aria-label="More in your account">
+          <a className="cx-link" href="/client/messages">
+            Messages
+          </a>
+          {/* DEV-001 pass 9 (PASS3 REC-5): the documents across them. */}
+          <a className="cx-link" href="/client/documents">
+            Documents
+          </a>
+          <a className="cx-link" href="/client/reviews">
+            Your reviews
+          </a>
+          <a className="cx-link" href="/client/notifications">
+            All notifications
+          </a>
+          <a className="cx-link" href="/client/privacy">
+            Privacy & data
+          </a>
+        </nav>
+      </ClientAccount>
+    </SitePage>
   );
 }

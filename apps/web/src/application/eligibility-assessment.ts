@@ -110,6 +110,9 @@ export type EligibilityFacts = {
   readonly subjects: readonly unknown[] | null;
   readonly policyVersions: readonly unknown[] | null;
   readonly authorityReferences: readonly unknown[] | null;
+  // The database's recorded environment class, "unrecorded", or "mismatch"
+  // when the application's environment binding failed (PS-A2 sections 5-6).
+  readonly environment: unknown;
 };
 
 // The persisted context types: a jurisdiction-level determination, or one
@@ -399,6 +402,11 @@ function practiceAreaFactor(
         return recordOutcome(entry.id, "fail", "authorisation_refused");
       case "withdrawn":
         return recordOutcome(entry.id, "fail", "authorisation_withdrawn");
+      // DEV-001 pass 5 (20261203020000): a suspended or revoked approval.
+      case "suspended":
+        return recordOutcome(entry.id, "fail", "authorisation_suspended");
+      case "revoked":
+        return recordOutcome(entry.id, "fail", "authorisation_revoked");
       default:
         return recordOutcome(entry.id, "undetermined", "status_not_classified");
     }
@@ -596,6 +604,7 @@ export function assessEligibility(
       asOfMs,
       facts.policyVersions,
       facts.authorityReferences,
+      facts.environment,
     );
     const relied = new Set<string>();
     const factors: FactorResult[] = [

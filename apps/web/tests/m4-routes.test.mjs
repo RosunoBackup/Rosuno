@@ -67,17 +67,35 @@ function relink(code, targets) {
   return linked;
 }
 
+// DEV-001 (journey fixes): after approval the professional page also asks
+// the public profile read, the offer read and the schedule read; here those
+// sources answer nothing usable, so the page shows them as not checked.
 const WIRING = `export const wiring = { sources: null, log: [] };
 const delegate = new Proxy({}, { get: (_t, key) => wiring.sources[key] });
 export const ATTORNEY_PROFESSIONAL_SOURCES = delegate;
 export const STAFF_VERIFICATION_SOURCES = delegate;
+export const DISCOVERY_SOURCES = Object.freeze({ reads: async () => null });
+export const OFFER_SOURCES = Object.freeze({});
+export const ATTORNEY_SCHEDULE_SOURCES = Object.freeze({});
+export const PRACTICE_AREA_SOURCES = delegate;
+export const ATTORNEY_PHOTO_SOURCES = Object.freeze({});
 `;
 const NEXT_SERVER = `import { wiring } from "./wiring.mjs";
 export async function connection() { wiring.log.push("connection"); }
 `;
+// MVP-001 S2: the step-up gate, replaced by stand-ins that let the request
+// through and refuse any principal kind but the route's own.
+const gateFor = (kind) => `export async function requireSteppedUp(kind) {
+  if (kind !== "${kind}") {
+    throw new Error("unexpected principal kind");
+  }
+}
+`;
 const ACTIONS = `const action = async (state) => state;
 export const saveDetails = action, saveLicense = action, saveInsurance = action, requestArea = action, changeAreaRequest = action, submitForReview = action;
 export const recordFinding = action, recordUnavailableSource = action, recordDiscipline = action, decideArea = action, changeStage = action, recordDetermination = action;
+export const openArtifact = action;
+export const uploadPhoto = action, removePhoto = action, decidePhoto = action;
 `;
 
 const directory = mkdtempSync(join(tmpdir(), "rosuno-p3-003-"));
@@ -90,11 +108,42 @@ const react = import.meta.resolve("react");
 write("wiring.mjs", WIRING);
 write("next-server.mjs", NEXT_SERVER);
 write("actions.mjs", ACTIONS);
+write("attorney-gate.mjs", gateFor("attorney"));
+write("staff-gate.mjs", gateFor("staff"));
 write(
   "design-system.mjs",
   relink(transpile(read("src/presentation/design-system.tsx"), "design.tsx"), {
     "react/jsx-runtime": jsxRuntime,
   }),
+);
+write(
+  "sticky-disclosure.mjs",
+  relink(
+    transpile(
+      read("src/presentation/sticky-disclosure.tsx"),
+      "sticky-disclosure.tsx",
+    ),
+    {
+      react,
+      "react/jsx-runtime": jsxRuntime,
+      "./design-system.tsx": target("design-system.mjs"),
+    },
+  ),
+);
+// DEV-001 (hosted E2E D7): the staff pages' "Recorded" notice.
+write(
+  "recorded-notice.mjs",
+  relink(
+    transpile(
+      read("src/presentation/recorded-notice.tsx"),
+      "recorded-notice.tsx",
+    ),
+    {
+      react,
+      "react/jsx-runtime": jsxRuntime,
+      "./design-system.tsx": target("design-system.mjs"),
+    },
+  ),
 );
 write(
   "attorney-forms.mjs",
@@ -108,6 +157,50 @@ write(
     "./actions.ts": target("actions.mjs"),
   }),
 );
+// DEV-001 pass 5 (Feature 4): the attorney portrait, linked as written.
+write(
+  "attorney-portrait.mjs",
+  relink(
+    transpile(
+      read("src/presentation/attorney-portrait.tsx"),
+      "attorney-portrait.tsx",
+    ),
+    { "react/jsx-runtime": jsxRuntime },
+  ),
+);
+// DEV-001 pass 11 (PASS3 A-PROF-2): the attorney's own card preview (the
+// shared directory card and its viewer-zone time), linked as written.
+write(
+  "local-time.mjs",
+  relink(transpile(read("src/presentation/local-time.tsx"), "local-time.tsx"), {
+    react,
+    "react/jsx-runtime": jsxRuntime,
+  }),
+);
+write(
+  "attorney-card.mjs",
+  relink(
+    transpile(read("src/presentation/attorney-card.tsx"), "attorney-card.tsx"),
+    {
+      "react/jsx-runtime": jsxRuntime,
+      "./attorney-portrait.tsx": target("attorney-portrait.mjs"),
+      "./discovery-labels.ts": real("src/presentation/discovery-labels.ts"),
+      "./local-time.tsx": target("local-time.mjs"),
+      "./request-labels.ts": real("src/presentation/request-labels.ts"),
+    },
+  ),
+);
+// DEV-001: the owner's UI/UX design's workspace frame, linked as written.
+write(
+  "attorney-workspace.mjs",
+  relink(
+    transpile(
+      read("src/presentation/attorney-workspace.tsx"),
+      "attorney-workspace.tsx",
+    ),
+    { "react/jsx-runtime": jsxRuntime },
+  ),
+);
 write(
   "attorney-page.mjs",
   relink(transpile(read("app/attorney/professional/page.tsx"), "page.tsx"), {
@@ -118,9 +211,69 @@ write(
     ),
     "../../../src/infrastructure/professional/attorney-professional-adapter.ts":
       target("wiring.mjs"),
+    "../../../src/presentation/attorney-workspace.tsx": target(
+      "attorney-workspace.mjs",
+    ),
     "../../../src/presentation/design-system.tsx": target("design-system.mjs"),
+    "../../account/gate.ts": target("attorney-gate.mjs"),
     "./forms.tsx": target("attorney-forms.mjs"),
+    // DEV-001 (journey fixes): the listing and "To finish" reads after
+    // approval, and the disclosure that stays open after a form's change.
+    "../../../src/application/attorney-schedule.ts": real(
+      "src/application/attorney-schedule.ts",
+    ),
+    "../../../src/application/consultation-offers.ts": real(
+      "src/application/consultation-offers.ts",
+    ),
+    "../../../src/application/discovery.ts": real(
+      "src/application/discovery.ts",
+    ),
+    "../../../src/infrastructure/discovery/discovery-adapter.ts":
+      target("wiring.mjs"),
+    "../../../src/infrastructure/offers/consultation-offer-adapter.ts":
+      target("wiring.mjs"),
+    "../../../src/infrastructure/scheduling/attorney-schedule-adapter.ts":
+      target("wiring.mjs"),
+    "../../../src/presentation/sticky-disclosure.tsx": target(
+      "sticky-disclosure.mjs",
+    ),
+    // DEV-001 pass 5: the practice-area summary and application rule (here
+    // the practice-area read answers nothing usable, so the page falls back
+    // to the database's own checks at submission).
+    "../../../src/application/practice-areas.ts": real(
+      "src/application/practice-areas.ts",
+    ),
+    "../../../src/infrastructure/professional/practice-area-adapter.ts":
+      target("wiring.mjs"),
+    // DEV-001 pass 5 (Feature 4): the profile photo card (here the photo
+    // sources answer nothing usable, so the card says it could not be read).
+    "../../../src/application/attorney-photo.ts": real(
+      "src/application/attorney-photo.ts",
+    ),
+    "../../../src/infrastructure/professional/attorney-photo-adapter.ts":
+      target("wiring.mjs"),
+    "../../../src/presentation/attorney-portrait.tsx": target(
+      "attorney-portrait.mjs",
+    ),
+    // DEV-001 pass 11 (A-PROF-2): the card preview (here nothing is listed,
+    // so it is not shown).
+    "../../../src/presentation/attorney-card.tsx": target("attorney-card.mjs"),
+    // DEV-001 pass 11 (A-APP-5): the application history's times (here the
+    // history read answers nothing usable, so the card says so).
+    "../../../src/presentation/local-time.tsx": target("local-time.mjs"),
   }),
+);
+// DEV-001: the owner's UI/UX design's staff workspace presentation, linked
+// as written.
+write(
+  "staff-workspace.mjs",
+  relink(
+    transpile(
+      read("src/presentation/staff-workspace.tsx"),
+      "staff-workspace.tsx",
+    ),
+    { "react/jsx-runtime": jsxRuntime },
+  ),
 );
 write(
   "staff-forms.mjs",
@@ -131,6 +284,9 @@ write(
       "src/application/staff-verification.ts",
     ),
     "../../../src/presentation/design-system.tsx": target("design-system.mjs"),
+    "../../../src/presentation/recorded-notice.tsx": target(
+      "recorded-notice.mjs",
+    ),
     "./actions.ts": target("actions.mjs"),
   }),
 );
@@ -145,6 +301,12 @@ write(
     "../../../src/infrastructure/staff/staff-verification-adapter.ts":
       target("wiring.mjs"),
     "../../../src/presentation/design-system.tsx": target("design-system.mjs"),
+    "../../../src/presentation/staff-workspace.tsx": target(
+      "staff-workspace.mjs",
+    ),
+    // DEV-001 pass 11 (S-APP-3): the "Waiting since" time.
+    "../../../src/presentation/local-time.tsx": target("local-time.mjs"),
+    "../../account/gate.ts": target("staff-gate.mjs"),
   }),
 );
 write(
@@ -170,7 +332,21 @@ write(
         target("design-system.mjs"),
       "../../../../src/presentation/professional-labels.ts":
         target("labels.mjs"),
+      "../../../../src/presentation/staff-workspace.tsx": target(
+        "staff-workspace.mjs",
+      ),
+      "../../../account/gate.ts": target("staff-gate.mjs"),
       "../forms.tsx": target("staff-forms.mjs"),
+      // DEV-001 pass 5 (Feature 4): the profile photo block (here the photo
+      // sources answer nothing usable).
+      "../../../../src/application/attorney-photo.ts": real(
+        "src/application/attorney-photo.ts",
+      ),
+      "../../../../src/infrastructure/professional/attorney-photo-adapter.ts":
+        target("wiring.mjs"),
+      "../../../../src/presentation/attorney-portrait.tsx": target(
+        "attorney-portrait.mjs",
+      ),
     },
   ),
 );
@@ -214,7 +390,9 @@ test("M4-R1. professional setup keeps the five readiness facts apart and offers 
     "Application stage Applicant (not yet submitted)",
     "Verification evidence No claims yet",
     "Current eligibility Not determined",
-    "Marketplace and scheduling Not activated at this stage",
+    // DEV-001 (journey fixes): before approval the row says when listing
+    // becomes possible; after approval it shows the listing read.
+    "Marketplace and scheduling Available after approval",
   ]) {
     assert.ok(text.includes(row), row);
   }
@@ -247,20 +425,31 @@ test("M4-R2. under review, a checked claim shows its source status and no form o
   assert.ok(text.includes("Source check recorded"));
   assert.ok(text.includes("synthetic-active"));
   assert.ok(text.includes("Application stage Under review"));
+  // DEV-001 (journey fixes): under review the design's status says the
+  // application is submitted and that approval alone lists nothing.
+  assert.ok(text.includes("Your application is submitted"));
+  assert.ok(text.includes("Approval alone doesn"));
   // An approved stage is labeled as a stage only.
   w.attorney_profiles[0].profile_state = "approved";
-  assert.ok(
-    (await render(attorneyPage, attorneySources(w, me.authId))).text.includes(
-      "Approved (profile stage only)",
-    ),
-  );
+  const approved = await render(attorneyPage, attorneySources(w, me.authId));
+  assert.ok(approved.text.includes("Approved (profile stage only)"));
+  // DEV-001 (journey fixes): the listing per licensed jurisdiction and the
+  // "To finish" list; here the public read answers nothing and the offer and
+  // schedule reads nothing usable, so nothing is claimed.
+  assert.ok(approved.text.includes("Not listed yet in"));
+  assert.ok(approved.text.includes("Could not be checked right now"));
 });
 
 test("M4-R3. sign-in, no application, denied, and unavailable states show fixed messages and no record or form", async () => {
   const { w } = world();
   const me = addAttorney(w, 10, "applicant");
   const cases = [
-    [attorneySources(w, null), "Sign in to continue", ["/sign-in"]],
+    // DEV-001: the sign-in link returns to the professional setup.
+    [
+      attorneySources(w, null),
+      "Sign in to continue",
+      ["/sign-in?continuation=%2Fattorney%2Fprofessional"],
+    ],
     [
       attorneySources(w, addStaff(w, 30).authId),
       "Start an application first",
@@ -274,7 +463,8 @@ test("M4-R3. sign-in, no application, denied, and unavailable states show fixed 
     [
       attorneySources(w, me.authId, { provisioning: async () => null }),
       "Professional setup unavailable",
-      ["/attorney"],
+      // DEV-001 pass 7 (O1): the workspace link opens the Overview.
+      ["/attorney/dashboard"],
     ],
   ];
   for (const [sources, title, hrefs] of cases) {
@@ -298,7 +488,14 @@ test("M4-R4. the staff queue and review render only within the reviewer's scope,
   addLicense(w, applicant.attorneyId, a);
   const global = addStaff(w, 30);
   addGrant(w, global.userId);
-  const queue = await render(staffQueue, staffSources(w, global.authId));
+  // MVP-001 D-4: the queue page receives its query values, as Next.js
+  // always passes them; none is given here, so the first page is shown.
+  const firstPage = { searchParams: Promise.resolve({}) };
+  const queue = await render(
+    staffQueue,
+    staffSources(w, global.authId),
+    firstPage,
+  );
   assert.ok(queue.text.includes("Synthetic Applicant"));
   assert.ok(
     queue.html.includes(`href="/staff/verification/${applicant.attorneyId}"`),
@@ -333,7 +530,7 @@ test("M4-R4. the staff queue and review render only within the reviewer's scope,
   // A reviewer without access sees no record data or form.
   const none = addStaff(w, 31);
   for (const [page, props] of [
-    [staffQueue, undefined],
+    [staffQueue, firstPage],
     [
       staffReview,
       { params: Promise.resolve({ attorney: applicant.attorneyId }) },
@@ -424,4 +621,42 @@ test("M4-R5. P3-002 limitation correction: a failed or unconfirmed start shows a
     ["/"],
   );
   assert.equal(retried, 0);
+});
+
+test("M4-R6. MVP-001 S3: a finding whose source is an uploaded document shows it as such with one download form naming only that artifact; an ordinary source shows its type and reference; the finding form offers the document field", async () => {
+  const { w, a } = world();
+  const applicant = addAttorney(w, 10, "under_review", {
+    display_name: "Synthetic Applicant",
+  });
+  const license = addLicense(w, applicant.attorneyId, a);
+  const artifact = "00000000-0000-4000-8000-000000000901";
+  addEvidence(w, "license", license, {
+    source_type: "uploaded_artifact",
+    source_reference: artifact,
+  });
+  addEvidence(w, "license", license);
+  const staff = addStaff(w, 30);
+  addGrant(w, staff.userId);
+  const review = await render(staffReview, staffSources(w, staff.authId), {
+    params: Promise.resolve({ attorney: applicant.attorneyId }),
+  });
+  assert.ok(review.text.includes("Uploaded source document"));
+  assert.ok(review.text.includes("Download the source document"));
+  assert.ok(!review.text.includes(`uploaded_artifact: ${artifact}`));
+  assert.ok(review.text.includes("synthetic register: synthetic entry"));
+  assert.deepEqual(
+    [
+      ...review.html.matchAll(
+        /<input type="hidden" name="artifact" value="([^"]*)"\/>/g,
+      ),
+    ].map((m) => m[1]),
+    [artifact],
+  );
+  assert.equal(review.html.match(/<input[^>]*type="file"[^>]*>/g)?.length, 1);
+  assert.match(
+    review.html,
+    /<input accept="application\/pdf,image\/png,image\/jpeg"[^>]*type="file"[^>]*name="artifact"\/>/,
+  );
+  // The document's signed URL never appears in the page itself.
+  assert.doesNotMatch(review.html, /storage\/v1|token=/);
 });

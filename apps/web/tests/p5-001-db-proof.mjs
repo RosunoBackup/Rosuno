@@ -33,6 +33,14 @@
 // contacted, nothing persists after the run, and every value is synthetic
 // test data. The JSON report goes to stdout; exit 0 means PASS, 1 FAIL,
 // 2 cleanup failure, 3 refused to start.
+//
+// MVP-001 S2 update: staff authority needs an aal2 session (20261118030000).
+// Requests and persistent sessions of a staff principal also carry
+// request.jwt.claims with "aal": "aal2", as PostgREST sets it from a
+// verified, MFA-stepped-up JWT; client requests keep their claim-less shape,
+// so every client check still proves the client functions need no step-up.
+// PUB-3 adds the aal1 and claim-less publication refusals, and PRIV-3 the
+// seventh capability code.
 
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
@@ -129,6 +137,9 @@ const ACCEPTED = Object.freeze([
   ],
 ]);
 const P5_001_MIGRATION = "20261115140653_p5_001_client_intake_foundation.sql";
+// MVP-001 S1 re-pin: the merged P5-001 migration bytes (owner main).
+const P5_001_SHA256 =
+  "104b76bb3933369619c8dbc7112277ec449648bbf7839280900194bf8b20c17b";
 
 // The adopted initial configuration version (P5-001 Packet section 4): its
 // exact canonical PostgreSQL jsonb text and SHA-256.
@@ -279,20 +290,35 @@ function ident(name) {
   return name;
 }
 
-const JWT_SUB = (sub) =>
-  sub === null
-    ? ""
-    : `select set_config('request.jwt.claim.sub', ${lit(sub)}, true) is not null;`;
+// MVP-001 S2: the JWT subjects of staff principals, whose requests carry an
+// aal2 session (claims with "aal": "aal2") unless a call names another level.
+const STAFF_SUBJECTS = new Set();
+const JWT_CLAIMS = (sub, aal) =>
+  JSON.stringify({ sub, role: "authenticated", aal });
+
+const JWT_SUB = (sub, aal) => {
+  if (sub === null) {
+    return "";
+  }
+  const level =
+    aal === undefined ? (STAFF_SUBJECTS.has(sub) ? "aal2" : null) : aal;
+  return [
+    `select set_config('request.jwt.claim.sub', ${lit(sub)}, true) is not null;`,
+    level === null
+      ? ""
+      : `select set_config('request.jwt.claims', ${lit(JWT_CLAIMS(sub, level))}, true) is not null;`,
+  ].join("\n");
+};
 
 // One statement as a role (and JWT subject), in its own committed (or
 // rolled-back) transaction: { ok, value } or { ok: false, sqlstate }.
-function as(role, sub, statement, { commit = true, setup = "" } = {}) {
+function as(role, sub, statement, { commit = true, setup = "", aal } = {}) {
   const result = psql(
     [
       "begin;",
       setup,
       `set local role ${role};`,
-      JWT_SUB(sub),
+      JWT_SUB(sub, aal),
       statement,
       commit ? "commit;" : "rollback;",
       "",
@@ -531,14 +557,36 @@ function applyFile(db, file, singleTransaction = true) {
 
 function applyMigrations() {
   const files = inventory();
-  assert.equal(files.length, 16, "fifteen accepted and one P5-001 migration");
+  // MVP-001 S1 re-pin: the fifteen accepted migrations and P5-001 stay an
+  // exact, byte-checked prefix; only later migrations registered in the
+  // migration register may follow, and they are applied after it.
+  assert.ok(files.length >= 16, "fifteen accepted and one P5-001 migration");
   assert.deepEqual(
     files.slice(0, 15),
     ACCEPTED.map((entry) => [...entry]),
   );
   assert.equal(files[15][0], P5_001_MIGRATION);
+  assert.equal(files[15][1], P5_001_SHA256, "P5-001 bytes are unchanged");
+  const registered = new Set(
+    JSON.parse(
+      fs.readFileSync(
+        path.join(
+          REPOSITORY_ROOT,
+          "governance/migrations/reviewed-migrations.json",
+        ),
+        "utf8",
+      ),
+    ).migrations.map((migration) => migration.artifact_path),
+  );
+  for (const [file] of files.slice(16)) {
+    assert.ok(
+      registered.has(`supabase/migrations/${file}`),
+      `${file} is not a registered later migration`,
+    );
+  }
   report.migrations.accepted_verified_before = 15;
   report.migrations.p5_001 = { file: files[15][0], sha256: files[15][1] };
+  report.migrations.later_registered = files.slice(16).map(([file]) => file);
   sql(FIXTURE, "postgres");
   for (const [file] of files) {
     applyFile(DB, file);
@@ -635,12 +683,18 @@ class Session {
     return this;
   }
 
-  // Acts as one principal: the authenticated role with that JWT subject.
+  // Acts as one principal: the authenticated role with that JWT subject
+  // (and, for a staff principal, an aal2 session: MVP-001 S2).
   async as(sub) {
     await this.ok("set role authenticated;");
     await this.ok(
       `select set_config('request.jwt.claim.sub', ${lit(sub)}, false) is not null;`,
     );
+    if (STAFF_SUBJECTS.has(sub)) {
+      await this.ok(
+        `select set_config('request.jwt.claims', ${lit(JWT_CLAIMS(sub, "aal2"))}, false) is not null;`,
+      );
+    }
     return this;
   }
 
@@ -718,6 +772,7 @@ function newStaff({
   grants = [{}],
 } = {}) {
   const ids = newAccount(accountState);
+  STAFF_SUBJECTS.add(ids.auth);
   sql(
     `insert into public.staff_profiles (user_id, staff_state) values ('${ids.user}', '${staffState}');`,
   );
@@ -790,11 +845,16 @@ function closeIntake(principal, intake) {
   return fnAs(principal.auth, "client_close_intake", { p_intake_id: intake });
 }
 
-function publish(principal, key, definition) {
-  return rowAs(principal.auth, "staff_publish_intake_question_set", {
-    p_version_key: key,
-    p_definition: definition,
-  });
+function publish(principal, key, definition, options = {}) {
+  return rowAs(
+    principal.auth,
+    "staff_publish_intake_question_set",
+    {
+      p_version_key: key,
+      p_definition: definition,
+    },
+    options,
+  );
 }
 
 function questionSetId(key) {
@@ -915,11 +975,14 @@ async function privilegeChecks() {
         assert.equal(functionExecutable("authenticated", signature), true);
         assert.equal(functionExecutable("anon", signature), false);
         assert.equal(functionExecutable("service_role", signature), false);
+        // MVP-001 S11 D8 (20261127160000) sets the house search_path on these
+        // definers (pg_catalog, pg_temp: pg_temp searched last, never first),
+        // the only admitted change.
         assert.equal(
           one(
             `select prosecdef::text || '|' || array_to_string(proconfig, ',') from pg_proc where oid = 'public.${signature}'::regprocedure;`,
           ),
-          "true|search_path=pg_catalog",
+          "true|search_path=pg_catalog, pg_temp",
           signature,
         );
       }
@@ -961,7 +1024,43 @@ async function privilegeChecks() {
         one(
           "select string_agg(capability_code, ',' order by capability_code) from public.capability_definitions;",
         ),
-        "manage_attorney_verification,manage_intake_configuration",
+        // MVP-001 S1 re-pin: exactly the four capability codes of the later
+        // registered S1 configuration-administration migration follow.
+        // MVP-001 S2 re-pin: and exactly the one code of the later registered
+        // S2 operational-jobs migration (20261118010000).
+        // MVP-001 S7 re-pin: and exactly the one code of the later registered
+        // S7 payment-integrity migration (20261123010000).
+        // MVP-001 S11 re-pin: and exactly the five codes of the later
+        // registered S11 completion-integrity migration (20261127010000).
+        // MVP-001 S11 pass 2 re-pin: and exactly the four codes of the later
+        // registered S11 operations-integrity migration (20261127080000).
+        // MVP-001 S11 PS-A6 re-pin: and exactly the two codes of the later
+        // registered PS-A6 migrations (20261127190000, 20261127200000).
+        // DEV-001: website & appearance studio re-pin: and exactly the one
+        // code of the later registered site appearance migration
+        // (20261130010000; pending owner confirmation A53).
+        [
+          "approve_break_glass",
+          "authorize_jurisdiction_launch",
+          "manage_attorney_verification",
+          "manage_client_accounts",
+          "manage_complaints",
+          "manage_compliance_reviews",
+          "manage_consultation_operations",
+          "manage_data_requests",
+          "manage_financial_operations",
+          "manage_intake_configuration",
+          "manage_jurisdiction_configuration",
+          "manage_legal_holds",
+          "manage_operational_jobs",
+          "manage_policy_configuration",
+          "manage_site_appearance",
+          "manage_staff_capabilities",
+          "moderate_reviews",
+          "view_audit_events",
+          "view_operations",
+          "view_referral_operations",
+        ].join(","),
       );
       for (const table of [
         "intake_question_sets",
@@ -974,7 +1073,7 @@ async function privilegeChecks() {
       ]) {
         assert.equal(count(table), 0, `${table} is empty after migration`);
       }
-      return { capability_codes: 2 };
+      return { capability_codes: 8 };
     },
   );
 
@@ -1071,13 +1170,24 @@ async function publicationChecks() {
   );
 
   await check(
-    "PUB-3 the authorized staff User publishes intake-questions-v1; the stored definition::text is byte-identical to the adopted fixture, its SHA-256 equals the Packet value, and exactly one audit event records the version key and digest without content",
+    "PUB-3 the authorized staff User publishes intake-questions-v1 (MVP-001 S2: only in an aal2 session; aal1 and claim-less sessions are forbidden); the stored definition::text is byte-identical to the adopted fixture, its SHA-256 equals the Packet value, and exactly one audit event records the version key and digest without content",
     () => {
       assert.equal(
         createHash("sha256").update(V1_TEXT, "utf8").digest("hex"),
         V1_SHA256,
         "fixture bytes",
       );
+      // MVP-001 S2: the same authorized staff User before MFA step-up (aal1)
+      // or without JWT claims is forbidden and nothing is stored or audited.
+      for (const aal of ["aal1", null]) {
+        assert.equal(
+          publish(authorized, V1_KEY, V1_TEXT, { aal }).outcome,
+          "forbidden",
+          String(aal),
+        );
+      }
+      assert.equal(count("intake_question_sets"), 0);
+      assert.equal(count("audit_events"), 0);
       const published = publish(authorized, V1_KEY, V1_TEXT);
       assert.equal(published.outcome, "published");
       const stored = one(

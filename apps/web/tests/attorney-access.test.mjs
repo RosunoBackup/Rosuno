@@ -34,6 +34,8 @@ import {
 } from "../src/infrastructure/identity/attorney-principal-source.ts";
 import { createClientPrincipalSource } from "../src/infrastructure/identity/client-principal-source.ts";
 import { createSupabaseServerSessionSource } from "../src/infrastructure/identity/server-session-source.ts";
+// DEV-001 pass 7: each page names its own route to the step-up gate.
+import { stepUpGateOf, stepUpPrefixOf } from "./step-up-gate-pins.mjs";
 
 const appRoot = new URL("../", import.meta.url);
 
@@ -1092,10 +1094,19 @@ test("13. the route is a server-rendered, parameter-free page that reads access 
     "../../src/application/attorney-access.ts",
     "../../src/infrastructure/identity/attorney-principal-source.ts",
     "../../src/infrastructure/identity/server-session-source.ts",
+    // DEV-001: the owner's UI/UX design's workspace frame (presentation only:
+    // fixed first-party links and the page's own content).
+    "../../src/presentation/attorney-workspace.tsx",
     "../../src/presentation/design-system.tsx",
+    // MVP-001 S2: the step-up gate, and nothing else, is added.
+    "../account/gate.ts",
   ]);
   assert.match(code, /^import type \{ Metadata \} from "next";$/m);
   assert.match(code, /^import \{ connection \} from "next\/server";$/m);
+  assert.match(
+    code,
+    /^import \{ requireSteppedUp \} from "\.\.\/account\/gate\.ts";$/m,
+  );
   assert.match(code, /^import type \{ ReactNode \} from "react";$/m);
   // A server component: no client or server-action directive.
   assert.doesNotMatch(source, /["']use (?:client|server)["']/);
@@ -1122,6 +1133,13 @@ test("13. the route is a server-rendered, parameter-free page that reads access 
   assert.equal(code.split(resolve).length, 2);
   assert.ok(code.indexOf("await connection();") < code.indexOf(resolve));
   assert.equal(code.match(/resolveAttorneyWorkspaceAccess\(/g).length, 1);
+  // MVP-001 S2: the attorney step-up gate runs once, right after the
+  // prerendering opt-out and before access is read.
+  // DEV-001 pass 7: naming the page's own route.
+  const gate = stepUpPrefixOf("app/attorney/page.tsx").trimStart();
+  assert.equal(code.split(gate).length, 2);
+  assert.ok(code.indexOf(gate) < code.indexOf(resolve));
+  assert.equal(code.match(/requireSteppedUp\(/g).length, 1);
   assert.doesNotMatch(
     code,
     /searchParams|\bparams\b|headers\(|cookies\(|redirect|notFound|next\/navigation|useActionState|useState|useEffect|<form|\baction=|TextField|TextAreaField|SelectField|Choice|<Button\b|<Dialog|dangerouslySetInnerHTML|process\.env|\bconsole\b|createSupabaseServerClient|\.from\(|getUser|getClaims|\.insert\(|\.update\(|\.upsert\(|\.delete\(|localStorage|sessionStorage|window\.|document\.|\bfetch\s*\(/,
@@ -1129,11 +1147,54 @@ test("13. the route is a server-rendered, parameter-free page that reads access 
   // Fixed destinations only: the P3-003 professional setup, linked once,
   // from the granted state, the home page, the existing sign-in, and the
   // P3-002 attorney application entry, linked once, from the refusal state.
+  // MVP-001 S4 admits exactly one more: the attorney's schedule, linked once,
+  // from the granted state (that page decides its own access). MVP-001 S6
+  // PS-A3 admits exactly one more: the attorney's offers, linked once, from
+  // the granted state (that page decides its own access too). MVP-001 S7
+  // admits exactly one more: the attorney's ledger-derived earnings, linked
+  // once, from the granted state, right after the offers (that page decides
+  // its own access too). MVP-001 S8 admits exactly one more: the attorney's
+  // request queue, linked once, from the granted state, right after the
+  // earnings (that page decides its own access too). MVP-001 S9 admits exactly
+  // one more: the attorney's consultations, linked once, from the granted
+  // state, right after the requests (that page decides its own access too).
+  // MVP-001 S10 admits exactly one more: the attorney's notification center,
+  // linked once, from the granted state, right after the consultations (that
+  // page decides its own access too). MVP-001 S11 admits exactly two more:
+  // the attorney's published reviews and reported problems, each linked once,
+  // from the granted state, right after the consultations (each page decides
+  // its own access too). MVP-001 S11 pass 2B admits exactly one more: the
+  // attorney's dashboard, linked once, from the granted state, right after
+  // the professional setup (that page decides its own access too).
   assert.deepEqual(
     [...new Set([...code.matchAll(/href="([^"]*)"/g)].map((m) => m[1]))],
-    ["/attorney/professional", "/", "/sign-in", "/attorney/apply"],
+    [
+      "/attorney/professional",
+      "/attorney/dashboard",
+      "/attorney/schedule",
+      "/attorney/offers",
+      "/attorney/earnings",
+      "/attorney/requests",
+      "/attorney/consultations",
+      "/attorney/reviews",
+      "/attorney/complaints",
+      "/attorney/notifications",
+      "/",
+      // DEV-001: the sign-in link returns to this page after signing in.
+      "/sign-in?continuation=%2Fattorney",
+      "/attorney/apply",
+    ],
   );
   assert.equal(code.match(/href="\/attorney\/professional"/g).length, 1);
+  assert.equal(code.match(/href="\/attorney\/dashboard"/g).length, 1);
+  assert.equal(code.match(/href="\/attorney\/schedule"/g).length, 1);
+  assert.equal(code.match(/href="\/attorney\/offers"/g).length, 1);
+  assert.equal(code.match(/href="\/attorney\/earnings"/g).length, 1);
+  assert.equal(code.match(/href="\/attorney\/requests"/g).length, 1);
+  assert.equal(code.match(/href="\/attorney\/consultations"/g).length, 1);
+  assert.equal(code.match(/href="\/attorney\/notifications"/g).length, 1);
+  assert.equal(code.match(/href="\/attorney\/reviews"/g).length, 1);
+  assert.equal(code.match(/href="\/attorney\/complaints"/g).length, 1);
   assert.equal(code.match(/href="\/attorney\/apply"/g).length, 1);
   assert.doesNotMatch(code, /href=\{/);
   // Design-system primitives and native table structure only.
@@ -1185,6 +1246,15 @@ export async function connection() {
 }
 `;
 
+// MVP-001 S2: the step-up gate, replaced by a stand-in that lets the
+// request through and refuses any principal kind but the route's own.
+const GATE_STUB = `export async function requireSteppedUp(kind) {
+  if (kind !== "attorney") {
+    throw new Error("unexpected principal kind");
+  }
+}
+`;
+
 function transpile(source, fileName) {
   const output = ts.transpileModule(source, {
     fileName,
@@ -1223,10 +1293,22 @@ async function buildPageHarness() {
   const jsxRuntime = import.meta.resolve("react/jsx-runtime");
   write("wiring.mjs", WIRING_STUB);
   write("next-server.mjs", NEXT_SERVER_STUB);
+  write("gate.mjs", GATE_STUB);
   write(
     "design-system.mjs",
     relink(
       transpile(read("src/presentation/design-system.tsx"), "design.tsx"),
+      { "react/jsx-runtime": jsxRuntime },
+    ),
+  );
+  // DEV-001: the owner's UI/UX design's workspace frame, linked as written.
+  write(
+    "attorney-workspace.mjs",
+    relink(
+      transpile(
+        read("src/presentation/attorney-workspace.tsx"),
+        "attorney-workspace.tsx",
+      ),
       { "react/jsx-runtime": jsxRuntime },
     ),
   );
@@ -1243,12 +1325,17 @@ async function buildPageHarness() {
         target("wiring.mjs"),
       "../../src/infrastructure/identity/server-session-source.ts":
         target("wiring.mjs"),
+      "../../src/presentation/attorney-workspace.tsx": target(
+        "attorney-workspace.mjs",
+      ),
       "../../src/presentation/design-system.tsx": target("design-system.mjs"),
+      "../account/gate.ts": target("gate.mjs"),
     }),
   );
   const { wiring } = await import(target("wiring.mjs"));
   const page = await import(target("page.mjs"));
-  return { directory, wiring, page };
+  const shell = await import(target("attorney-workspace.mjs"));
+  return { directory, wiring, page, shell };
 }
 
 const harness = await buildPageHarness();
@@ -1290,8 +1377,9 @@ const STATUS_ICONS = {
   warning: "M12 4.5 2.75 20h18.5L12 4.5Z M12 10v4.5 M12 17.25v.01",
   neutral: "M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Z",
 };
+const STATUS_PILLS = { success: "ok", warning: "pending", neutral: "muted" };
 function statusOf(tone, text) {
-  return `<span class="rs-status" data-tone="${tone}" data-emphasis="subtle"><svg class="rs-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${STATUS_ICONS[tone]}"></path></svg><span>${text}</span></span>`;
+  return `<span class="pill ${STATUS_PILLS[tone]} rz-status" data-tone="${tone}" data-emphasis="subtle"><svg class="rz-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="${STATUS_ICONS[tone]}"></path></svg><span>${text}</span></span>`;
 }
 
 // Nothing private, internal, or credential-like reaches the page.
@@ -1342,33 +1430,222 @@ function assertNoAdvertisedCapability(html, name) {
 // wording the workspace route admits, and only on its refusal page; every
 // other state still advertises nothing.
 const APPLICATION_ENTRY_LINK =
-  '<a class="rs-button" data-variant="secondary" href="/attorney/apply">Attorney application</a>';
+  '<a class="btn btn-line" data-variant="secondary" href="/attorney/apply">Attorney application</a>';
 const REFUSAL_TITLE = "Attorney workspace not available";
+
+// MVP-001 S4: the one fixed link the granted page offers to the attorney's
+// schedule (which decides its own access), in exactly this form. It is the
+// only scheduling wording the workspace route admits, and only on its granted
+// page; every other state still advertises no scheduling.
+const SCHEDULE_LINK =
+  '<a class="btn btn-line" data-variant="secondary" href="/attorney/schedule">Schedule</a>';
+// MVP-001 S6 PS-A3: the one fixed link the granted page offers to the
+// attorney's offers (which decides its own access), in exactly this form,
+// right after the schedule link; every other state advertises neither.
+const OFFERS_LINK =
+  '<a class="btn btn-line" data-variant="secondary" href="/attorney/offers">Offers</a>';
+// MVP-001 S7: the one fixed link the granted page offers to the attorney's
+// ledger-derived earnings (which decides its own access), in exactly this
+// form, right after the offers link. It is the only earnings wording the
+// workspace route admits, and only on its granted page; every other state
+// advertises none of the three.
+const EARNINGS_LINK =
+  '<a class="btn btn-line" data-variant="secondary" href="/attorney/earnings">Earnings</a>';
+// MVP-001 S8: the one fixed link the granted page offers to the attorney's
+// request queue (which decides its own access), in exactly this form, right
+// after the earnings link; every other state advertises none of the four.
+const REQUESTS_LINK =
+  '<a class="btn btn-line" data-variant="secondary" href="/attorney/requests">Requests</a>';
+// MVP-001 S9: the one fixed link the granted page offers to the attorney's
+// consultations (which decides its own access), in exactly this form, right
+// after the requests link. It is the only consultation wording the workspace
+// route admits, and only on its granted page; every other state advertises
+// none of the five.
+const CONSULTATIONS_LINK =
+  '<a class="btn btn-line" data-variant="secondary" href="/attorney/consultations">Consultations</a>';
+// MVP-001 S10: the one fixed link the granted page offers to the attorney's
+// notification center (which decides its own access), in exactly this form,
+// right after the consultations link; every other state advertises none of
+// the six.
+const NOTIFICATIONS_LINK =
+  '<a class="btn btn-line" data-variant="secondary" href="/attorney/notifications">Notifications</a>';
+// MVP-001 S11: the two fixed links the granted page offers to the
+// attorney's published reviews and reported problems (each decides its own
+// access), in exactly this form, right after the consultations link.
+const REVIEWS_LINK =
+  '<a class="btn btn-line" data-variant="secondary" href="/attorney/reviews">Reviews</a>';
+const COMPLAINTS_LINK =
+  '<a class="btn btn-line" data-variant="secondary" href="/attorney/complaints">Report a problem</a>';
+// MVP-001 S11 pass 2B: the one fixed link the granted page offers to the
+// attorney's dashboard (which decides its own access), in exactly this form,
+// right after the professional setup and before the schedule link; every
+// other state advertises none.
+const DASHBOARD_LINK =
+  '<a class="btn btn-line" data-variant="secondary" href="/attorney/dashboard">Dashboard</a>';
+const GRANTED_TITLE = "Restricted attorney workspace";
+
+// DEV-001: the anonymous state's sign-in link, which returns to the attorney
+// workspace after signing in (a fixed, checked continuation).
+const SIGN_IN_BACK = "/sign-in?continuation=%2Fattorney";
 
 function assertFrame(html, title, name) {
   if (title === REFUSAL_TITLE) {
+    assert.equal(html.includes("/attorney/dashboard"), false, name);
+    assert.equal(html.includes("/attorney/schedule"), false, name);
+    assert.equal(html.includes("/attorney/offers"), false, name);
+    assert.equal(html.includes("/attorney/earnings"), false, name);
+    assert.equal(html.includes("/attorney/requests"), false, name);
+    assert.equal(html.includes("/attorney/consultations"), false, name);
+    assert.equal(html.includes("/attorney/notifications"), false, name);
+    assert.equal(html.includes("/attorney/reviews"), false, name);
+    assert.equal(html.includes("/attorney/complaints"), false, name);
     assert.equal(html.split(APPLICATION_ENTRY_LINK).length, 2, name);
     assertFrameOf(html.replace(APPLICATION_ENTRY_LINK, ""), title, name);
     return;
   }
   assert.equal(html.includes("/attorney/apply"), false, name);
+  if (title === GRANTED_TITLE) {
+    assert.equal(html.split(DASHBOARD_LINK).length, 2, name);
+    assert.ok(html.includes(`${DASHBOARD_LINK}${SCHEDULE_LINK}`), name);
+    assert.equal(html.split(SCHEDULE_LINK).length, 2, name);
+    assert.equal(html.split(OFFERS_LINK).length, 2, name);
+    assert.equal(html.split(EARNINGS_LINK).length, 2, name);
+    assert.equal(html.split(REQUESTS_LINK).length, 2, name);
+    assert.equal(html.split(CONSULTATIONS_LINK).length, 2, name);
+    assert.equal(html.split(NOTIFICATIONS_LINK).length, 2, name);
+    assert.equal(html.split(REVIEWS_LINK).length, 2, name);
+    assert.equal(html.split(COMPLAINTS_LINK).length, 2, name);
+    assert.ok(
+      html.includes(
+        `${SCHEDULE_LINK}${OFFERS_LINK}${EARNINGS_LINK}${REQUESTS_LINK}${CONSULTATIONS_LINK}${REVIEWS_LINK}${COMPLAINTS_LINK}${NOTIFICATIONS_LINK}`,
+      ),
+      name,
+    );
+    assertFrameOf(
+      html
+        .replace(DASHBOARD_LINK, "")
+        .replace(SCHEDULE_LINK, "")
+        .replace(OFFERS_LINK, "")
+        .replace(EARNINGS_LINK, "")
+        .replace(REQUESTS_LINK, "")
+        .replace(CONSULTATIONS_LINK, "")
+        .replace(REVIEWS_LINK, "")
+        .replace(COMPLAINTS_LINK, "")
+        .replace(NOTIFICATIONS_LINK, ""),
+      title,
+      name,
+    );
+    return;
+  }
+  assert.equal(html.includes("/attorney/dashboard"), false, name);
+  assert.equal(html.includes("/attorney/schedule"), false, name);
+  assert.equal(html.includes("/attorney/offers"), false, name);
+  assert.equal(html.includes("/attorney/earnings"), false, name);
+  assert.equal(html.includes("/attorney/requests"), false, name);
+  assert.equal(html.includes("/attorney/consultations"), false, name);
+  assert.equal(html.includes("/attorney/notifications"), false, name);
+  assert.equal(html.includes("/attorney/reviews"), false, name);
+  assert.equal(html.includes("/attorney/complaints"), false, name);
   assertFrameOf(html, title, name);
 }
 
-function assertFrameOf(html, title, name) {
-  assert.match(
-    html,
-    /^<div class="rs-page" data-density="attorney"><section class="rs-surface" data-tone="light" data-emphasis="raised" aria-labelledby="attorney-workspace-title">/,
+// DEV-001: the owner's UI/UX design's workspace sidebar, which only the
+// granted page shows: fixed first-party links in this order (the brand to the
+// home page, the Talk Now card to the schedule, the grouped sections and the
+// account links), no section marked (the entry is not one of them), Instant
+// mode's state not shown (this page does not read it), and no form, field or
+// button. It is exactly the frame module's own sidebar.
+const SIDEBAR_HREFS = [
+  "/",
+  "/attorney/schedule",
+  "/attorney/dashboard",
+  "/attorney/requests",
+  "/attorney/schedule/week",
+  "/attorney/consultations",
+  "/attorney/messages",
+  "/attorney/schedule",
+  "/attorney/professional",
+  "/attorney/earnings",
+  "/attorney/compliance",
+  "/attorney/notifications",
+  "/account/security",
+  "/help",
+];
+const SIDEBAR_TEXT =
+  "rosuno for attorneys Talk Now Talk Now settings Automatically turns off when you sign out. Work Overview Requests Calendar Consultations Messages Practice Availability &amp; pricing Public profile Earnings Account Compliance &amp; readiness Settings &amp; help Account security Help";
+
+// DEV-001: website & appearance studio: the frame's elements carry their
+// data-rz ids (right after the class), which change nothing else.
+function sidebarOf(html) {
+  const start = html.indexOf(
+    '<aside class="w-side" data-rz="attorney.sidebar" aria-label="Workspace">',
+  );
+  const end = html.indexOf("</aside>");
+  assert.ok(start > 0 && end > start);
+  return html.slice(start, end + "</aside>".length);
+}
+
+function withoutSidebar(html, name) {
+  const sidebar = sidebarOf(html);
+  assert.equal(html.split("<aside").length, 2, name);
+  assert.deepEqual(hrefsOf(sidebar), SIDEBAR_HREFS, name);
+  assert.equal(textOf(sidebar), SIDEBAR_TEXT, name);
+  assert.doesNotMatch(
+    sidebar,
+    /<form|<input|<textarea|<select|<button|aria-current|w-tword/,
     name,
   );
+  const expected = renderToStaticMarkup(
+    harness.shell.AttorneyWorkspace({
+      section: null,
+      titleId: "attorney-workspace-title",
+      title: GRANTED_TITLE,
+      children: null,
+    }),
+  );
+  assert.equal(sidebar, sidebarOf(expected), name);
+  return html.replace(sidebar, "");
+}
+
+function assertFrameOf(html, title, name) {
+  if (title === GRANTED_TITLE) {
+    // The workspace frame: the sidebar (pinned above, then set aside), the
+    // page header with the one heading, and the page column.
+    assert.match(
+      html,
+      /^<div class="rzw W aw" data-rz="attorney.workspace"><div class="w-app"><aside class="w-side" data-rz="attorney.sidebar" aria-label="Workspace">/,
+      name,
+    );
+    const page = withoutSidebar(html, name);
+    assert.ok(
+      page.startsWith(
+        `<div class="rzw W aw" data-rz="attorney.workspace"><div class="w-app"><div class="w-main"><header class="w-top" data-rz="attorney.top"><div class="col grow l-g0-minw0"><h1 class="w-h1" data-rz="attorney.title" id="attorney-workspace-title">${title}</h1></div></header><div class="w-body"><div class="w-page"><div class="w-wrap w-wrap-m aw-page">`,
+      ),
+      name,
+    );
+    assert.equal(page.match(/<h1\b/g).length, 1, name);
+    assert.ok(textOf(page).startsWith(`${title} Access standing`), name);
+    assertNoPrivateData(html, name);
+    assertNoAdvertisedCapability(page, name);
+    return;
+  }
+  // Every other state: the design's signed-out panel, with no workspace
+  // navigation at all.
+  assert.match(
+    html,
+    /^<div class="rzw W aw" data-rz="attorney.workspace"><div class="signedout"><div class="col l-aicenter-tacenter-mw420-g0 aw-gate"><span class="brand l-fs22"><span class="mark" aria-hidden="true"><\/span>rosuno<\/span><span class="xs subtle">for attorneys<\/span>/,
+    name,
+  );
+  assert.equal(html.includes("<aside"), false, name);
+  assert.equal(html.includes("<nav"), false, name);
   assert.equal(html.match(/<h1\b/g).length, 1, name);
   assert.ok(
     html.includes(
-      `<h1 class="rs-heading" data-size="lg" id="attorney-workspace-title">${title}</h1>`,
+      `<h1 class="disp l-fs26-mt26" id="attorney-workspace-title">${title}</h1>`,
     ),
     name,
   );
-  assert.ok(textOf(html).startsWith(`Attorney workspace ${title}`), name);
+  assert.ok(textOf(html).startsWith(`rosuno for attorneys ${title}`), name);
   assertNoPrivateData(html, name);
   assertNoAdvertisedCapability(html, name);
 }
@@ -1420,7 +1697,26 @@ test("14. the route renders a restricted entry for each admitted stage that keep
     );
     assert.equal(html.match(/data-tone="success"/g).length, 2, stage);
     assert.ok(text.includes("Access is not verification"), stage);
-    assert.deepEqual(hrefsOf(html), ["/attorney/professional", "/"], stage);
+    // DEV-001: the owner's UI/UX design's sidebar links come first (pinned
+    // in withoutSidebar), then the page's own links in their fixed order.
+    assert.deepEqual(
+      hrefsOf(html),
+      [
+        ...SIDEBAR_HREFS,
+        "/attorney/professional",
+        "/attorney/dashboard",
+        "/attorney/schedule",
+        "/attorney/offers",
+        "/attorney/earnings",
+        "/attorney/requests",
+        "/attorney/consultations",
+        "/attorney/reviews",
+        "/attorney/complaints",
+        "/attorney/notifications",
+        "/",
+      ],
+      stage,
+    );
   }
 });
 
@@ -1431,7 +1727,8 @@ test("15. denied, unavailable, and anonymous requests each render one fixed, non
   );
   assertFrame(signIn.html, "Sign in to continue", "anonymous");
   assert.deepEqual(signIn.log, ["connection", "session"]);
-  assert.deepEqual(hrefsOf(signIn.html), ["/sign-in", "/"]);
+  // DEV-001: the sign-in link returns to this page after signing in.
+  assert.deepEqual(hrefsOf(signIn.html), [SIGN_IN_BACK, "/"]);
   const denials = {
     "suspended profile": withState("suspended"),
     "removed profile": withState("removed"),
@@ -1541,7 +1838,7 @@ test("16. direct URL entry and repeated requests are decided afresh on the serve
     sourceOver(readClient()).source,
     hostile,
   );
-  assert.deepEqual(hrefsOf(anonymous.html), ["/sign-in", "/"]);
+  assert.deepEqual(hrefsOf(anonymous.html), [SIGN_IN_BACK, "/"]);
   assert.equal(anonymous.html.includes("elsewhere"), false);
   // Repeated requests through one source follow the current state each time.
   const stands = {
@@ -1881,5 +2178,5 @@ test("19. the route renders through the real trusted wiring over the installed c
   const anonymous = trustedWiring(anonymousApi, { signedIn: false });
   const { html } = await renderPage(anonymous.session, anonymous.attorney);
   assertFrame(html, "Sign in to continue", "anonymous");
-  assert.deepEqual(hrefsOf(html), ["/sign-in", "/"]);
+  assert.deepEqual(hrefsOf(html), [SIGN_IN_BACK, "/"]);
 });

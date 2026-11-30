@@ -51,6 +51,7 @@ import {
   isDate,
   isOneOf,
   isTimestamp,
+  PROFILE_STATES,
   isUuid,
   readExact,
   readInsurance,
@@ -67,6 +68,7 @@ import {
   type ProfileState,
   type SubjectKind,
 } from "./professional-records.ts";
+import type { StepUpRequired } from "./session-assurance.ts";
 import type { ServerSessionSource } from "./session.ts";
 
 // Request-scoped, unprivileged reads under the database's own-row policies,
@@ -78,6 +80,8 @@ export type AttorneyProfessionalReads = {
   readonly insuranceOf: (attorneyId: string) => Promise<RowsResult>;
   readonly authorisationsOf: (attorneyId: string) => Promise<RowsResult>;
   readonly practiceAreas: () => Promise<RowsResult>;
+  // DEV-001 pass 11 (20261208030000): attorney_application_history()
+  readonly applicationHistory: () => Promise<RowsResult>;
 };
 
 export type ProfileDetails = {
@@ -137,20 +141,20 @@ export type AttorneyProfessionalWrites = {
     expectedStage: "applicant" | "approved",
     details: ProfileDetails,
   ) => Promise<WriteAnswer>;
-  // A null version adds a claim with the given new id; a version revises the
-  // claim with that id.
+  // A null id and null version add a claim (the database generates its id,
+  // PS section 2.2; MVP-001 S1 SCH-1); an id and version revise that claim.
   readonly saveLicense: (
-    licenseId: string,
+    licenseId: string | null,
     expectedUpdatedAt: string | null,
     claim: LicenseClaim,
   ) => Promise<WriteAnswer>;
   readonly saveInsurance: (
-    recordId: string,
+    recordId: string | null,
     expectedUpdatedAt: string | null,
     claim: InsuranceClaim,
   ) => Promise<WriteAnswer>;
+  // The database generates the new request's id (SCH-1).
   readonly requestPracticeArea: (
-    authorisationId: string,
     jurisdictionId: string,
     practiceAreaId: string,
   ) => Promise<WriteAnswer>;
@@ -169,9 +173,6 @@ export type AttorneyProfessionalSources = {
   readonly provisioning: () => Promise<AttorneyProfessionalProvisioning | null>;
   readonly writes: () => Promise<AttorneyProfessionalWrites | null>;
   readonly clock: () => number;
-  // A new record id generated on the server for each insert, so a repeated
-  // call can never create a second record.
-  readonly newId: () => string;
 };
 
 // ---------------------------------------------------------------------------
@@ -193,6 +194,9 @@ export type LicenseView = {
   readonly observedStatus: string | null;
   readonly verification: ClaimVerification;
   readonly editable: boolean;
+  // MVP-001 S11 (MB section 22): the licence's jurisdiction is on the
+  // waitlist (not open yet; no marketplace visibility there).
+  readonly waitlist: boolean;
 };
 
 export type InsuranceView = {
@@ -216,7 +220,13 @@ export type AuthorisationView = {
   readonly jurisdiction: string;
   readonly practiceArea: string;
   readonly status:
-    "requested" | "withdrawn" | "authorised" | "refused" | "other";
+    | "requested"
+    | "withdrawn"
+    | "authorised"
+    | "refused"
+    | "suspended"
+    | "revoked"
+    | "other";
   readonly canWithdraw: boolean;
   readonly canRenew: boolean;
 };
@@ -242,6 +252,9 @@ export type ProfessionalSetupView =
   | { readonly status: "no-application" }
   | {
       readonly status: "ready";
+      // DEV-001: the caller's own Attorney Profile, to link its public
+      // profile and ask whether it is listed.
+      readonly attorneyId: string;
       readonly stage: ProfileState;
       readonly editable: boolean;
       readonly canSubmit: boolean;
@@ -497,6 +510,8 @@ function snapshotField(snapshot: unknown, key: string): unknown {
 // first. Each audit row is written in the same transaction as the return to
 // the applicant stage it records, so every row read is a change that
 // happened. Only the message written for the applicant is ever read.
+const NO_REQUESTS: readonly InformationRequestView[] = Object.freeze([]);
+
 function informationRequestsOf(
   rows: readonly unknown[],
 ): readonly InformationRequestView[] | null {
@@ -537,12 +552,126 @@ function informationRequestsOf(
 }
 
 function authorisationStatusOf(status: string): AuthorisationView["status"] {
+  // DEV-001 pass 5: and a suspended or revoked approval.
   return isOneOf(
-    ["requested", "withdrawn", "authorised", "refused"] as const,
+    [
+      "requested",
+      "withdrawn",
+      "authorised",
+      "refused",
+      "suspended",
+      "revoked",
+    ] as const,
     status,
   )
     ? status
     : "other";
+}
+
+// ---------------------------------------------------------------------------
+// The attorney's own application history (DEV-001 pass 11; PASS3 A-APP-5)
+// ---------------------------------------------------------------------------
+
+export const APPLICATION_HISTORY_COLUMNS = Object.freeze([
+  "occurred_at",
+  "event_kind",
+  "stage_before",
+  "stage_after",
+]);
+export const APPLICATION_EVENT_KINDS = Object.freeze([
+  "submitted",
+  "information_requested",
+  "stage_changed",
+] as const);
+// The page shows the newest 50; the read answers one more to say older
+// steps exist.
+export const APPLICATION_HISTORY_SHOWN = 50;
+
+export type ApplicationEvent = {
+  readonly occurredAt: string;
+  readonly kind: (typeof APPLICATION_EVENT_KINDS)[number];
+  readonly stageBefore: ProfileState | null;
+  readonly stageAfter: ProfileState | null;
+};
+
+export type ApplicationHistoryView =
+  | typeof SIGN_IN_REQUIRED
+  | typeof DENIED
+  | typeof UNAVAILABLE
+  | { readonly status: "no-application" }
+  | {
+      readonly status: "ready";
+      readonly events: readonly ApplicationEvent[];
+      readonly more: boolean;
+    };
+
+const nullableStage = (value: unknown): value is ProfileState | null =>
+  value === null || isOneOf(PROFILE_STATES, value);
+
+function readApplicationEvent(row: unknown): ApplicationEvent | null {
+  const f = readExact(row, APPLICATION_HISTORY_COLUMNS);
+  const occurredAt = f?.get("occurred_at");
+  const kind = f?.get("event_kind");
+  const stageBefore = f?.get("stage_before");
+  const stageAfter = f?.get("stage_after");
+  if (
+    f === null ||
+    !isTimestamp(occurredAt) ||
+    !isOneOf(APPLICATION_EVENT_KINDS, kind) ||
+    !nullableStage(stageBefore) ||
+    !nullableStage(stageAfter)
+  ) {
+    return null;
+  }
+  return Object.freeze({
+    occurredAt,
+    kind,
+    stageBefore: stageBefore ?? null,
+    stageAfter: stageAfter ?? null,
+  });
+}
+
+// The caller's own application steps, newest first: admitted as the
+// professional setup admits (the verified account, its active User and its
+// own Attorney Profile, never a suspended or removed one), then the
+// database's own read (which decides again at aal2). Never an actor, a note
+// or a message. It never throws.
+export async function resolveApplicationHistory(
+  sources: AttorneyProfessionalSources,
+): Promise<ApplicationHistoryView> {
+  try {
+    const reads = await portFrom(sources.reads);
+    if (reads === null) {
+      return UNAVAILABLE;
+    }
+    const context = await attorneyContextOf(sources, reads);
+    if (!("profile" in context)) {
+      return context;
+    }
+    const rows = rowsOf(await attempt(() => reads.applicationHistory()));
+    if (rows === null || rows.length > APPLICATION_HISTORY_SHOWN + 1) {
+      return UNAVAILABLE;
+    }
+    const events = readRows(rows, readApplicationEvent);
+    if (
+      events === null ||
+      events.some(
+        (event, index) =>
+          index > 0 &&
+          Date.parse(event.occurredAt) >
+            Date.parse(events[index - 1].occurredAt),
+      )
+    ) {
+      return UNAVAILABLE;
+    }
+    return Object.freeze({
+      status: "ready",
+      events: Object.freeze(events.slice(0, APPLICATION_HISTORY_SHOWN)),
+      more: events.length > APPLICATION_HISTORY_SHOWN,
+    });
+  } catch {
+    return UNAVAILABLE;
+  }
 }
 
 // Resolves the professional setup page for the current request. It only
@@ -625,6 +754,22 @@ export async function resolveProfessionalSetup(
     const jurisdictionNames = new Map(
       jurisdictions.map((j) => [j.id, `${j.name} (${j.code})`]),
     );
+    // MVP-001 S11 (MB section 22): the jurisdictions on the waitlist, from
+    // the lifecycle state each row already carries (read strictly above).
+    const waitlisted = new Set(
+      (jurList ?? []).flatMap((row) => {
+        const fields = readExact(row, [
+          "id",
+          "code",
+          "name",
+          "lifecycle_state",
+        ]);
+        const id = fields?.get("id");
+        return fields?.get("lifecycle_state") === "waitlist" && isUuid(id)
+          ? [id]
+          : [];
+      }),
+    );
     const areaNames = new Map(areas.map((a) => [a.id, a.name]));
     const eligibility = eligibilityViewsOf(
       evaluations,
@@ -638,6 +783,7 @@ export async function resolveProfessionalSetup(
     const editable = profile.state === "applicant";
     return Object.freeze({
       status: "ready",
+      attorneyId: profile.id,
       stage: profile.state,
       editable,
       canSubmit: editable,
@@ -668,6 +814,7 @@ export async function resolveProfessionalSetup(
               editable &&
               verification === "awaiting_review" &&
               license.reportedStatus === null,
+            waitlist: waitlisted.has(license.jurisdictionId),
           });
         }),
       ),
@@ -706,7 +853,11 @@ export async function resolveProfessionalSetup(
         }),
       ),
       eligibility,
-      informationRequests,
+      // Hosted E2E r116 R4: the staff requests for more information only
+      // while the profile is back in the applicant stage, the information
+      // requested state; once resubmitted (under review) or decided they are
+      // history (the application history card), not an open request.
+      informationRequests: editable ? informationRequests : NO_REQUESTS,
       jurisdictions: Object.freeze(
         jurisdictions.map((j) =>
           Object.freeze({ value: j.id, label: `${j.name} (${j.code})` }),
@@ -732,7 +883,8 @@ export type FieldErrors = Readonly<Record<string, readonly string[]>>;
 // "saved": a fresh read shows the change. "locked": the profile stage or
 // the record's review status no longer allows it. "not-saved": nothing was
 // changed. "unconfirmed": a write was attempted and could not be shown
-// complete, so nothing is claimed.
+// complete, so nothing is claimed. "step-up-required" (MVP-001 S2): the
+// session is not stepped up, so nothing was sent.
 export type ProfessionalActionState =
   | { readonly status: "idle" }
   | { readonly status: "saved" }
@@ -742,7 +894,8 @@ export type ProfessionalActionState =
   | { readonly status: "unconfirmed" }
   | typeof SIGN_IN_REQUIRED
   | typeof DENIED
-  | typeof UNAVAILABLE;
+  | typeof UNAVAILABLE
+  | StepUpRequired;
 
 export const INITIAL_PROFESSIONAL_STATE: ProfessionalActionState =
   Object.freeze({ status: "idle" });
@@ -949,16 +1102,6 @@ function stateOf(result: WriteResult): ProfessionalActionState {
       return NOT_SAVED;
     default:
       return UNCONFIRMED;
-  }
-}
-
-// A new record id generated on the server, or null when unusable.
-function newIdOf(sources: AttorneyProfessionalSources): string | null {
-  try {
-    const id = sources.newId();
-    return isUuid(id) ? id : null;
-  } catch {
-    return null;
   }
 }
 
@@ -1172,14 +1315,10 @@ export async function saveLicenseClaim(
         return LOCKED;
       }
     }
-    const id = recordId ?? newIdOf(sources);
-    if (id === null) {
-      return UNAVAILABLE;
-    }
     const expectedUpdatedAt = before?.updatedAt ?? null;
     return stateOf(
       await writeOnce(() =>
-        writable.writes.saveLicense(id, expectedUpdatedAt, claim),
+        writable.writes.saveLicense(recordId, expectedUpdatedAt, claim),
       ),
     );
   } catch {
@@ -1351,14 +1490,10 @@ export async function saveInsuranceClaim(
         return LOCKED;
       }
     }
-    const id = recordId ?? newIdOf(sources);
-    if (id === null) {
-      return UNAVAILABLE;
-    }
     const expectedUpdatedAt = before?.updatedAt ?? null;
     return stateOf(
       await writeOnce(() =>
-        writable.writes.saveInsurance(id, expectedUpdatedAt, claim),
+        writable.writes.saveInsurance(recordId, expectedUpdatedAt, claim),
       ),
     );
   } catch {
@@ -1428,13 +1563,9 @@ export async function requestPracticeArea(
         ],
       });
     }
-    const id = newIdOf(sources);
-    if (id === null) {
-      return UNAVAILABLE;
-    }
     return stateOf(
       await writeOnce(() =>
-        writable.writes.requestPracticeArea(id, jurisdiction, area),
+        writable.writes.requestPracticeArea(jurisdiction, area),
       ),
     );
   } catch {

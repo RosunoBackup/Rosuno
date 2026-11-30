@@ -1,0 +1,485 @@
+/* Canonical client additions to the owner's design system (values from its tokens). Only client screens add rules here. */
+
+/* The account frame for a visitor the page does not admit: the heading and one card, without the navigation. */
+.cx .cx-shell.rz-cx-solo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.cx .rz-cx-solo .cx-main {
+  max-width: 720px;
+}
+.cx .rz-cx-gate {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+.cx .rz-cx-gate > .rz-alert {
+  align-self: stretch;
+}
+
+/* The tile where the design shows a portrait: no consented image exists, so it carries the consultation glyph. */
+.cx .rz-cx-tile {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 46px;
+  height: 52px;
+  border-radius: 10px;
+  background: var(--paper-2);
+  color: var(--subtle);
+}
+.cx .rz-cx-tile[data-size="next"] {
+  width: 112px;
+  height: 128px;
+  border-radius: 14px;
+}
+.cx .rz-cx-tile[data-size="next"] .cux-ico {
+  width: 28px;
+  height: 28px;
+}
+/* The Overview's lists use the design's smaller portrait size (its cx-li3 image). */
+.cx .rz-cx-tile[data-size="list"] {
+  width: 40px;
+  height: 46px;
+  border-radius: 9px;
+}
+
+/* Rows that open their own page: the design's expand control points to the page instead of opening in place. */
+.cx .rz-cx-row:hover .cx-rn,
+.cx .rz-cx-row:hover .rz-cx-rt {
+  text-decoration: underline;
+}
+.cx .rz-cx-row:hover .cx-expb {
+  color: var(--ink);
+  box-shadow: 0 0 0 1px var(--line-3);
+}
+
+/* The segmented switch of the design, as links to the page's own filtered view. */
+.cx .cx-seg a {
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.cx .cx-seg a:hover {
+  color: var(--ink);
+}
+.cx .cx-seg a.on {
+  background: var(--page);
+  color: var(--ink);
+  font-weight: 600;
+  box-shadow:
+    0 1px 2px rgba(15, 16, 19, 0.08),
+    0 0 0 0.5px rgba(15, 16, 19, 0.06);
+}
+
+/* A card that holds the page's existing primitives (tables, forms, alerts) inside the account. */
+.cx .rz-cx-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.cx .rz-cx-panel + .rz-cx-panel,
+.cx .rz-cx-panel + .cx-card,
+.cx .cx-card + .rz-cx-panel {
+  margin-top: 16px;
+}
+/* A panel's slot that holds nothing at the moment (a form's message slot before any answer) takes no room. */
+.cx .rz-cx-panel > .rz-stack:empty {
+  display: none;
+}
+/* A fixed sentence the page keeps as its text primitive, set as the design's row description. */
+.cx .cx-srow .rz-text {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--subtle);
+}
+/* A row header of the design that opens nothing here (its details are shown below it). */
+.cx .rz-cx-static {
+  cursor: default !important;
+}
+.cx .rz-cx-none {
+  padding: 12px 0;
+}
+.cx .rz-cx-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  margin-top: 18px;
+}
+
+/* Request review and status: the panels hold the page's existing forms and messages in one column. */
+.rz .m4-rq .rz-rq-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.rz .m4-rq .rz-rq-start {
+  align-self: flex-start;
+}
+
+@media (max-width: 700px) {
+  /* The design's phone rules for the request pages, restated with the specificity they need over the layout classes
+     that now carry the build's inline grid and padding with equal weight. */
+  .rz .app-scroll .m4-rq {
+    padding-top: 20px !important;
+    padding-bottom: 48px !important;
+  }
+  .rz .m4-rq .m4-g2 {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 16px !important;
+  }
+  .rz .m4-rq .m4-g4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .cx .rz-cx-tile[data-size="next"] {
+    width: 56px;
+    height: 64px;
+    border-radius: 12px;
+  }
+  .cx .rz-cx-tile[data-size="next"] .cux-ico {
+    width: 20px;
+    height: 20px;
+  }
+  /* The Overview's open Requests: on a phone the row's button goes under its text, so the name, state and times
+     keep the row's width, and a long state word wraps inside its pill instead of running under the button. */
+  .cx .cx-li3 {
+    grid-template-columns: 40px minmax(0, 1fr);
+    align-items: start;
+  }
+  .cx .cx-li3 > .btn {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .cx .cx-li3 .cx-lt3 .pill {
+    max-width: 100%;
+    height: auto;
+    min-height: 22px;
+    white-space: normal;
+  }
+}
+
+/* DEV-001: the request progress (Request.dc.html status): the stepper wraps on
+   narrow screens, the dated timeline, the response countdown and the Talk Now
+   waiting room's ring in thirteen steps (twelfths of the window still to run). */
+.rz .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+.rz .rz-stepper {
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+.rz .rz-stepper__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.rz .rz-rq-wait {
+  margin-bottom: 12px;
+}
+.rz .rz-rq-countdown {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 22px;
+  margin-top: 18px;
+  max-width: 640px;
+}
+.rz .rz-rq-checking {
+  margin-top: 12px;
+}
+.rz .rz-timeline {
+  list-style: none;
+  margin: 30px 0 0;
+  padding: 24px 0 0;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+}
+.rz .rz-timeline__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding-bottom: 16px;
+}
+.rz .rz-timeline__dot {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: #fff;
+  box-shadow: inset 0 0 0 1.5px var(--line-3);
+}
+.rz .rz-timeline__item.done .rz-timeline__dot {
+  background: var(--ink);
+  box-shadow: none;
+}
+.rz .rz-timeline__text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.rz .rz-tn-ring {
+  --a: 360deg;
+  width: 128px;
+  height: 128px;
+  border-radius: 50%;
+  flex: none;
+  display: grid;
+  place-items: center;
+  background: conic-gradient(var(--ink) var(--a), var(--line-2) 0deg);
+}
+.rz .rz-tn-ring__in {
+  width: 114px;
+  height: 114px;
+  border-radius: 50%;
+  background: var(--page);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.rz .rz-tn-ring__left {
+  font-size: 30px;
+  line-height: 1;
+  color: var(--ink);
+}
+.rz .rz-tn-ring[data-step="0"] {
+  --a: 0deg;
+}
+.rz .rz-tn-ring[data-step="1"] {
+  --a: 30deg;
+}
+.rz .rz-tn-ring[data-step="2"] {
+  --a: 60deg;
+}
+.rz .rz-tn-ring[data-step="3"] {
+  --a: 90deg;
+}
+.rz .rz-tn-ring[data-step="4"] {
+  --a: 120deg;
+}
+.rz .rz-tn-ring[data-step="5"] {
+  --a: 150deg;
+}
+.rz .rz-tn-ring[data-step="6"] {
+  --a: 180deg;
+}
+.rz .rz-tn-ring[data-step="7"] {
+  --a: 210deg;
+}
+.rz .rz-tn-ring[data-step="8"] {
+  --a: 240deg;
+}
+.rz .rz-tn-ring[data-step="9"] {
+  --a: 270deg;
+}
+.rz .rz-tn-ring[data-step="10"] {
+  --a: 300deg;
+}
+.rz .rz-tn-ring[data-step="11"] {
+  --a: 330deg;
+}
+.rz .rz-tn-ring[data-step="12"] {
+  --a: 360deg;
+}
+
+/* DEV-001 (hosted E2E D13): on a phone the request page's title takes its own line above the stepper instead of
+   being squeezed beside it. */
+@media (max-width: 640px) {
+  .rz .m4-rq > .row.between {
+    flex-wrap: wrap;
+    row-gap: 14px;
+  }
+  .rz .m4-rq > .row.between > h1 {
+    flex: 1 1 100%;
+  }
+}
+
+/* DEV-001 pass 10 (PASS3 N-C12, C-PROF-1/2; Profile.dc.html 135-175): the month calendar's dates and the day column's
+   times are labels around visually hidden radios. The chosen one takes the design's .sel / .on look; without script
+   the chosen date's column is shown by :has() alone (every column shows where :has() is not supported). */
+.rz .rz-slotcal .cal .d.av {
+  cursor: pointer;
+}
+.rz .rz-slotcal .cal .d.av:has(input:checked) {
+  background: var(--ink);
+  color: var(--rz-on-ink, #fff);
+}
+.rz .rz-slotcal .slot {
+  position: relative;
+  cursor: pointer;
+}
+.rz .rz-slotcal .slot:has(input:checked) {
+  background: var(--ink);
+  color: var(--rz-on-ink, #fff);
+  box-shadow: none;
+}
+.rz .rz-slotcal .cal .d.av:has(input:focus-visible),
+.rz .rz-slotcal .slot:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.rz .rz-slotcal-zone {
+  gap: 5px;
+  min-width: 0;
+}
+.rz .rz-slotcal-arrows {
+  gap: 2px;
+}
+.rz .rz-slotcal-arrows .xbtn[aria-disabled="true"] {
+  opacity: 0.35;
+  cursor: default;
+}
+.rz .rz-slotcal-month + .rz-slotcal-month {
+  margin-top: 14px;
+}
+.rz .rz-slotcal-hours {
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+@supports selector(:has(*)) {
+  .rz .rz-slotcal .rz-slotday {
+    display: none;
+  }
+  .rz .rz-slotcal:has(.d input:checked) .rz-slotcal-need {
+    display: none;
+  }
+  .rz .rz-slotcal:has(input[data-day="0"]:checked) .rz-slotday[data-day="0"],
+  .rz .rz-slotcal:has(input[data-day="1"]:checked) .rz-slotday[data-day="1"],
+  .rz .rz-slotcal:has(input[data-day="2"]:checked) .rz-slotday[data-day="2"],
+  .rz .rz-slotcal:has(input[data-day="3"]:checked) .rz-slotday[data-day="3"],
+  .rz .rz-slotcal:has(input[data-day="4"]:checked) .rz-slotday[data-day="4"],
+  .rz .rz-slotcal:has(input[data-day="5"]:checked) .rz-slotday[data-day="5"],
+  .rz .rz-slotcal:has(input[data-day="6"]:checked) .rz-slotday[data-day="6"],
+  .rz .rz-slotcal:has(input[data-day="7"]:checked) .rz-slotday[data-day="7"],
+  .rz .rz-slotcal:has(input[data-day="8"]:checked) .rz-slotday[data-day="8"],
+  .rz .rz-slotcal:has(input[data-day="9"]:checked) .rz-slotday[data-day="9"],
+  .rz .rz-slotcal:has(input[data-day="10"]:checked) .rz-slotday[data-day="10"],
+  .rz .rz-slotcal:has(input[data-day="11"]:checked) .rz-slotday[data-day="11"],
+  .rz .rz-slotcal:has(input[data-day="12"]:checked) .rz-slotday[data-day="12"],
+  .rz .rz-slotcal:has(input[data-day="13"]:checked) .rz-slotday[data-day="13"],
+  .rz .rz-slotcal:has(input[data-day="14"]:checked) .rz-slotday[data-day="14"],
+  .rz .rz-slotcal:has(input[data-day="15"]:checked) .rz-slotday[data-day="15"],
+  .rz .rz-slotcal:has(input[data-day="16"]:checked) .rz-slotday[data-day="16"],
+  .rz .rz-slotcal:has(input[data-day="17"]:checked) .rz-slotday[data-day="17"],
+  .rz .rz-slotcal:has(input[data-day="18"]:checked) .rz-slotday[data-day="18"],
+  .rz .rz-slotcal:has(input[data-day="19"]:checked) .rz-slotday[data-day="19"],
+  .rz .rz-slotcal:has(input[data-day="20"]:checked) .rz-slotday[data-day="20"] {
+    display: block;
+  }
+}
+@media (max-width: 560px) {
+  .rz .rz-slotcal {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+  .rz .rz-slotcal-col {
+    border-left: 0 !important;
+    padding-left: 0 !important;
+    border-top: 1px solid var(--line);
+    padding-top: 12px;
+  }
+}
+
+/* DEV-001 pass 10 (PASS3 C-PROF-1; Profile.dc.html 77-198): the profile's booking panel. The form is transparent to the
+   panel's column; the tabs are this profile's own addresses (links with the design's tab look); the lengths are
+   labels around hidden radios with the design's .on look once chosen; a single offered type shows as chosen. */
+.rz .rz-book {
+  display: contents;
+}
+.rz .rz-book-tabs a {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 42px;
+  padding: 0 14px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--muted);
+  text-decoration: none;
+}
+.rz .rz-book-tabs a:hover {
+  color: var(--ink);
+}
+.rz .rz-book-tabs a.on {
+  color: var(--ink);
+  font-weight: 600;
+}
+.rz .rz-book-tabs a.on::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ink);
+}
+.rz .rz-book .dopt {
+  cursor: pointer;
+}
+.rz .rz-book .dopt:has(input:checked) {
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  background: var(--page);
+}
+.rz .rz-book .dopt:has(input:checked) .dl {
+  color: var(--ink-2);
+}
+.rz .rz-book .dopt:has(input:checked) .rd {
+  background: var(--ink);
+  box-shadow: none;
+}
+.rz .rz-book .dopt:has(input:checked) .rd svg {
+  opacity: 1;
+}
+.rz .rz-book .dopt:has(input:focus-visible) {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.rz .rz-book-type {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 10px;
+  background: var(--page);
+  box-shadow: inset 0 0 0 1.5px var(--ink);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.rz .rz-book-type .rdo {
+  box-shadow: inset 0 0 0 5px var(--ink);
+}
+.rz .rz-book-types {
+  grid-column: 1 / -1;
+}
+
+/* DEV-001 pass 10 (PASS3 N-C5): Join (or the disabled Join with when it opens) under an upcoming consultation row,
+   in the design's expansion inset. */
+.cx .rz-cx-join {
+  padding-top: 0;
+  padding-bottom: 14px;
+}
+.cx .rz-cx-join .cx-xacts {
+  align-items: center;
+}

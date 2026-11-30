@@ -9,21 +9,41 @@
 // The previous state comes back from the browser and is never read. Nothing
 // the caller sends chooses an identity, User, profile, stage, verification
 // status, or decision. After a saved change the page is read afresh.
+// MVP-001 S2: each action first asks the step-up gate; a session that is not
+// stepped up gets one fixed refusal, and nothing is handed to the use case.
+// DEV-001 pass 5 (Feature 4): and the profile photo's upload and removal,
+// through the photo use cases (the database decides again for the session's
+// own profile).
 
 import { revalidatePath } from "next/cache";
 
 import {
-  changePracticeAreaRequest,
-  requestPracticeArea,
+  removeAttorneyPhoto,
+  uploadAttorneyPhoto,
+  type AttorneyPhotoActionState,
+} from "../../../src/application/attorney-photo.ts";
+
+import {
   saveInsuranceClaim,
   saveLicenseClaim,
   saveProfileDetails,
   submitApplicationForReview,
   type ProfessionalActionState,
 } from "../../../src/application/attorney-professional.ts";
+import { ATTORNEY_PHOTO_SOURCES } from "../../../src/infrastructure/professional/attorney-photo-adapter.ts";
 import { ATTORNEY_PROFESSIONAL_SOURCES } from "../../../src/infrastructure/professional/attorney-professional-adapter.ts";
+import { stepUpRefusal } from "../../account/gate.ts";
 
-function refreshed(state: ProfessionalActionState): ProfessionalActionState {
+async function gated<
+  State extends ProfessionalActionState | AttorneyPhotoActionState,
+>(
+  operation: () => Promise<State>,
+): Promise<State | NonNullable<Awaited<ReturnType<typeof stepUpRefusal>>>> {
+  const refusal = await stepUpRefusal("attorney");
+  if (refusal !== null) {
+    return refusal;
+  }
+  const state = await operation();
   if (state.status === "saved") {
     revalidatePath("/attorney/professional");
     revalidatePath("/attorney");
@@ -35,8 +55,8 @@ export async function saveDetails(
   _previous: ProfessionalActionState,
   formData: FormData,
 ): Promise<ProfessionalActionState> {
-  return refreshed(
-    await saveProfileDetails(ATTORNEY_PROFESSIONAL_SOURCES, formData),
+  return gated(() =>
+    saveProfileDetails(ATTORNEY_PROFESSIONAL_SOURCES, formData),
   );
 }
 
@@ -44,35 +64,15 @@ export async function saveLicense(
   _previous: ProfessionalActionState,
   formData: FormData,
 ): Promise<ProfessionalActionState> {
-  return refreshed(
-    await saveLicenseClaim(ATTORNEY_PROFESSIONAL_SOURCES, formData),
-  );
+  return gated(() => saveLicenseClaim(ATTORNEY_PROFESSIONAL_SOURCES, formData));
 }
 
 export async function saveInsurance(
   _previous: ProfessionalActionState,
   formData: FormData,
 ): Promise<ProfessionalActionState> {
-  return refreshed(
-    await saveInsuranceClaim(ATTORNEY_PROFESSIONAL_SOURCES, formData),
-  );
-}
-
-export async function requestArea(
-  _previous: ProfessionalActionState,
-  formData: FormData,
-): Promise<ProfessionalActionState> {
-  return refreshed(
-    await requestPracticeArea(ATTORNEY_PROFESSIONAL_SOURCES, formData),
-  );
-}
-
-export async function changeAreaRequest(
-  _previous: ProfessionalActionState,
-  formData: FormData,
-): Promise<ProfessionalActionState> {
-  return refreshed(
-    await changePracticeAreaRequest(ATTORNEY_PROFESSIONAL_SOURCES, formData),
+  return gated(() =>
+    saveInsuranceClaim(ATTORNEY_PROFESSIONAL_SOURCES, formData),
   );
 }
 
@@ -80,7 +80,21 @@ export async function submitForReview(
   _previous: ProfessionalActionState,
   formData: FormData,
 ): Promise<ProfessionalActionState> {
-  return refreshed(
-    await submitApplicationForReview(ATTORNEY_PROFESSIONAL_SOURCES, formData),
+  return gated(() =>
+    submitApplicationForReview(ATTORNEY_PROFESSIONAL_SOURCES, formData),
   );
+}
+
+export async function uploadPhoto(
+  _previous: AttorneyPhotoActionState,
+  formData: FormData,
+): Promise<AttorneyPhotoActionState> {
+  return gated(() => uploadAttorneyPhoto(ATTORNEY_PHOTO_SOURCES, formData));
+}
+
+export async function removePhoto(
+  _previous: AttorneyPhotoActionState,
+  formData: FormData,
+): Promise<AttorneyPhotoActionState> {
+  return gated(() => removeAttorneyPhoto(ATTORNEY_PHOTO_SOURCES, formData));
 }

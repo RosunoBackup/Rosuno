@@ -43,33 +43,186 @@ const P5_MODULES = Object.freeze([
   "app/client/actions.ts",
   "app/client/forms.tsx",
   "app/client/page.tsx",
+  // DEV-001: the owner's UI/UX design lists the Intakes on the Legal matters
+  // page, which is held to every rule of the workspace page it took them from.
+  "app/client/intakes/page.tsx",
   "app/client/intakes/[intake]/forms.tsx",
   "app/client/intakes/[intake]/page.tsx",
 ]);
 
 test("1. the client routes are exactly the workspace, the Intake page, their forms and the server actions", () => {
+  // MVP-001 S6: plus exactly the request review page, the request page,
+  // their two forms and the request actions (MBS section 11), each server or
+  // client module as declared. MVP-001 S7: plus exactly the payment receipt
+  // page, a server page. MVP-001 S9: plus exactly the consultation page (a
+  // server page), its form (a client module) and the consultation action (a
+  // server action module). MVP-001 S10: plus exactly the notification center
+  // page (a server page), its acknowledgement form (a client module) and its
+  // action (a server action module). MVP-001 S11: plus exactly the
+  // consultation list (a server page), the reviews page and the reported
+  // problems page (server pages), each with its form (a client module) and
+  // its action (a server action module). MVP-001 S11 pass 2B: plus exactly
+  // the message inbox, the payment history, the privacy and data page and
+  // the profile and settings page, four read-only server pages (no form and
+  // no action). MVP-001 S11 PS-A6: plus exactly the privacy and data page's
+  // data request form (a client module) and action (a server action module).
+  // DEV-001: the owner's UI/UX design adds exactly the Legal matters page, a
+  // server page that lists the Intakes (no form or action of its own: it
+  // renders the existing start form), and the Account security page, a
+  // read-only server page (no form and no action). DEV-001 registration and
+  // routing: plus exactly the client area's layout, a server layout that
+  // draws the signed-in account strip above each page and decides nothing.
+  // DEV-001 pass 9 (PASS3 REC-5): plus exactly the documents page, a
+  // read-only server page (no form and no action).
   assert.deepEqual(filesIn("app/client/"), [
     "app/client/actions.ts",
+    "app/client/complaints/actions.ts",
+    "app/client/complaints/forms.tsx",
+    "app/client/complaints/page.tsx",
+    "app/client/consultations/[consultation]/forms.tsx",
+    "app/client/consultations/[consultation]/page.tsx",
+    "app/client/consultations/actions.ts",
+    "app/client/consultations/page.tsx",
+    "app/client/documents/page.tsx",
     "app/client/forms.tsx",
     "app/client/intakes/[intake]/forms.tsx",
     "app/client/intakes/[intake]/page.tsx",
+    "app/client/intakes/page.tsx",
+    "app/client/layout.tsx",
+    "app/client/messages/page.tsx",
+    "app/client/notifications/actions.ts",
+    "app/client/notifications/forms.tsx",
+    "app/client/notifications/page.tsx",
     "app/client/page.tsx",
+    "app/client/payments/[payment]/page.tsx",
+    "app/client/payments/page.tsx",
+    "app/client/privacy/actions.ts",
+    "app/client/privacy/forms.tsx",
+    "app/client/privacy/page.tsx",
+    "app/client/requests/[request]/forms.tsx",
+    "app/client/requests/[request]/page.tsx",
+    "app/client/requests/actions.ts",
+    "app/client/requests/new/forms.tsx",
+    "app/client/requests/new/page.tsx",
+    "app/client/reviews/actions.ts",
+    "app/client/reviews/forms.tsx",
+    "app/client/reviews/page.tsx",
+    "app/client/settings/page.tsx",
+    // DEV-001 pass 10: Account security's "Send reset link" form.
+    "app/client/settings/security/forms.tsx",
+    "app/client/settings/security/page.tsx",
   ]);
   assert.match(read("app/client/actions.ts"), /^"use server";\n/);
   for (const file of [
+    "app/client/complaints/actions.ts",
+    "app/client/reviews/actions.ts",
+    // MVP-001 S11 PS-A6.
+    "app/client/privacy/actions.ts",
+  ]) {
+    assert.match(read(file), /^"use server";\n/, file);
+  }
+  assert.match(read("app/client/requests/actions.ts"), /^"use server";\n/);
+  assert.match(read("app/client/consultations/actions.ts"), /^"use server";\n/);
+  assert.match(read("app/client/notifications/actions.ts"), /^"use server";\n/);
+  for (const file of [
+    "app/client/consultations/[consultation]/forms.tsx",
+    "app/client/notifications/forms.tsx",
     "app/client/forms.tsx",
     "app/client/intakes/[intake]/forms.tsx",
+    "app/client/requests/[request]/forms.tsx",
+    "app/client/requests/new/forms.tsx",
+    "app/client/complaints/forms.tsx",
+    "app/client/reviews/forms.tsx",
+    // MVP-001 S11 PS-A6.
+    "app/client/privacy/forms.tsx",
+    // DEV-001 pass 10.
+    "app/client/settings/security/forms.tsx",
   ]) {
     assert.match(read(file), /^"use client";\n/, file);
+  }
+  for (const file of [
+    "app/client/requests/[request]/page.tsx",
+    "app/client/requests/new/page.tsx",
+    "app/client/payments/[payment]/page.tsx",
+    "app/client/consultations/[consultation]/page.tsx",
+    "app/client/notifications/page.tsx",
+    "app/client/consultations/page.tsx",
+    "app/client/complaints/page.tsx",
+    "app/client/reviews/page.tsx",
+    "app/client/messages/page.tsx",
+    "app/client/payments/page.tsx",
+    "app/client/privacy/page.tsx",
+    "app/client/settings/page.tsx",
+    // DEV-001.
+    "app/client/intakes/page.tsx",
+    "app/client/settings/security/page.tsx",
+    // DEV-001 pass 9.
+    "app/client/documents/page.tsx",
+  ]) {
+    assert.doesNotMatch(read(file), /["']use (?:client|server)["']/, file);
   }
 });
 
 test("2. pages decide access on the server for every request through the client intake use cases and the production sources", () => {
-  const workspace = codeOf(read("app/client/page.tsx"));
+  // DEV-001: the owner's UI/UX design lists the Intakes, their paging and the
+  // start form on the Legal matters page, which keeps every pin the
+  // workspace page had.
+  const workspace = codeOf(read("app/client/intakes/page.tsx"));
   assert.match(workspace, /await connection\(\);/);
+  // MVP-001 D-3: the workspace shows one page of the client's own Intakes.
+  // The only request value it reads is the page query value, which it hands
+  // to the use case unread; the use case checks it on the server.
+  assert.match(workspace, /const \{ page \} = await searchParams;/);
   assert.match(
     workspace,
-    /await resolveClientWorkspace\(CLIENT_INTAKE_SOURCES\);/,
+    /await resolveClientWorkspace\(CLIENT_INTAKE_SOURCES, page\);/,
+  );
+  // DEV-001 (journey fixes): and an attorney selection to return to once a
+  // new legal matter is submitted, handed whole to the continuation check,
+  // which rebuilds it from checked values.
+  assert.ok(
+    workspace.includes(
+      "const continuation = intakeContinuationOf(await searchParams);",
+    ),
+  );
+  assert.equal(workspace.match(/\bsearchParams\b/g).length, 4);
+  assert.doesNotMatch(workspace, /\bheaders\s*\(|\bcookies\s*\(|\bparams\b/);
+  assert.ok(
+    workspace.indexOf("await connection();") <
+      workspace.indexOf("await resolveClientWorkspace("),
+  );
+  // DEV-001: the overview reads no request value at all, and decides access
+  // for every request through the client's own Consultation list (the S11
+  // use case, which re-verifies the client through the client intake
+  // sources before anything is read) and its production sources.
+  const overview = codeOf(read("app/client/page.tsx"));
+  assert.match(overview, /await connection\(\);/);
+  assert.match(
+    overview,
+    /const view = await resolveClientConsultations\(CLIENT_OUTCOME_SOURCES\);/,
+  );
+  assert.ok(
+    overview.indexOf("await connection();") <
+      overview.indexOf("await resolveClientConsultations("),
+  );
+  assert.doesNotMatch(
+    overview,
+    /\bsearchParams\b|\bheaders\s*\(|\bcookies\s*\(|\bparams\b/,
+  );
+  // DEV-001: the owner's UI/UX design's "Awaiting attorney response" adds
+  // exactly one read, after the Consultation list: the first page of the
+  // client's own open Requests, through the participant workspace sources
+  // (whose use case re-verifies the client through the same client intake
+  // sources before anything is read). Its query values are fixed: the page
+  // still reads no request value.
+  assert.match(
+    overview,
+    /const requests = await resolveClientRequests\(\s*CLIENT_WORKSPACE_SOURCES,\s*"open",\s*"1",\s*\);/,
+  );
+  assert.equal(overview.match(/resolveClientRequests\(/g).length, 1);
+  assert.ok(
+    overview.indexOf("await resolveClientConsultations(") <
+      overview.indexOf("await resolveClientRequests("),
   );
   const intake = codeOf(read("app/client/intakes/[intake]/page.tsx"));
   assert.match(intake, /await connection\(\);/);
@@ -83,9 +236,35 @@ test("2. pages decide access on the server for every request through the client 
     "saveIntakeRevision(CLIENT_INTAKE_SOURCES, formData)",
     "submitIntake(CLIENT_INTAKE_SOURCES, formData)",
     "closeIntake(CLIENT_INTAKE_SOURCES, formData)",
+    // MVP-001 S3: the voice memo upload and playback use cases, with their
+    // own production sources.
+    "uploadVoiceMemo(VOICE_MEMO_SOURCES, formData)",
+    "voiceMemoPlayback(VOICE_MEMO_SOURCES, formData)",
+    // MVP-001 S3 part 2: the suggestion request with its own production
+    // sources, and the decision and change use cases with the client
+    // intake sources.
+    "requestIntakeSuggestions( INTAKE_SUGGESTION_SOURCES, formData, )",
+    "decideSuggestion(CLIENT_INTAKE_SOURCES, formData)",
+    "requestIntakeChange(CLIENT_INTAKE_SOURCES, formData)",
   ]) {
     assert.ok(actions.replace(/\s+/g, " ").includes(call), call);
   }
+  // MVP-001 S3: the Intake page decides the voice memo section on the server
+  // for the same route segment, after the Intake itself is ready, and only
+  // the use case reads it.
+  assert.match(
+    intake,
+    /const memo = await resolveVoiceMemo\(VOICE_MEMO_SOURCES, intake\);/,
+  );
+  assert.equal(intake.match(/resolveVoiceMemo\(/g).length, 1);
+  assert.ok(
+    intake.indexOf('if (view.status === "ready") {') <
+      intake.indexOf("await resolveVoiceMemo("),
+  );
+  // MVP-001 S3 part 2: exactly three more actions (the suggestion request,
+  // the suggestion decision, and the post-submission change request).
+  assert.equal(actions.match(/export async function \w+\(/g).length, 9);
+  assert.equal(actions.match(/INTAKE_SUGGESTION_SOURCES/g).length, 2);
 });
 
 test("3. no client intake module reaches a privileged credential, client or provisioning module", () => {
@@ -104,6 +283,9 @@ test("3. no client intake module reaches a privileged credential, client or prov
       file,
     );
   }
+  // MVP-001 D-8 adds only the dependency-free logger and its request-scoped
+  // correlation reader, which record a failed call's name, kind, error code
+  // and HTTP status and nothing the call carried or answered.
   assert.deepEqual(
     importsOf(read("src/infrastructure/client/client-intake-adapter.ts")),
     [
@@ -111,6 +293,8 @@ test("3. no client intake module reaches a privileged credential, client or prov
       "../../application/professional-identity.ts",
       "../identity/client-principal-source.ts",
       "../identity/server-session-source.ts",
+      "../observability/log.ts",
+      "../observability/request-log.ts",
       "../professional/professional-request-client.ts",
     ],
   );

@@ -112,11 +112,27 @@ function form(entries) {
   return data;
 }
 
+// DEV-001: the sign-up form's own fields beyond the credentials (the owner's
+// UI/UX design, Auth sign-up): the first and last names, which make the
+// account's display name, and the required Terms and Privacy acknowledgment.
+// The registration path hint is absent here, so it is the default client
+// path; tests/dev-001-workspace-routing.test.mjs covers these fields and
+// the hint.
+const FIRST_NAME = "Synthetic";
+const LAST_NAME = "Applicant";
+const DISPLAY_NAME = `${FIRST_NAME} ${LAST_NAME}`;
+const DETAILS = Object.freeze([
+  ["first_name", FIRST_NAME],
+  ["last_name", LAST_NAME],
+  ["agreement", "accepted"],
+]);
+
 const validForm = (extra = []) =>
   form([
     ["email", EMAIL],
     ["password", PHRASE],
     ["confirm_password", PHRASE],
+    ...DETAILS,
     ...extra,
   ]);
 
@@ -125,6 +141,7 @@ const formFor = (phrase, confirmation = phrase) =>
     ["email", EMAIL],
     ["password", phrase],
     ["confirm_password", confirmation],
+    ...DETAILS,
   ]);
 
 function assertNothingLeaks(value, secrets = [PHRASE, EMAIL, LINK_HASH]) {
@@ -149,6 +166,7 @@ function syntheticBackend({ maxPasswordBytes = Infinity } = {}) {
   const accounts = new Map();
   const users = [];
   const profiles = [];
+  const displayNames = new Map();
   let sequence = 0;
   const rows = (list) => ({
     kind: "rows",
@@ -185,8 +203,10 @@ function syntheticBackend({ maxPasswordBytes = Infinity } = {}) {
       calls.push(["usersOf", accountId]);
       return rows(users.filter((user) => user.auth_user_id === accountId));
     },
-    insertPendingUser: async (accountId) => {
-      calls.push(["insertPendingUser", accountId]);
+    // DEV-001: the insert also records the display name; like the real
+    // provisioning it answers only the User columns it selects.
+    insertPendingUser: async (accountId, ...rest) => {
+      calls.push(["insertPendingUser", accountId, ...rest]);
       if (users.some((user) => user.auth_user_id === accountId)) {
         return { kind: "unreadable" };
       }
@@ -197,6 +217,7 @@ function syntheticBackend({ maxPasswordBytes = Infinity } = {}) {
         account_state: "pending_verification",
       };
       users.push(user);
+      displayNames.set(user.id, rest[0]);
       return rows([user]);
     },
     clientProfilesOf: async (userId) => {
@@ -238,6 +259,7 @@ function syntheticBackend({ maxPasswordBytes = Infinity } = {}) {
     accounts,
     users,
     profiles,
+    displayNames,
     provisioning,
     dispatch,
     names: () => calls.map((call) => call[0]),
@@ -370,11 +392,14 @@ test("1. a valid registration creates one unconfirmed account, its pending pair,
   const [accountId] = backend.accounts.keys();
   const [user] = backend.users;
   const [profile] = backend.profiles;
+  // DEV-001: account creation also carries the registration path hint (the
+  // default client path here), and the pending User insert the display name
+  // the form's first and last names make.
   assert.deepEqual(backend.calls, [
-    ["createAccount", { email: EMAIL, password: PHRASE }],
+    ["createAccount", { email: EMAIL, password: PHRASE }, "client"],
     ["readAccount", accountId],
     ["usersOf", accountId],
-    ["insertPendingUser", accountId],
+    ["insertPendingUser", accountId, DISPLAY_NAME],
     ["usersOf", accountId],
     ["insertClientProfile", user.id],
     ["clientProfilesOf", user.id],
@@ -389,12 +414,14 @@ test("1. a valid registration creates one unconfirmed account, its pending pair,
   // The gate saw only the address, before anything else ran.
   assert.deepEqual(gate.asked, [[{ email: EMAIL }]]);
   // The pair is pending and unconfirmed: nothing is activated before email
-  // verification, and no display name is invented.
+  // verification, and no display name is invented (DEV-001: the display name
+  // is exactly the one the form's names make).
   assert.deepEqual(user, {
     id: user.id,
     auth_user_id: accountId,
     account_state: "pending_verification",
   });
+  assert.equal(backend.displayNames.get(user.id), DISPLAY_NAME);
   assert.deepEqual(profile, { id: profile.id, user_id: user.id });
   assert.equal(backend.accounts.get(accountId).emailConfirmedAt, undefined);
   assertExactly(INITIAL_REGISTRATION_STATE, { status: "idle" });
@@ -421,9 +448,12 @@ test("2. only email, password, and confirm_password are read; caller-supplied id
     await registerClientAccount(sources, validForm(foreign)),
     SUBMITTED,
   );
+  // DEV-001: no foreign field (a role, a context of "attorney", metadata)
+  // moves the registration path hint off the default client path.
   assert.deepEqual(backend.calls[0], [
     "createAccount",
     { email: EMAIL, password: PHRASE },
+    "client",
   ]);
   assert.equal(backend.users.length, 1);
   assert.equal(backend.users[0].auth_user_id, [...backend.accounts.keys()][0]);
@@ -520,7 +550,14 @@ test("3. missing, repeated, or non-text fields are refused before the gate or an
     const { sources, gate, built } = sourcesOver(backend);
     const state = await registerClientAccount(sources, payload);
     assert.equal(state.status, "invalid");
-    assert.deepEqual(Object.keys(state.fieldErrors), fields);
+    // DEV-001: none of these payloads carries the sign-up form's own fields,
+    // so their messages follow the credentials' ones, in the form's order.
+    assert.deepEqual(Object.keys(state.fieldErrors), [
+      ...fields,
+      "first_name",
+      "last_name",
+      "agreement",
+    ]);
     assertFrozenData(state);
     assertNothingLeaks(state);
     assert.deepEqual(backend.calls, []);
@@ -882,6 +919,8 @@ test("10. a refused, duplicate, unknown, or thrown Admin creation stops at once,
       ["email", EMAIL.toUpperCase()],
       ["password", "another synthetic phrase"],
       ["confirm_password", "another synthetic phrase"],
+      // DEV-001: the sign-up form's required fields.
+      ...DETAILS,
     ]),
   );
   assert.equal(second, first);
@@ -1033,8 +1072,8 @@ test("13. a failed or unproven User insert stops: no profile, no email, no repai
   ];
   for (const insert of inserts) {
     const backend = syntheticBackend();
-    backend.provisioning.insertPendingUser = async (accountId) => {
-      backend.calls.push(["insertPendingUser", accountId]);
+    backend.provisioning.insertPendingUser = async (accountId, ...rest) => {
+      backend.calls.push(["insertPendingUser", accountId, ...rest]);
       return insert(accountId);
     };
     const { sources } = sourcesOver(backend);
@@ -1152,6 +1191,8 @@ test("15. exactly one confirmation email is requested, for the provider's addres
         ["email", "Applicant@Synthetic.Invalid"],
         ["password", PHRASE],
         ["confirm_password", PHRASE],
+        // DEV-001: the sign-up form's required fields.
+        ...DETAILS,
       ]),
     );
     assertExactly(state, SUBMITTED);
@@ -1182,9 +1223,11 @@ test("16. the provider's actual password maximum applies, counted in its own uni
         await registerClientAccount(sources, formFor(phrase)),
         SUBMITTED,
       );
+      // DEV-001: with the registration path hint (the default client path).
       assert.deepEqual(backend.calls[0], [
         "createAccount",
         { email: EMAIL, password: phrase },
+        "client",
       ]);
       assert.equal(backend.accounts.size, fits ? 1 : 0);
       assert.equal(backend.names().includes("requestSignupConfirmation"), fits);
@@ -1850,6 +1893,7 @@ test("27. through the installed client, Admin creation sends exactly the email, 
   );
   const created = await provisioning.createAccount(
     Object.freeze({ email: EMAIL, password: PHRASE }),
+    "client",
   );
   assert.deepEqual(created, {
     kind: "created",
@@ -1858,10 +1902,24 @@ test("27. through the installed client, Admin creation sends exactly the email, 
   const [request] = api.requests;
   assert.equal(request.method, "POST");
   assert.equal(request.url.href, `${PROJECT_URL}/auth/v1/admin/users`);
+  // DEV-001: the registration path hint travels only as the account's user
+  // metadata, under its one fixed key; it is never app metadata, a role or
+  // a confirmation override.
   assert.deepEqual(JSON.parse(request.body), {
     email: EMAIL,
     password: PHRASE,
     email_confirm: false,
+    user_metadata: { rosuno_registration_path: "client" },
+  });
+  await provisioning.createAccount(
+    Object.freeze({ email: EMAIL, password: PHRASE }),
+    "attorney",
+  );
+  assert.deepEqual(JSON.parse(api.requests.at(-1).body), {
+    email: EMAIL,
+    password: PHRASE,
+    email_confirm: false,
+    user_metadata: { rosuno_registration_path: "attorney" },
   });
   assert.equal(request.headers.get("authorization"), `Bearer ${ADMIN}`);
   assert.equal(request.headers.get("apikey"), ADMIN);
@@ -1908,7 +1966,7 @@ test("28. through the installed client, the User and profile operations use only
     kind: "rows",
     rows: [],
   });
-  assert.deepEqual(await provisioning.insertPendingUser(accountId), {
+  assert.deepEqual(await provisioning.insertPendingUser(accountId, "A B"), {
     kind: "rows",
     rows: [
       {
@@ -1951,7 +2009,12 @@ test("28. through the installed client, the User and profile operations use only
       "POST",
       "/rest/v1/users",
       { select: "id,auth_user_id,account_state" },
-      { auth_user_id: accountId, account_state: "pending_verification" },
+      // DEV-001: with the display name the sign-up form's names make.
+      {
+        auth_user_id: accountId,
+        display_name: "A B",
+        account_state: "pending_verification",
+      },
     ],
     [
       "GET",
@@ -1990,7 +2053,7 @@ test("28. through the installed client, the User and profile operations use only
     409,
     { code: "23505", message: DETAIL },
   ];
-  assert.deepEqual(await provisioning.insertPendingUser(accountId), {
+  assert.deepEqual(await provisioning.insertPendingUser(accountId, "A B"), {
     kind: "unreadable",
   });
 });
@@ -2045,7 +2108,8 @@ async function withOrigin(value, run) {
 
 function assertProtected(response) {
   assert.equal(response.headers.get("cache-control"), "no-store, max-age=0");
-  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  // MVP-001 S1: strict-origin (origin-only Referer, real Origin on POST).
+  assert.equal(response.headers.get("referrer-policy"), "strict-origin");
   assert.equal(
     response.headers.get("x-robots-tag"),
     "noindex, nofollow, noarchive",
@@ -2074,7 +2138,11 @@ async function pageOf(response) {
     html,
     /<meta name="robots" content="noindex, nofollow, noarchive">/,
   );
-  assert.match(html, /<meta name="referrer" content="no-referrer">/);
+  assert.match(html, /<meta name="referrer" content="strict-origin">/);
+  assert.doesNotMatch(
+    html,
+    /no-referrer|unsafe-url|same-origin|origin-when-cross-origin/,
+  );
   return html;
 }
 
@@ -2244,6 +2312,123 @@ test("32. POST requires the configured origin, a same-origin form, and exactly t
   });
 });
 
+test("32a. MVP-001 S1: behind a proxy, the internal listener target is accepted only with the browser's exact configured Origin from a same-origin form; lookalike targets stay refused", async () => {
+  const valid = `token_hash=${LINK_HASH}&type=email`;
+  // `next start` reports its own loopback listener as the request URL,
+  // whatever public host the browser used. P2-926: bound to the unspecified
+  // address (Replit's `next start --hostname 0.0.0.0`), it reports
+  // 0.0.0.0:<port> as the host, with the forwarded protocol's scheme (https
+  // behind Replit's edge). Those forms are accepted on the same terms
+  // (http://0.0.0.0:3000 was formerly listed below as a lookalike); every
+  // internal-target assertion applies to them.
+  const internal = [
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+    "http://[::1]:3000",
+    "http://localhost",
+    "http://0.0.0.0:3000",
+    "http://0.0.0.0",
+    "https://0.0.0.0:3000",
+    "https://0.0.0.0",
+  ];
+  // `http://00.0.0.0:3000` is not listed: Request normalizes it to
+  // http://0.0.0.0:3000 before the route receives it.
+  const lookalikes = [
+    "https://localhost:3000",
+    "http://localhost.synthetic.invalid:3000",
+    "http://127.0.0.2:3000",
+    "http://10.0.0.5:3000",
+    "https://other.synthetic.invalid",
+    "http://0.0.0.0.synthetic.invalid:3000",
+    "http://0.0.0.1:3000",
+    "https://0.0.0.1:3000",
+  ];
+  const post = (target, headers = {}) =>
+    new Request(`${target}/auth/confirm`, {
+      method: "POST",
+      headers: {
+        origin: ORIGIN,
+        "content-type": "application/x-www-form-urlencoded",
+        "sec-fetch-site": "same-origin",
+        ...headers,
+      },
+      body: valid,
+    });
+  await withOrigin(ORIGIN, async () => {
+    const direct = await confirmRoute.POST(confirmPost(valid));
+    for (const target of internal) {
+      // GET renders the same confirmation form as a direct request.
+      const page = confirmRoute.GET(
+        new Request(
+          `${target}/auth/confirm?token_hash=${LINK_HASH}&type=email`,
+        ),
+      );
+      assert.equal(page.status, 200, target);
+      assert.equal((await pageOf(page)).split(LINK_HASH).length, 2, target);
+      // POST passes the origin checks exactly as a direct request does.
+      const proxied = await confirmRoute.POST(post(target));
+      assert.equal(proxied.status, direct.status, target);
+      // The browser Origin and Sec-Fetch-Site checks still apply in full.
+      for (const headers of [
+        { origin: "https://elsewhere.synthetic.invalid" },
+        { origin: target },
+        { origin: "null" },
+        { origin: `${ORIGIN}/` },
+        { "sec-fetch-site": "cross-site" },
+        { "sec-fetch-site": "same-site" },
+      ]) {
+        const response = await confirmRoute.POST(post(target, headers));
+        assert.equal(
+          response.status,
+          403,
+          `${target} ${JSON.stringify(headers)}`,
+        );
+        assert.equal((await pageOf(response)).includes(LINK_HASH), false);
+      }
+      const missingOrigin = new Request(`${target}/auth/confirm`, {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body: valid,
+      });
+      assert.equal((await confirmRoute.POST(missingOrigin)).status, 403);
+    }
+    for (const target of lookalikes) {
+      const page = confirmRoute.GET(
+        new Request(
+          `${target}/auth/confirm?token_hash=${LINK_HASH}&type=email`,
+        ),
+      );
+      assert.equal(page.status, 503, target);
+      assert.equal((await pageOf(page)).includes(LINK_HASH), false);
+      const response = await confirmRoute.POST(post(target));
+      assert.equal(response.status, 403, target);
+    }
+  });
+  // An unconfigured origin is still unavailable, even on the listener.
+  await withOrigin(undefined, async () => {
+    for (const listener of [
+      "http://localhost:3000",
+      "http://0.0.0.0:3000",
+      "https://0.0.0.0:3000",
+    ]) {
+      assert.equal(
+        confirmRoute.GET(
+          new Request(
+            `${listener}/auth/confirm?token_hash=${LINK_HASH}&type=email`,
+          ),
+        ).status,
+        503,
+        listener,
+      );
+      assert.equal(
+        (await confirmRoute.POST(post(listener))).status,
+        503,
+        listener,
+      );
+    }
+  });
+});
+
 test("33. a well-formed POST without a bound provider and project fails closed: no redirect, no cookie, no token echo", async () => {
   await withOrigin(ORIGIN, async () => {
     for (const body of [
@@ -2281,12 +2466,13 @@ test("34. the route handler is web-standard, fixed-destination, and verifies a t
   );
   assert.match(code, /^export const dynamic = "force-dynamic";$/m);
   // The only destinations are the two fixed first-party paths, built on the
-  // configured origin.
+  // configured origin. DEV-001: a confirmed account goes to the fixed
+  // workspace route (the centralized routing module), not the home page.
   assert.deepEqual(
     [...code.matchAll(/redirectTo\("([^"]*)", origin\)/g)].map(
       (match) => match[1],
     ),
-    ["/", "/sign-in"],
+    ["/workspace", "/sign-in"],
   );
   assert.match(code, /location: new URL\(path, origin\)\.href/);
   // The configured origin is the only authority; Host and forwarding headers
@@ -2326,11 +2512,13 @@ test("34. the route handler is web-standard, fixed-destination, and verifies a t
   );
 });
 
-// P2-007 (Revision 5): the action imports exactly the original registration
-// boundary, the server-only abuse-control adapter, and the privileged module
-// for its unchanged port builders and narrow quota capability. No request
-// transport such as next/headers is imported: no ingress contract is
-// verified, so nothing is read from the request as a client address.
+// P2-007 (Revision 5), P2-923: the action imports exactly the original
+// registration boundary, the server-only abuse-control adapter, the
+// privileged module for its unchanged port builders and narrow quota
+// capability, and (P2-923, owner DECISION C) the server-only trusted
+// ingress, the one source of a client address. The action itself still
+// imports no request transport such as next/headers and reads no header,
+// forwarding header, socket, or literal address.
 function assertRegistrationActionContract(source) {
   const code = codeOf(source);
   assert.match(source, /^"use server";\n/);
@@ -2338,23 +2526,27 @@ function assertRegistrationActionContract(source) {
     "../../src/application/client-registration.ts",
     "../../src/infrastructure/identity/registration-abuse-control.ts",
     "../../src/infrastructure/identity/registration-provisioning.ts",
+    "../../src/infrastructure/identity/trusted-ingress.ts",
   ]);
   assert.match(
     code,
-    /^import \{\n {2}registerClientAccount,\n {2}type RegistrationState,\n\} from "\.\.\/\.\.\/src\/application\/client-registration\.ts";\nimport \{\n {2}NO_TRUSTED_CLIENT_ADDRESS,\n {2}createRegistrationAbuseControl,\n\} from "\.\.\/\.\.\/src\/infrastructure\/identity\/registration-abuse-control\.ts";\nimport \{\n {2}createConfirmationDispatch,\n {2}createRegistrationProvisioning,\n {2}decideQuotaRpc,\n\} from "\.\.\/\.\.\/src\/infrastructure\/identity\/registration-provisioning\.ts";$/m,
+    /^import \{\n {2}registerClientAccount,\n {2}type RegistrationState,\n\} from "\.\.\/\.\.\/src\/application\/client-registration\.ts";\nimport \{ createRegistrationAbuseControl \} from "\.\.\/\.\.\/src\/infrastructure\/identity\/registration-abuse-control\.ts";\nimport \{\n {2}createConfirmationDispatch,\n {2}createRegistrationProvisioning,\n {2}decideQuotaRpc,\n\} from "\.\.\/\.\.\/src\/infrastructure\/identity\/registration-provisioning\.ts";\nimport \{ trustedClientAddress \} from "\.\.\/\.\.\/src\/infrastructure\/identity\/trusted-ingress\.ts";$/m,
   );
   assert.deepEqual(
     [...code.matchAll(/\bexport\b[^\n]*/g)].map((match) => match[0]),
     ["export async function register("],
   );
-  // A new abuse control is built inside each call, with no trusted client
-  // address and only the narrow quota capability; the other ports and the
-  // form pass through unchanged.
+  // A new abuse control is built inside each call, with the address the
+  // trusted ingress establishes for that request (or none) and only the
+  // narrow quota capability; the other ports and the form pass through
+  // unchanged.
   assert.match(
     code,
-    /\nexport async function register\(\n {2}_previous: RegistrationState,\n {2}formData: FormData,\n\): Promise<RegistrationState> \{\n {2}return registerClientAccount\(\n {4}\{\n {6}abuseControl: createRegistrationAbuseControl\(\{\n {8}trustedClientAddress: NO_TRUSTED_CLIENT_ADDRESS,\n {8}decideQuota: decideQuotaRpc,\n {6}\}\),\n {6}provisioning: \(\) => createRegistrationProvisioning\(\),\n {6}dispatch: \(\) => createConfirmationDispatch\(\),\n {4}\},\n {4}formData,\n {2}\);\n\}\n$/,
+    /\nexport async function register\(\n {2}_previous: RegistrationState,\n {2}formData: FormData,\n\): Promise<RegistrationState> \{\n {2}return registerClientAccount\(\n {4}\{\n {6}abuseControl: createRegistrationAbuseControl\(\{\n {8}trustedClientAddress: await trustedClientAddress\(\),\n {8}decideQuota: decideQuotaRpc,\n {6}\}\),\n {6}provisioning: \(\) => createRegistrationProvisioning\(\),\n {6}dispatch: \(\) => createConfirmationDispatch\(\),\n {4}\},\n {4}formData,\n {2}\);\n\}\n$/,
   );
   assert.equal(code.match(/\bcreateRegistrationAbuseControl\(/g).length, 1);
+  assert.equal(code.match(/\btrustedClientAddress\(/g).length, 1);
+  assert.equal(code.match(/\bawait\b/g).length, 1);
   assert.equal(code.match(/\b_previous\b/g).length, 1);
   assert.equal(code.match(/\bformData\b/g).length, 2);
   assert.doesNotMatch(
@@ -2367,14 +2559,21 @@ function assertRegistrationActionContract(source) {
     code,
     /forwarded|x-real-ip|connecting-ip|client-ip|remoteAddress|socket|\brequest\b|\bip\b|\d+\.\d+\.\d+\.\d+|::/i,
   );
+  // P2-923: no header API and no other address source, the default-deny
+  // constant included, appears in the action.
+  assert.doesNotMatch(
+    code,
+    /next\/headers|headers\(\)|trustedClientAddressOf|NO_TRUSTED_CLIENT_ADDRESS|NO_TRUSTED_ABUSE_CONTROL/,
+  );
 }
 
-test("35. the sign-up server action is POST-only, default-deny, and hands the form to the application boundary unread", async () => {
+test("35. the sign-up server action is POST-only, takes its client address only from the trusted ingress (none otherwise), and hands the form to the application boundary unread", async () => {
   const source = read("app/sign-up/actions.ts");
   assertRegistrationActionContract(source);
   // Representative forbidden variants fail the same contract.
   const wiring =
-    "abuseControl: createRegistrationAbuseControl({\n        trustedClientAddress: NO_TRUSTED_CLIENT_ADDRESS,\n        decideQuota: decideQuotaRpc,\n      }),";
+    "abuseControl: createRegistrationAbuseControl({\n        trustedClientAddress: await trustedClientAddress(),\n        decideQuota: decideQuotaRpc,\n      }),";
+  const address = "trustedClientAddress: await trustedClientAddress(),";
   assert.ok(source.includes(wiring));
   const forbidden = {
     "allow fallback": source.replace(
@@ -2391,19 +2590,47 @@ test("35. the sign-up server action is POST-only, default-deny, and hands the fo
         '"use server";\nimport { headers } from "next/headers";\n',
       )
       .replace(
-        "trustedClientAddress: NO_TRUSTED_CLIENT_ADDRESS,",
+        address,
         'trustedClientAddress: (await headers()).get("x-forwarded-for"),',
       ),
     "literal address": source.replace(
-      "trustedClientAddress: NO_TRUSTED_CLIENT_ADDRESS,",
+      address,
       'trustedClientAddress: "192.0.2.10",',
     ),
     "shared module-level control": source
       .replace(
         "// The previous state",
-        "const shared = createRegistrationAbuseControl({\n  trustedClientAddress: NO_TRUSTED_CLIENT_ADDRESS,\n  decideQuota: decideQuotaRpc,\n});\n\n// The previous state",
+        "const shared = createRegistrationAbuseControl({\n  trustedClientAddress: await trustedClientAddress(),\n  decideQuota: decideQuotaRpc,\n});\n\n// The previous state",
       )
       .replace(wiring, "abuseControl: shared,"),
+    // P2-923: every way around the trusted ingress fails the same contract.
+    "trusted ingress parser on a raw header": source
+      .replace(
+        '"use server";\n',
+        '"use server";\nimport { headers } from "next/headers";\n',
+      )
+      .replace(
+        address,
+        'trustedClientAddress: trustedClientAddressOf(\n          (await headers()).get("x-forwarded-for"),\n        ),',
+      ),
+    "another header as address": source.replace(
+      address,
+      'trustedClientAddress: (await import("next/headers")).headers().get("x-real-ip"),',
+    ),
+    "address from the form": source.replace(
+      address,
+      'trustedClientAddress: String(formData.get("client")),',
+    ),
+    "address cached at module level": source
+      .replace(
+        "// The previous state",
+        "const cached = await trustedClientAddress();\n\n// The previous state",
+      )
+      .replace(address, "trustedClientAddress: cached,"),
+    "ingress dropped for default-deny constant": source.replace(
+      address,
+      "trustedClientAddress: null,",
+    ),
     "form field read": source.replace(
       "    formData,\n  );",
       '    formData,\n  ).then((state) => (formData.get("email"), state));',
@@ -2424,8 +2651,9 @@ test("35. the sign-up server action is POST-only, default-deny, and hands the fo
     );
   }
   // With every runtime input bound and the quota configured, the action still
-  // refuses a valid form before any quota, Admin, or database request: no
-  // client address is trusted. All values are synthetic and restored.
+  // refuses a valid form before any quota, Admin, or database request when the
+  // trusted ingress establishes no address (here, outside any request). All
+  // values are synthetic and restored.
   const key = Buffer.alloc(32, 0x5a).toString("base64");
   const configured = {
     ...boundEnvironment(),
@@ -2472,11 +2700,15 @@ test("36. the sign-up page is an accessible design-system form with show and hid
     "../../src/application/client-registration.ts",
     "../../src/application/form-operation.ts",
     "../../src/presentation/design-system.tsx",
+    "../../src/presentation/auth-frame.tsx",
+    "../../src/presentation/form-entries.ts",
     "./actions.ts",
   ]);
+  // DEV-001: the page also imports the sign-up form's fixed field names and
+  // values from the registration boundary.
   assert.match(
     code,
-    /import \{ INITIAL_REGISTRATION_STATE \} from "\.\.\/\.\.\/src\/application\/client-registration\.ts";/,
+    /import \{\n {2}AGREEMENT_FIELD,\n {2}AGREEMENT_VALUE,\n {2}INITIAL_REGISTRATION_STATE,\n {2}REGISTRATION_PATH_FIELD,\n\} from "\.\.\/\.\.\/src\/application\/client-registration\.ts";/,
   );
   assert.match(
     code,
@@ -2485,10 +2717,30 @@ test("36. the sign-up page is an accessible design-system form with show and hid
   // One semantic form submitted through the server action; nothing blocks
   // paste, autofill, or password managers, and no value is held.
   assert.equal(code.match(/<form\b[^>]*>/g).length, 1);
-  assert.match(code, /<form action=\{formAction\}>/);
+  // MVP-001 D-2: the one form also keeps the typed email address when React
+  // resets it after a submission; neither password is named, so both are
+  // cleared. That exact handler is the one reset handler admitted, and
+  // everything below is still refused in the rest of the page. DEV-001: the
+  // names and the acknowledgment are kept too (plain, non-secret fields).
+  const keptForm =
+    '<form action={formAction} onReset={keepEntries([ "first_name", "last_name", "email", AGREEMENT_FIELD, ])} >';
+  const flat = code.replace(/\s+/g, " ");
+  assert.equal(flat.split(keptForm).length, 2);
+  assert.equal(code.match(/\bonReset\b/g).length, 1);
   assert.doesNotMatch(
     code,
-    /\bmethod=|\bonSubmit\b|\bonPaste\b|\bonCopy\b|\bonCut\b|preventDefault|\bfetch\s*\(|localStorage|sessionStorage|document\.cookie|indexedDB|useEffect|\bdefaultValue\b|\bvalue=|dangerouslySetInnerHTML|maxLength|minLength|pattern=/,
+    /\bmethod=|\bonSubmit\b|\bonPaste\b|\bonCopy\b|\bonCut\b|preventDefault|\bfetch\s*\(|localStorage|sessionStorage|document\.cookie|indexedDB|useEffect|\bdefaultValue\b|dangerouslySetInnerHTML|maxLength|minLength|pattern=/,
+  );
+  // DEV-001: the only values written are the two fixed ones: the attorney
+  // entry's hidden registration path and the acknowledgment's checked value.
+  assert.deepEqual(
+    [...code.matchAll(/\bvalue=(\{[^}]*\}|"[^"]*")/g)].map((m) => m[1]),
+    ['"attorney"', "{AGREEMENT_VALUE}"],
+  );
+  assert.ok(
+    flat.includes(
+      '{attorneyPath ? ( <input type="hidden" name={REGISTRATION_PATH_FIELD} value="attorney" /> ) : null}',
+    ),
   );
   // Labelled controls with the email, password, and confirm_password names,
   // matching autocomplete tokens, and the fixed policy hint.
@@ -2496,30 +2748,60 @@ test("36. the sign-up page is an accessible design-system form with show and hid
     code,
     /<TextField\n\s+id="sign-up-email"\n\s+name="email"\n\s+label="Email address"\n\s+type="email"\n\s+autoComplete="email"\n\s+autoCapitalize="none"\n\s+spellCheck=\{false\}\n\s+required\n\s+errors=\{fieldErrors\.email\}\n\s+\/>/,
   );
+  // DEV-001 pass 7 (PASS6-SPEC §4 row 29): each password's show and hide
+  // control sits beside its label (pinned below).
   assert.match(
     code,
-    /<TextField\n\s+id="sign-up-password"\n\s+name="password"\n\s+label="Password"\n\s+type=\{passwordShown \? "text" : "password"\}\n\s+autoComplete="new-password"\n\s+autoCapitalize="none"\n\s+spellCheck=\{false\}\n\s+required\n\s+hint="Use at least 15 characters\. Emojis aren't allowed\."\n\s+errors=\{fieldErrors\.password\}\n\s+\/>/,
+    /<TextField\n\s+id="sign-up-password"\n\s+name="password"\n\s+label="Password"\n\s+labelAside=\{\n[\s\S]*?\n\s+\}\n\s+type=\{passwordShown \? "text" : "password"\}\n\s+autoComplete="new-password"\n\s+autoCapitalize="none"\n\s+spellCheck=\{false\}\n\s+required\n\s+hint="Use at least 15 characters\. Emojis aren't allowed\."\n\s+errors=\{fieldErrors\.password\}\n\s+\/>/,
   );
   assert.match(
     code,
-    /<TextField\n\s+id="sign-up-confirm-password"\n\s+name="confirm_password"\n\s+label="Confirm password"\n\s+type=\{confirmationShown \? "text" : "password"\}\n\s+autoComplete="new-password"\n\s+autoCapitalize="none"\n\s+spellCheck=\{false\}\n\s+required\n\s+errors=\{fieldErrors\.confirm_password\}\n\s+\/>/,
+    /<TextField\n\s+id="sign-up-confirm-password"\n\s+name="confirm_password"\n\s+label="Confirm password"\n\s+labelAside=\{\n[\s\S]*?\n\s+\}\n\s+type=\{confirmationShown \? "text" : "password"\}\n\s+autoComplete="new-password"\n\s+autoCapitalize="none"\n\s+spellCheck=\{false\}\n\s+required\n\s+errors=\{fieldErrors\.confirm_password\}\n\s+\/>/,
+  );
+  // DEV-001: the design's first and last names, side by side, each labelled
+  // with its own autocomplete token and its own server message.
+  assert.ok(
+    flat.includes(
+      '<Columns columns="2"> <TextField id="sign-up-first-name" name="first_name" label="First name" autoComplete="given-name" required errors={fieldErrors.first_name} /> <TextField id="sign-up-last-name" name="last_name" label="Last name" autoComplete="family-name" required errors={fieldErrors.last_name} /> </Columns>',
+    ),
+  );
+  // DEV-001: the design's required acknowledgment: one checkbox with its one
+  // fixed value, the design's placeholder for counsel's final text, links to
+  // the Terms and the Privacy notice, and its server message tied to it.
+  assert.ok(
+    flat.includes(
+      '<Choice type="checkbox" id="sign-up-agreement" name={AGREEMENT_FIELD} value={AGREEMENT_VALUE} required aria-invalid={agreementErrors.length > 0 ? true : undefined} aria-describedby={ agreementErrors.length > 0 ? "sign-up-agreement-errors" : undefined } label={ <> I agree to the{" "} <a className="link sm" href="/terms"> Terms </a>{" "} and{" "} <a className="link sm" href="/privacy"> Privacy notice </a>{" "} <span className="ph">[final text pending counsel]</span> </> } />',
+    ),
+  );
+  assert.ok(
+    flat.includes(
+      '{agreementErrors.length > 0 ? ( <ul className="rz-errors" id="sign-up-agreement-errors"> {agreementErrors.map((message) => ( <li className="err" key={message}> <Icon name="error" /> <span>{message}</span> </li> ))} </ul> ) : null}',
+    ),
+  );
+  assert.match(
+    code,
+    /\n {2}const agreementErrors = fieldErrors\[AGREEMENT_FIELD\] \?\? \[\];\n/,
   );
   // Each show and hide control is a native button (the design system's
-  // default type), named for its state and pointed at its own field, so it
-  // is keyboard-operable and never submits the form.
+  // default type), pointed at its own field, so it is keyboard-operable and
+  // never submits the form. DEV-001 pass 7 (PASS6-SPEC §4 row 29;
+  // Auth.dc.html): it sits beside its field's label as the label's aside, a
+  // toggle with a fixed accessible name whose pressed state says whether the
+  // password is shown; its visible text is the design's Show or Hide.
   assert.match(
     code,
-    /<Button\n\s+variant="tertiary"\n\s+aria-controls="sign-up-password"\n\s+onClick=\{\(\) => setPasswordShown\(!passwordShown\)\}\n\s+>\n\s+\{passwordShown \? "Hide password" : "Show password"\}\n\s+<\/Button>/,
+    /labelAside=\{\n\s+<Button\n\s+variant="tertiary"\n\s+aria-controls="sign-up-password"\n\s+aria-label="Show password"\n\s+aria-pressed=\{passwordShown\}\n\s+onClick=\{\(\) => setPasswordShown\(!passwordShown\)\}\n\s+>\n\s+\{passwordShown \? "Hide" : "Show"\}\n\s+<\/Button>\n\s+\}/,
   );
   assert.match(
     code,
-    /<Button\n\s+variant="tertiary"\n\s+aria-controls="sign-up-confirm-password"\n\s+onClick=\{\(\) => setConfirmationShown\(!confirmationShown\)\}\n\s+>\n\s+\{confirmationShown\n\s+\? "Hide confirm password"\n\s+: "Show confirm password"\}\n\s+<\/Button>/,
+    /labelAside=\{\n\s+<Button\n\s+variant="tertiary"\n\s+aria-controls="sign-up-confirm-password"\n\s+aria-label="Show confirm password"\n\s+aria-pressed=\{confirmationShown\}\n\s+onClick=\{\(\) => setConfirmationShown\(!confirmationShown\)\}\n\s+>\n\s+\{confirmationShown \? "Hide" : "Show"\}\n\s+<\/Button>\n\s+\}/,
   );
   assert.equal(code.match(/\btype="button"/g), null);
   assert.equal(code.match(/<Button\b/g).length, 3);
+  // DEV-001 pass 7 (row 29): the design's full-width account button.
   assert.match(
     code,
-    /<Button variant="primary" type="submit" disabled=\{pending\}>\n\s+Create account\n\s+<\/Button>/,
+    /<Button variant="primary" type="submit" disabled=\{pending\} block>\n\s+Create account\n\s+<\/Button>/,
   );
   // State is read only to choose a fixed message or present fixed field
   // messages.
@@ -2527,20 +2809,59 @@ test("36. the sign-up page is an accessible design-system form with show and hid
     [...new Set([...code.matchAll(/\bstate\.\w+/g)].map((match) => match[0]))],
     ["state.status", "state.fieldErrors"],
   );
-  assert.equal(code.match(/<Alert\b/g).length, 3);
+  // DEV-001: one more fixed message: the attorney entry's next step, shown
+  // only after a submission on that entry (pinned below).
+  assert.equal(code.match(/<Alert\b/g).length, 4);
   // The neutral outcome claims no account, email, or session.
-  const flat = code.replace(/\s+/g, " ");
   assert.ok(
     flat.includes(
       '{state.status === "submitted" ? ( <Alert tone="information" title="Check your email" role="status"> If this email address can be used for a new account, look for a confirmation link from Rosuno. Delivery isn&apos;t guaranteed, and nothing is active until you use the link. If no email arrives, you may already have an account: try signing in. </Alert> ) : null}',
     ),
   );
+  // DEV-001: two entries over the same form: the client entry by default and
+  // the attorney entry for exactly path=attorney, the one query value read
+  // (no account-type control remains). The entry chooses only fixed copy, the
+  // aside, the hidden routing hint, the sign-in link's continuation to the
+  // attorney application, and the link to the other entry; it confers
+  // nothing.
+  assert.match(
+    code,
+    /\n {2}const attorneyPath = use\(searchParams\)\.path === "attorney";\n/,
+  );
+  assert.equal(code.match(/searchParams/g).length, 3);
+  assert.doesNotMatch(code, /account_type|setAttorneyPath|FieldGroup/);
+  assert.equal(code.match(/<Choice\b/g).length, 1);
+  assert.equal(code.match(/<AuthFrame\b/g)?.length, 1);
+  assert.ok(
+    flat.includes(
+      "<AuthFrame aside={attorneyPath ? ATTORNEY_AUTH_ASIDE : undefined}>",
+    ),
+  );
+  const attorneyNext =
+    '{state.status === "submitted" && attorneyPath ? ( <Alert tone="information" title="Your next step as an attorney"> Confirm your email address. The link brings you back to Rosuno, where you&apos;ll start your attorney application. </Alert> ) : null}';
+  assert.equal(flat.split(attorneyNext).length, 2);
+  const attorneyCopy = [
+    '<Eyebrow>{attorneyPath ? "Apply to join" : "Sign up"}</Eyebrow>',
+    '{attorneyPath ? "Create your attorney account" : "Create your account"}',
+    '{attorneyPath ? ( <Text tone="muted"> Start with your Rosuno account. Once you confirm your email address, you&apos;ll continue to the attorney application. Creating an account doesn&apos;t verify you or make you visible to clients: your application is reviewed separately. </Text> ) : (',
+    // DEV-001 pass 7 (row 29): the design's plain questions with a text
+    // link: sign in (the attorney entry continuing to its application), and
+    // the other entry.
+    '<Text tone="muted"> {attorneyPath ? "Already have a Rosuno account? You\'ll continue to the attorney application." : "Already have an account?"}{" "} <TextLink href={ attorneyPath ? "/sign-in?continuation=%2Fattorney%2Fapply" : "/sign-in" } > Sign in </TextLink> </Text>',
+    '<Text tone="muted"> {attorneyPath ? "Looking for legal help?" : "Are you an attorney?"}{" "} <TextLink href={attorneyPath ? "/sign-up" : "/sign-up?path=attorney"} > {attorneyPath ? "Create a client account" : "Apply to join"} </TextLink> </Text>',
+  ];
+  for (const piece of attorneyCopy) {
+    assert.equal(flat.split(piece).length, 2, piece);
+  }
+  // DEV-001 pass 7 (row 29): the two links' copy reads the entry twice more.
+  assert.equal(code.match(/\battorneyPath\b/g).length, 12);
   assert.doesNotMatch(
     flat,
     /\b(?:created|sent|success|welcome|verified|signed in)\b/i,
   );
-  // Every component comes from the design system; the only native element is
-  // the form, and nothing is styled here.
+  // Every component comes from the design system; the native elements are
+  // the form, the attorney entry's hidden field and the acknowledgment's
+  // links, placeholder and message list, and nothing is styled inline.
   const imported = source
     .match(
       /import \{([^}]+)\} from "\.\.\/\.\.\/src\/presentation\/design-system\.tsx";/,
@@ -2551,30 +2872,73 @@ test("36. the sign-up page is an accessible design-system form with show and hid
   const used = [
     ...new Set([...code.matchAll(/<([A-Z]\w*)/g)].map((match) => match[1])),
   ].sort();
-  assert.deepEqual(used, imported);
+  // DEV-001: the owner's UI/UX design frames the page in the shared auth
+  // frame (public header, account card, plain statements); every other
+  // component still comes from the design system, and the frame wraps
+  // the page exactly once.
+  assert.deepEqual(used, [...imported, "AuthFrame"].sort());
   assert.deepEqual(
     [...new Set([...code.matchAll(/<([a-z]\w*)/g)].map((match) => match[1]))],
-    ["form"],
+    ["form", "input", "a", "span", "ul", "li"],
+  );
+  assert.deepEqual(
+    [...new Set([...code.matchAll(/className="([^"]+)"/g)].map((m) => m[1]))],
+    ["link sm", "ph", "rz-errors", "err"],
   );
   assert.doesNotMatch(
     code,
-    /className|\bstyle=|#[0-9a-f]{3,8}\b|rgb\(|hsl\(|\.css|<style\b|https?:/i,
+    /\bstyle=|#[0-9a-f]{3,8}\b|rgb\(|hsl\(|\.css|<style\b|https?:/i,
   );
+  // DEV-001: the shared auth frame is the public site frame, so the page
+  // names no density of its own.
   assert.deepEqual(
     [...code.matchAll(/\bdensity="([^"]+)"/g)].map((match) => match[1]),
-    ["public"],
+    [],
   );
+  // DEV-001 pass 7 (row 29): the sign-in and other-entry links are the
+  // fixed pairs pinned above; the header's logo returns home.
   assert.deepEqual(
     [...code.matchAll(/\bhref="([^"]+)"/g)].map((match) => match[1]),
-    ["/sign-in", "/"],
+    ["/terms", "/privacy"],
+  );
+  assert.deepEqual(
+    [...flat.matchAll(/\bhref=\{([^}]+)\}/g)].map((match) => match[1].trim()),
+    [
+      'attorneyPath ? "/sign-in?continuation=%2Fattorney%2Fapply" : "/sign-in"',
+      'attorneyPath ? "/sign-up" : "/sign-up?path=attorney"',
+    ],
   );
   assert.doesNotMatch(
     source,
     /\b(?:demo|fake|mock|sample|dummy|lorem|ipsum|todo|fixme)\b|@[a-z0-9-]+\.[a-z]{2,}|WCAG|certif/i,
   );
+  // DEV-001: "attorney" appears only in the entry's own copy, the attorney
+  // next step and the routing hint, all pinned above.
+  let rest = flat.replace(attorneyNext, "");
+  for (const piece of attorneyCopy) {
+    rest = rest.replace(piece, "");
+  }
+  assert.doesNotMatch(
+    rest
+      .replace(
+        '{attorneyPath ? ( <input type="hidden" name={REGISTRATION_PATH_FIELD} value="attorney" /> ) : null}',
+        "",
+      )
+      .replace(
+        "<AuthFrame aside={attorneyPath ? ATTORNEY_AUTH_ASIDE : undefined}>",
+        "",
+      )
+      .replace(/import \{ ATTORNEY_AUTH_ASIDE, AuthFrame, \}/, "")
+      .replace(
+        'const attorneyPath = use(searchParams).path === "attorney";',
+        "",
+      )
+      .replace(/\battorneyPath\b/g, ""),
+    /attorney|lawyer|\bstaff\b|capabilit|eligib|jurisdiction|booking|payment|subject|\.signUp\b/i,
+  );
   assert.doesNotMatch(
     code,
-    /attorney|lawyer|\bstaff\b|capabilit|eligib|jurisdiction|booking|payment|subject|\.signUp\b/i,
+    /lawyer|\bstaff\b|capabilit|eligib|jurisdiction|booking|payment|subject|\.signUp\b/i,
   );
 });
 
@@ -2643,7 +3007,10 @@ const APPLICANT_ADAPTER =
 // P5-001: the client intake adapter calls the database's own client intake
 // functions (two catalog reads and four writes), each exactly once, through
 // the request's own unprivileged session; it builds or receives no
-// privileged client.
+// privileged client. MVP-001 S3 part 2 adds exactly three more writes, each
+// once and through the same session: the client's confirmation and
+// rejection of a presented AI suggestion, and the post-submission change
+// request.
 const CLIENT_INTAKE_ADAPTER =
   "src/infrastructure/client/client-intake-adapter.ts";
 const CLIENT_INTAKE_RPCS = Object.freeze([
@@ -2653,13 +3020,619 @@ const CLIENT_INTAKE_RPCS = Object.freeze([
   "client_save_intake_revision",
   "client_submit_intake",
   "client_close_intake",
+  "client_confirm_ai_suggestion",
+  "client_reject_ai_suggestion",
+  "client_request_intake_change",
 ]);
+// MVP-001 S1: the staff configuration adapter calls the database's own
+// has_staff_capability predicate, the PS-A2 environment accessor, and the
+// eighteen operation-specific staff configuration functions, each exactly
+// once and each as a literal call through the request's own unprivileged
+// session; it builds or receives no privileged client.
+const CONFIGURATION_ADAPTER =
+  "src/infrastructure/staff/staff-configuration-adapter.ts";
+const CONFIGURATION_RPCS = Object.freeze([
+  "staff_create_policy_version",
+  "staff_revise_policy_draft",
+  "staff_transition_policy_version",
+  "staff_end_policy_version",
+  "staff_add_policy_authority_reference",
+  "staff_decide_policy_authority_reference",
+  "staff_create_jurisdiction",
+  "staff_change_jurisdiction_lifecycle",
+  "staff_create_service_area",
+  "staff_create_practice_area",
+  "staff_set_practice_area_active",
+  "staff_define_launch_gate",
+  "staff_record_launch_gate_evaluation",
+  "staff_grant_launch_authorization",
+  "staff_revoke_launch_authorization",
+  "staff_grant_capability",
+  "staff_revoke_capability",
+  "staff_publish_intake_question_set",
+  // MVP-001 S2: the two audited staff operational job functions.
+  "staff_retry_job",
+  "staff_cancel_job",
+  // MVP-001 S3 part 2: the audited jurisdiction assessment review and its two
+  // read functions.
+  "staff_review_jurisdiction_assessment",
+  "staff_jurisdiction_review_intakes",
+  "staff_jurisdiction_review_assessments",
+  // MVP-001 S11 D2: the read of a jurisdiction's Regulatory Modes.
+  "staff_jurisdiction_regulatory_modes",
+  // DEV-001 (20261201010000): the staff member identity read of the
+  // capability administration pages.
+  "staff_member_identities",
+  // DEV-001 pass 6: the pass 5 subcategory catalogue functions, on the
+  // practice-area catalog page.
+  "staff_create_practice_area_subcategory",
+  "staff_change_practice_area_subcategory",
+  // DEV-001 pass 7: a practice area's home page copy, on the same page.
+  "staff_set_practice_area_presentation",
+  "has_staff_capability",
+]);
+// MVP-001 S2: the privileged module's only other calls are the three fixed
+// operational job worker functions, each exactly once, as a literal call on
+// its own privileged worker client, with exactly its named arguments and a
+// deadline; no other file names them.
+// DEV-001 pass 5: and the fourth, the scoped claim of one matter
+// (job_claim_for_matter), on the same terms.
+const JOB_WORKER_RPCS = Object.freeze({
+  job_claim:
+    'await admin\n          .rpc("job_claim", {\n            p_worker: workerId,\n            p_lease_seconds: leaseSeconds,\n            p_limit: limit,\n          })\n          .abortSignal(AbortSignal.timeout(JOB_CALL_DEADLINE_MS));',
+  job_claim_for_matter:
+    'await admin\n          .rpc("job_claim_for_matter", {\n            p_worker: workerId,\n            p_lease_seconds: leaseSeconds,\n            p_limit: limit,\n            p_scope_type: scope.kind,\n            p_scope_id: scope.id,\n          })\n          .abortSignal(AbortSignal.timeout(JOB_CALL_DEADLINE_MS));',
+  job_complete:
+    'await admin\n          .rpc("job_complete", {\n            p_job_id: jobId,\n            p_worker: workerId,\n          })\n          .abortSignal(AbortSignal.timeout(JOB_CALL_DEADLINE_MS));',
+  job_fail:
+    'await admin\n          .rpc("job_fail", {\n            p_job_id: jobId,\n            p_worker: workerId,\n            p_error_code: errorCode,\n            p_error_message: errorMessage,\n          })\n          .abortSignal(AbortSignal.timeout(JOB_CALL_DEADLINE_MS));',
+});
+// MVP-001 S2 (PS-A4): the privileged module's only further calls are the
+// four fixed authentication-abuse decision functions, each exactly once, as a
+// literal call on its own privileged client, with exactly its named arguments
+// and a deadline; no other file names them.
+const AUTHENTICATION_ABUSE_RPCS = Object.freeze({
+  authentication_abuse_reserve:
+    'await admin\n          .rpc("authentication_abuse_reserve", {\n            p_purpose: purpose,\n            p_identity_digest: digests.identity,\n            p_identity_max: limits.identityMax,\n            p_identity_window_seconds: limits.identityWindowSeconds,\n            p_global_digest: digests.global,\n            p_global_max: limits.globalMax,\n            p_global_window_seconds: limits.globalWindowSeconds,\n          })\n          .abortSignal(AbortSignal.timeout(ABUSE_CALL_DEADLINE_MS));',
+  authentication_abuse_record_failure:
+    'await admin\n          .rpc("authentication_abuse_record_failure", {\n            p_identity_digest: digests.identity,\n            p_identity_window_seconds: limits.identityWindowSeconds,\n            p_global_digest: digests.global,\n            p_global_window_seconds: limits.globalWindowSeconds,\n            p_suspicious_threshold: threshold,\n          })\n          .abortSignal(AbortSignal.timeout(ABUSE_CALL_DEADLINE_MS));',
+  authentication_abuse_record_success:
+    'await admin\n          .rpc("authentication_abuse_record_success", {\n            p_identity_digest: identityDigest,\n            p_identity_window_seconds: identityWindowSeconds,\n            p_suspicious_threshold: threshold,\n            p_auth_user_id: accountId,\n          })\n          .abortSignal(AbortSignal.timeout(ABUSE_CALL_DEADLINE_MS));',
+  authentication_abuse_report_unavailable:
+    'await admin\n          .rpc("authentication_abuse_report_unavailable", {\n            p_purpose: purpose,\n            p_failure_kind: failure,\n          })\n          .abortSignal(AbortSignal.timeout(ABUSE_CALL_DEADLINE_MS));',
+});
+// MVP-001 S3 part 2 (PS section 13): the privileged module's only further
+// call is the one fixed AI suggestion recording function, exactly once, as a
+// literal call on its own privileged client, with exactly its named
+// arguments and a deadline; no other file names it, so no request-scoped or
+// browser path can record a suggestion.
+// MVP-001 S7: the privileged module's only further calls are the three fixed
+// payment recording functions (the job context, a provider call's result,
+// and one provider event), each exactly once, as a literal call on its own
+// privileged client, with exactly its named arguments and a deadline; no
+// other file names them, so no request-scoped or browser path can record a
+// provider observation.
+const PAYMENT_RECORDING_RPCS = Object.freeze({
+  payment_job_context:
+    'await admin\n          .rpc("payment_job_context", { p_job_id: jobId })\n          .abortSignal(AbortSignal.timeout(PAYMENT_CALL_DEADLINE_MS));',
+  payment_record_operation:
+    'await admin\n          .rpc("payment_record_operation", {\n            p_job_id: jobId,\n            p_observation: observation,\n          })\n          .abortSignal(AbortSignal.timeout(PAYMENT_CALL_DEADLINE_MS));',
+  payment_record_provider_event:
+    'await admin\n          .rpc("payment_record_provider_event", {\n            p_provider_code: event.providerCode,\n            p_event_reference: event.eventReference,\n            p_event_type: event.eventType,\n            p_occurred_at: event.occurredAt,\n            p_payload_digest: event.payloadDigest,\n            p_observation: event.observation,\n          })\n          .abortSignal(AbortSignal.timeout(PAYMENT_CALL_DEADLINE_MS));',
+});
+// MVP-001 S9: the media recording port's three fixed calls, as the payment
+// recording port's.
+const MEDIA_RECORDING_RPCS = Object.freeze({
+  media_job_context:
+    'await admin\n          .rpc("media_job_context", { p_job_id: jobId })\n          .abortSignal(AbortSignal.timeout(MEDIA_CALL_DEADLINE_MS));',
+  media_record_operation:
+    'await admin\n          .rpc("media_record_operation", {\n            p_job_id: jobId,\n            p_provider_code: providerCode,\n            p_observation: observation,\n          })\n          .abortSignal(AbortSignal.timeout(MEDIA_CALL_DEADLINE_MS));',
+  media_record_provider_event:
+    'await admin\n          .rpc("media_record_provider_event", {\n            p_provider_code: event.providerCode,\n            p_event_reference: event.eventReference,\n            p_event_type: event.eventType,\n            p_occurred_at: event.occurredAt,\n            p_payload_digest: event.payloadDigest,\n            p_observation: event.observation,\n          })\n          .abortSignal(AbortSignal.timeout(MEDIA_CALL_DEADLINE_MS));',
+});
+// MVP-001 S10: the notification recording port's three fixed calls, as the
+// payment and media recording ports'.
+const NOTIFICATION_RECORDING_RPCS = Object.freeze({
+  notification_job_context:
+    'await admin\n          .rpc("notification_job_context", { p_job_id: jobId })\n          .abortSignal(AbortSignal.timeout(NOTIFICATION_CALL_DEADLINE_MS));',
+  notification_record_attempt:
+    'await admin\n          .rpc("notification_record_attempt", {\n            p_job_id: jobId,\n            p_provider_code: providerCode,\n            p_result: attempt.result,\n            p_provider_reference:\n              attempt.result === "accepted" ? attempt.reference : null,\n            p_failure_code:\n              attempt.result === "accepted" ? null : attempt.failureCode,\n          })\n          .abortSignal(AbortSignal.timeout(NOTIFICATION_CALL_DEADLINE_MS));',
+  notification_record_provider_event:
+    'await admin\n          .rpc("notification_record_provider_event", {\n            p_provider_code: event.providerCode,\n            p_event_reference: event.eventReference,\n            p_event_type: event.eventType,\n            p_occurred_at: event.occurredAt,\n            p_payload_digest: event.payloadDigest,\n            p_observation: event.observation,\n          })\n          .abortSignal(AbortSignal.timeout(NOTIFICATION_CALL_DEADLINE_MS));',
+});
+const AI_SUGGESTION_RPCS = Object.freeze({
+  ai_record_intake_suggestion:
+    'await admin\n          .rpc("ai_record_intake_suggestion", {\n            p_user_id: input.userId,\n            p_intake_id: input.intakeId,\n            p_revision_number: input.revisionNumber,\n            p_suggestion_type: input.type,\n            p_suggestion_value: input.value,\n            p_model_reference: input.modelReference,\n            p_generated_at: input.generatedAt,\n          })\n          .abortSignal(AbortSignal.timeout(AI_RECORD_DEADLINE_MS));',
+});
+// The reviewed Staging access gate design (P2-925, DEV-001): the privileged
+// module's one further call is the PS-A2 API accessor, with no argument, as a
+// literal call on its own privileged client under a deadline. The accessor
+// is not unique to this module (the request-scoped adapters call it through
+// the request's own session, pinned below), so it is pinned by its exact
+// call text here.
+const DEPLOYMENT_IDENTITY_RPC =
+  'await admin\n            .rpc("deployment_environment_identity")\n            .abortSignal(AbortSignal.timeout(IDENTITY_CALL_DEADLINE_MS))';
+// MVP-001 S3: the protected resource adapter calls the database's own five
+// resource functions (voice memo and verification artifact start,
+// completion, abandonment, and access authorization), each exactly once and
+// each as a literal call through the request's own unprivileged session; it
+// builds or receives no privileged client and never names the credential.
+const PROTECTED_RESOURCE_ADAPTER =
+  "src/infrastructure/resources/protected-resource-adapter.ts";
+const PROTECTED_RESOURCE_RPCS = Object.freeze([
+  "resource_begin_voice_memo",
+  "resource_begin_verification_artifact",
+  "resource_finalize_upload",
+  "resource_abandon_upload",
+  "resource_authorize_access",
+]);
+// MVP-001 S4: the attorney schedule adapter calls the database's own nine
+// schedule functions (the calendar and Instant status reads, the rule and
+// Blackout changes, the Instant switch, the session observation and the
+// sign-out step), each exactly once and each as a literal call through the
+// request's own unprivileged session; it builds or receives no privileged
+// client, and no other file names any of them.
+const SCHEDULE_ADAPTER =
+  "src/infrastructure/scheduling/attorney-schedule-adapter.ts";
+const SCHEDULE_RPCS = Object.freeze([
+  "attorney_schedule_calendar",
+  "attorney_instant_status",
+  "attorney_create_availability_rule",
+  "attorney_deactivate_availability_rule",
+  "attorney_create_blackout",
+  "attorney_remove_blackout",
+  "attorney_set_instant_intent",
+  "scheduling_touch_session",
+  "scheduling_end_session",
+]);
+// MVP-001 S5: the discovery adapter calls the database's own three public
+// discovery reads, the client's attempt list, the referral function and the
+// PS-A2 environment accessor (checked before a selection), each exactly once
+// and each as a literal call through the request's own unprivileged session;
+// it builds or receives no privileged client, and no other file names any of
+// the five S5 functions.
+const DISCOVERY_ADAPTER = "src/infrastructure/discovery/discovery-adapter.ts";
+const DISCOVERY_RPCS = Object.freeze([
+  "public_discovery_filters",
+  // DEV-001 pass 6: the directory and the referral are called through their
+  // refinement functions (public_attorney_directory and referral_create are
+  // now their exact wrappers, which no app file calls).
+  "public_attorney_directory_filtered",
+  "public_attorney_profile",
+  "client_referrals",
+  "referral_create_filtered",
+  // MVP-001 S6 PS-A3: the public offer read, called the same way.
+  "public_attorney_offers",
+  // DEV-001 pass 5: the public practice-area read, called the same way.
+  "public_attorney_practice_areas",
+  // DEV-001 pass 6: the directory menus' choices and the cards' facts.
+  "public_discovery_offer_options",
+  "public_directory_card_details",
+  // DEV-001 pass 7: the practice areas' home page copy (PASS6-SPEC §1.3).
+  "public_practice_area_presentations",
+]);
+// MVP-001 S6: the consultation request adapter calls the database's own six
+// request reads (review, options, slot starts, quote preview, the client's
+// Request and the Intake's Requests), the two request functions (creation
+// and withdrawal) and the PS-A2 environment accessor (checked before a
+// write), each exactly once and each as a literal call through the request's
+// own unprivileged session; it builds or receives no privileged client, and
+// no other file names any of the eight S6 functions.
+const REQUEST_ADAPTER =
+  "src/infrastructure/requests/consultation-request-adapter.ts";
+const REQUEST_RPCS = Object.freeze([
+  "client_request_review",
+  "request_options",
+  "request_slot_starts",
+  "request_quote_preview",
+  "client_request",
+  "client_intake_requests",
+  "request_create",
+  "request_withdraw",
+  // MVP-001 S8: the client's own decision read, called the same way.
+  "client_request_decision",
+  // DEV-001 pass 3 (20261202020000, C-REQ-3): the client's own legal matter,
+  // called the same way.
+  "client_referral_matter",
+]);
+// MVP-001 S6 PS-A3: the consultation offer adapter calls the database's own
+// two offer reads (the attorney's options and offer list), the two offer
+// functions (setting a price and withdrawing an offer) and the PS-A2
+// environment accessor (checked before a change), each exactly once and each
+// as a literal call through the request's own unprivileged session; it
+// builds or receives no privileged client, and no other file names any of
+// the four offer functions.
+const OFFER_ADAPTER = "src/infrastructure/offers/consultation-offer-adapter.ts";
+const OFFER_RPCS = Object.freeze([
+  "attorney_consultation_offer_options",
+  "attorney_consultation_offers",
+  "attorney_set_consultation_offer",
+  "attorney_withdraw_consultation_offer",
+]);
+// MVP-001 S7: the payment adapter calls the database's own client payment
+// reads and authorization, the attorney's earnings read, and the finance
+// staff reads and changes, and the PS-A2 environment accessor (checked before
+// an attempt or a refund), each exactly once and each as a literal call
+// through the request's own unprivileged session; it builds or receives no
+// privileged client, and no other file names any of the fourteen functions.
+// MVP-001 S8: the attorney request adapter calls the database's own two
+// attorney request reads (the queue and one Request), the two decision
+// functions (accepting and declining) and the PS-A2 environment accessor
+// (checked before a decision), each exactly once and each as a literal call
+// through the request's own unprivileged session; it builds or receives no
+// privileged client, and no other file names any of the four functions.
+const ATTORNEY_REQUEST_ADAPTER =
+  "src/infrastructure/requests/attorney-request-adapter.ts";
+const ATTORNEY_REQUEST_RPCS = Object.freeze([
+  "attorney_requests",
+  "attorney_request",
+  "attorney_accept_request",
+  "attorney_decline_request",
+  // DEV-001 pass 9 (20261207010000): the attorney's resolved Requests.
+  "attorney_requests_resolved",
+]);
+// MVP-001 S9: the consultation adapter calls the database's own three
+// Consultation reads (the client's, the attorney's and the attorney's list),
+// media access, the attorney's start and end, and the PS-A2 environment
+// accessor (checked before an action), each exactly once and each as a
+// literal call through the request's own unprivileged session; it builds or
+// receives no privileged client, and no other file names any of the six
+// functions.
+const CONSULTATION_ADAPTER =
+  "src/infrastructure/consultations/consultation-adapter.ts";
+const CONSULTATION_RPCS = Object.freeze([
+  "client_consultation",
+  "attorney_consultation",
+  "attorney_consultations",
+  "consultation_media_access",
+  "consultation_start",
+  "consultation_end",
+]);
+// MVP-001 S10: the communication adapter calls the database's own three
+// Consultation communication reads (the thread, the messaging status and the
+// document list), the three communication functions (sending a Message,
+// starting a document upload, revoking a grant), the notification center read
+// and acknowledgement, and the PS-A2 environment accessor (checked before a
+// change), each exactly once and each as a literal call through the request's
+// own unprivileged session; it builds or receives no privileged client, and no
+// other file names any of the eight functions. MVP-001 S10 (PS-A5): and the
+// three versioning functions (a document's version history read, starting and
+// completing a replacement), under the same rule.
+const COMMUNICATION_ADAPTER =
+  "src/infrastructure/communications/communication-adapter.ts";
+const COMMUNICATION_RPCS = Object.freeze([
+  "consultation_messages",
+  "consultation_messaging",
+  "consultation_documents",
+  "message_send",
+  "document_begin_upload",
+  "document_revoke_sharing",
+  "notification_center",
+  "notification_acknowledge",
+  "document_versions",
+  "document_begin_replacement",
+  "document_finalize_replacement",
+  // DEV-001 pass 8 (20261206020000): the notification bell's unread count
+  // and marking the shown ones read.
+  "notification_unread_count",
+  "notification_mark_read",
+]);
+// MVP-001 S11: the completion adapter calls the database's own participant
+// cancellation and early completion, the client's Consultation list, the
+// staff consultation operations (the stale queue, one Consultation, outcome
+// recording and one family's review items), the review functions (the
+// client's and the attorney's reads, the moderation queue, the public read,
+// submission and moderation), the complaint functions (the complainant's
+// list, the staff queue and case, intake, the case steps, classification and
+// resolution), the Legal Hold functions (the list, placing and releasing) and
+// the PS-A2 environment accessor (checked before a change), each exactly once
+// and each as a literal call through the request's own unprivileged session;
+// it builds or receives no privileged client, and no other file names any of
+// the twenty-three functions.
+const COMPLETION_ADAPTER =
+  "src/infrastructure/consultations/completion-adapter.ts";
+const COMPLETION_RPCS = Object.freeze([
+  "client_consultations",
+  "consultation_cancel",
+  "consultation_end_early",
+  "staff_stale_consultations",
+  "staff_consultation",
+  "staff_review_exceptions",
+  "staff_record_consultation_outcome",
+  "client_reviews",
+  "attorney_reviews",
+  "staff_review_queue",
+  "public_attorney_reviews",
+  "review_submit",
+  "staff_moderate_review",
+  "complaint_cases_mine",
+  "staff_complaint_queue",
+  "staff_complaint_case",
+  "complaint_open",
+  "staff_update_complaint",
+  "staff_classify_complaint",
+  "staff_resolve_complaint",
+  "staff_legal_holds",
+  "staff_place_legal_hold",
+  "staff_release_legal_hold",
+  // DEV-001 (20261129010000): the attorney name and practice area on the
+  // client's own consultations.
+  "client_consultation_parties",
+  // DEV-001 pass 11 (20261208020000): one state group's Consultations for
+  // operations staff (the Closed tab).
+  "staff_consultations",
+]);
+// MVP-001 S11 pass 2: the staff operations adapter calls the database's own
+// audit reads, the counts-only operations summary, the referral reads, the
+// financial activity summary, the jurisdiction names, the client
+// administration reads and account-state command, the attorney profile read
+// and lifecycle command, the compliance reads and the PS-A2 environment
+// accessor (checked before a change), each exactly once and each as a
+// literal call through the request's own unprivileged session; it builds or
+// receives no privileged client, and no other file names any of the fifteen
+// functions.
+const OPERATIONS_ADAPTER = "src/infrastructure/staff/operations-adapter.ts";
+const OPERATIONS_RPCS = Object.freeze([
+  "staff_jurisdiction_names",
+  "staff_audit_events",
+  "staff_audit_event",
+  "staff_operations_summary",
+  "staff_referrals",
+  "staff_referral_counts",
+  "staff_finance_summary",
+  "staff_clients",
+  "staff_client",
+  "staff_change_client_account",
+  "staff_attorney_profile",
+  "staff_change_attorney_lifecycle",
+  "staff_compliance_summary",
+  "staff_compliance_records",
+  "staff_policy_changes",
+  // DEV-001 pass 11 (20261208020000): the Requests awaiting the attorney's
+  // response for referral operations staff.
+  "staff_open_requests",
+]);
+// MVP-001 S11 pass 2B: the participant workspace adapter calls the
+// database's own six workspace reads (the client's payment history and
+// account overview, the participants' Message threads, the attorney's ended
+// Consultations, documents and compliance records), each exactly once and
+// each as a literal call through the request's own unprivileged session; it
+// builds or receives no privileged client, writes nothing, and no other file
+// names any of the six functions.
+const WORKSPACE_ADAPTER = "src/infrastructure/workspaces/workspace-adapter.ts";
+const WORKSPACE_RPCS = Object.freeze([
+  "client_payments",
+  "client_account_overview",
+  "consultation_threads",
+  "attorney_consultation_history",
+  "attorney_documents",
+  "attorney_compliance_records",
+  // DEV-001 (20261129010000): the client's own requests and the attorney's
+  // own activity counts.
+  "client_requests",
+  "attorney_activity_counts",
+  // DEV-001 pass 8 (20261206010000): the client's accepted Talk Now
+  // consultation.
+  "client_talk_now_consultation",
+  // DEV-001 pass 9 (20261207020000): the client's documents across their
+  // Consultations.
+  "client_documents",
+]);
+// MVP-001 S11 PS-A6: the privacy and security actions adapter calls the six
+// break-glass and seven data request functions, each as a literal call
+// through the request's own unprivileged session; it builds or receives no
+// privileged client, and no other file names any of the thirteen functions.
+const PRIVACY_ADAPTER = "src/infrastructure/privacy/privacy-adapter.ts";
+const PRIVACY_RPCS = Object.freeze([
+  "staff_break_glass_grants_mine",
+  "staff_break_glass_queue",
+  "staff_break_glass_consultation",
+  "staff_request_break_glass",
+  "staff_approve_break_glass",
+  "staff_revoke_break_glass",
+  "client_data_requests",
+  "staff_data_request_queue",
+  "staff_data_request",
+  "client_submit_data_request",
+  "client_withdraw_data_request",
+  "staff_assign_data_request",
+  "staff_decide_data_request",
+]);
+// DEV-001: website & appearance studio: the appearance adapter calls the two
+// public appearance reads and the twelve staff appearance functions, each as
+// a literal call through the request's own unprivileged session; it builds or
+// receives no privileged client, and no other file names any of the fourteen
+// functions.
+const APPEARANCE_ADAPTER =
+  "src/infrastructure/appearance/appearance-adapter.ts";
+// DEV-001 pass 5: the practice-area adapters call the attorney's practice-area
+// functions and standing read, and the staff queue, review read and review
+// function, each exactly once as a literal call through the request's own
+// unprivileged session; they build or receive no privileged client, and no
+// other file names any of these functions.
+const PRACTICE_AREA_ADAPTER =
+  "src/infrastructure/professional/practice-area-adapter.ts";
+const PRACTICE_AREA_RPCS = Object.freeze([
+  "attorney_practice_area_standing",
+  "attorney_save_practice_area_request",
+  "attorney_submit_practice_area_request",
+  "attorney_withdraw_practice_area_request",
+  "attorney_set_practice_subcategory",
+  // DEV-001 pass 6: a request's supporting documents (start and detach).
+  "resource_begin_practice_area_document",
+  "attorney_detach_practice_area_document",
+]);
+const STAFF_PRACTICE_AREA_ADAPTER =
+  "src/infrastructure/staff/staff-practice-area-adapter.ts";
+const STAFF_PRACTICE_AREA_RPCS = Object.freeze([
+  "staff_practice_area_queue",
+  "staff_practice_area_review",
+  "staff_review_practice_area",
+]);
+// DEV-001 pass 6 (PASS6-SPEC §3.4): the staff dashboard adapter calls the
+// three dashboard reads, each exactly once as a literal call through the
+// request's own unprivileged session (the jurisdictions' names come through
+// the operations adapter's own read); no other file names them.
+const STAFF_DASHBOARD_ADAPTER =
+  "src/infrastructure/staff/staff-dashboard-adapter.ts";
+const STAFF_DASHBOARD_RPCS = Object.freeze([
+  "staff_queue_counts",
+  "staff_dashboard_schedule",
+  "staff_marketplace_counts",
+]);
+// DEV-001 pass 5 (Feature 4): the attorney photo adapter calls the
+// attorney's photo functions, the staff photo read and decision, and the two
+// public photo reads, each exactly once as a literal call through the
+// request's own unprivileged session; it builds or receives no privileged
+// client, and no other file names any of these functions.
+const ATTORNEY_PHOTO_ADAPTER =
+  "src/infrastructure/professional/attorney-photo-adapter.ts";
+const ATTORNEY_PHOTO_RPCS = Object.freeze([
+  "attorney_profile_photo_requirements",
+  "attorney_profile_photo_status",
+  "attorney_profile_photo_content",
+  "public_attorney_photo_digests",
+  "staff_attorney_profile_photo",
+  "attorney_save_profile_photo",
+  "attorney_remove_profile_photo",
+  "staff_decide_profile_photo",
+]);
+// DEV-001 pass 11 (20261208030000, PASS3 A-APP-5): the attorney
+// professional adapter's one database read, the caller's own application
+// history, exactly once as a literal call through the request's own
+// unprivileged session; its writes stay with the shared request-client
+// module, and no other file names the function.
+const ATTORNEY_PROFESSIONAL_ADAPTER =
+  "src/infrastructure/professional/attorney-professional-adapter.ts";
+const ATTORNEY_PROFESSIONAL_RPCS = Object.freeze([
+  "attorney_application_history",
+]);
+const APPEARANCE_RPCS = Object.freeze([
+  "public_site_appearance",
+  "public_site_appearance_asset",
+  "staff_site_appearance_overview",
+  "staff_site_appearance_versions",
+  "staff_site_appearance_version",
+  "staff_site_appearance_preview",
+  "staff_site_appearance_assets",
+  "staff_site_appearance_asset",
+  "staff_save_site_appearance_draft",
+  "staff_publish_site_appearance",
+  "staff_restore_site_appearance",
+  "staff_reset_site_appearance",
+  "staff_discard_site_appearance_draft",
+  "staff_upload_site_appearance_asset",
+]);
+const PAYMENT_ADAPTER = "src/infrastructure/payments/payment-adapter.ts";
+const PAYMENT_RPCS = Object.freeze([
+  "client_request_payment",
+  "client_payment_receipt",
+  "client_payment_checkout",
+  "client_authorize_payment",
+  "attorney_payment_earnings",
+  "staff_finance_payments",
+  "staff_finance_payment",
+  "staff_finance_ledger",
+  "staff_finance_receipts",
+  "staff_finance_exceptions",
+  "staff_request_refund",
+  "staff_assign_reconciliation_exception",
+  "staff_resolve_reconciliation_exception",
+  "staff_request_reconciliation",
+  // DEV-001 (20261129010000): one payment's dispute events for finance staff.
+  "staff_payment_dispute_events",
+  // DEV-001 (journey fixes, S-FIN-1): the release of an uncaptured
+  // authorization (MVP-001 S11, 20261127020000), now offered to finance staff.
+  "staff_request_release",
+  // DEV-001 pass 3 (20261202020000, REC-4): one payment's Consultation id for
+  // finance staff.
+  "staff_payment_consultation",
+  // DEV-001 pass 8 (20261206030000, hosted E2E D12): the parties of payments
+  // for finance staff.
+  "staff_finance_payment_parties",
+  // DEV-001 pass 10 (20261208010000): one Consultation's latest payment id
+  // for finance staff (the staff consultation record's link).
+  "staff_consultation_payment",
+]);
+const CAPABILITY_PREDICATE_RPC =
+  'const result = await client.rpc("has_staff_capability", {\n                p_capability: capability,\n                p_jurisdiction: jurisdictionId,\n                p_any_jurisdiction: anyJurisdiction,\n              });';
+const CONFIGURATION_REQUEST_CLIENT =
+  "const client: RequestClient | null = await withinDeadline(\n      clientSource,\n      null,\n      deadlineMs,\n    );";
 const RPC_OCCURRENCES = Object.freeze({
-  [PRIVILEGED_MODULE]: 1,
-  [STAFF_ADAPTER]: 1,
+  // The quota decision and (MVP-001 S2) the three job worker calls and the
+  // four authentication-abuse decision calls, and (MVP-001 S3 part 2) the
+  // one AI suggestion recording call.
+  [PRIVILEGED_MODULE]:
+    1 +
+    Object.keys(JOB_WORKER_RPCS).length +
+    Object.keys(AUTHENTICATION_ABUSE_RPCS).length +
+    Object.keys(AI_SUGGESTION_RPCS).length +
+    // MVP-001 S7: the three payment recording calls.
+    Object.keys(PAYMENT_RECORDING_RPCS).length +
+    // MVP-001 S9: the three media recording calls.
+    Object.keys(MEDIA_RECORDING_RPCS).length +
+    // MVP-001 S10: the three notification recording calls.
+    Object.keys(NOTIFICATION_RECORDING_RPCS).length +
+    // The reviewed Staging access gate design (P2-925, DEV-001): the one
+    // deployment identity call.
+    1,
+  // MVP-001 S1: the staff adapter's second RPC is exactly the PS-A2
+  // environment accessor, pinned by name below.
+  [STAFF_ADAPTER]: 2,
   [REQUEST_WRITE_MODULE]: 2,
   [APPLICANT_ADAPTER]: 2,
   [CLIENT_INTAKE_ADAPTER]: CLIENT_INTAKE_RPCS.length,
+  // The configuration functions and predicate, plus the environment accessor.
+  [CONFIGURATION_ADAPTER]: CONFIGURATION_RPCS.length + 1,
+  // MVP-001 S3: the five resource functions.
+  [PROTECTED_RESOURCE_ADAPTER]: PROTECTED_RESOURCE_RPCS.length,
+  // MVP-001 S4: the nine schedule functions.
+  [SCHEDULE_ADAPTER]: SCHEDULE_RPCS.length,
+  // MVP-001 S5: the five discovery and referral functions, plus the
+  // environment accessor.
+  [DISCOVERY_ADAPTER]: DISCOVERY_RPCS.length + 1,
+  // MVP-001 S6: the eight request functions, plus the environment accessor.
+  [REQUEST_ADAPTER]: REQUEST_RPCS.length + 1,
+  // MVP-001 S6 PS-A3: the four offer functions, plus the environment
+  // accessor.
+  [OFFER_ADAPTER]: OFFER_RPCS.length + 1,
+  // MVP-001 S7: the fourteen payment functions, plus the environment
+  // accessor.
+  [PAYMENT_ADAPTER]: PAYMENT_RPCS.length + 1,
+  // MVP-001 S8: the four attorney request functions, plus the environment
+  // accessor.
+  [ATTORNEY_REQUEST_ADAPTER]: ATTORNEY_REQUEST_RPCS.length + 1,
+  // MVP-001 S9: the six Consultation functions, plus the environment
+  // accessor.
+  [CONSULTATION_ADAPTER]: CONSULTATION_RPCS.length + 1,
+  // MVP-001 S10: the eight communication and notification center functions
+  // (PS-A5: and the three versioning functions), plus the environment
+  // accessor.
+  [COMMUNICATION_ADAPTER]: COMMUNICATION_RPCS.length + 1,
+  // MVP-001 S11: the twenty-three completion functions, plus the environment
+  // accessor.
+  [COMPLETION_ADAPTER]: COMPLETION_RPCS.length + 1,
+  // MVP-001 S11 pass 2: the fifteen operations functions, plus the
+  // environment accessor.
+  [OPERATIONS_ADAPTER]: OPERATIONS_RPCS.length + 1,
+  // MVP-001 S11 pass 2B: the six workspace reads (no change, so no
+  // environment accessor).
+  [WORKSPACE_ADAPTER]: WORKSPACE_RPCS.length,
+  // MVP-001 S11 PS-A6: the thirteen privacy and security functions, plus the
+  // environment accessor.
+  [PRIVACY_ADAPTER]: PRIVACY_RPCS.length + 1,
+  // DEV-001: website & appearance studio: the fourteen appearance functions,
+  // plus the environment accessor.
+  [APPEARANCE_ADAPTER]: APPEARANCE_RPCS.length + 1,
+  // DEV-001 pass 5: the practice-area functions and reads.
+  [PRACTICE_AREA_ADAPTER]: PRACTICE_AREA_RPCS.length,
+  [STAFF_PRACTICE_AREA_ADAPTER]: STAFF_PRACTICE_AREA_RPCS.length,
+  // DEV-001 pass 6: the staff dashboard reads.
+  [STAFF_DASHBOARD_ADAPTER]: STAFF_DASHBOARD_RPCS.length,
+  // DEV-001 pass 5 (Feature 4): the attorney photo functions and reads.
+  [ATTORNEY_PHOTO_ADAPTER]: ATTORNEY_PHOTO_RPCS.length,
+  // DEV-001 pass 11: the application history read.
+  [ATTORNEY_PROFESSIONAL_ADAPTER]: ATTORNEY_PROFESSIONAL_RPCS.length,
 });
 
 // codes: app/ and src/ source paths mapped to their comment-free code.
@@ -2676,6 +3649,432 @@ function assertQuotaRpcContract(codes) {
     if (file === CLIENT_INTAKE_ADAPTER) {
       assert.doesNotMatch(code, /createClient\b|ADMIN_KEY|service_role/i);
     }
+    for (const name of CONFIGURATION_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === CONFIGURATION_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+    }
+    for (const name of PROTECTED_RESOURCE_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+        file === PROTECTED_RESOURCE_ADAPTER ? 2 : 0,
+        `${file}: ${name}`,
+      );
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\("${name}", \\{`, "g"))?.length ??
+          0,
+        file === PROTECTED_RESOURCE_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+    }
+    for (const name of SCHEDULE_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === SCHEDULE_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== SCHEDULE_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === SCHEDULE_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        SCHEDULE_RPCS.length,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning/i,
+      );
+    }
+    for (const name of DISCOVERY_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === DISCOVERY_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== DISCOVERY_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === DISCOVERY_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        DISCOVERY_RPCS.length + 1,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(/i,
+      );
+    }
+    for (const name of REQUEST_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === REQUEST_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== REQUEST_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === REQUEST_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        REQUEST_RPCS.length + 1,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(/i,
+      );
+    }
+    // MVP-001 S6 PS-A3: the offer functions, as for the request functions.
+    for (const name of OFFER_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === OFFER_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== OFFER_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === OFFER_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        OFFER_RPCS.length + 1,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(/i,
+      );
+    }
+    // MVP-001 S8: the attorney request functions, as for the offer functions.
+    for (const name of ATTORNEY_REQUEST_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === ATTORNEY_REQUEST_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== ATTORNEY_REQUEST_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === ATTORNEY_REQUEST_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        ATTORNEY_REQUEST_RPCS.length + 1,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(/i,
+      );
+    }
+    // MVP-001 S9: the Consultation functions, as for the offer functions.
+    for (const name of CONSULTATION_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === CONSULTATION_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== CONSULTATION_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === CONSULTATION_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        CONSULTATION_RPCS.length + 1,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(/i,
+      );
+    }
+    // MVP-001 S10: the communication functions, as for the Consultation
+    // functions.
+    for (const name of COMMUNICATION_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === COMMUNICATION_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== COMMUNICATION_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === COMMUNICATION_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        COMMUNICATION_RPCS.length + 1,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(/i,
+      );
+    }
+    // MVP-001 S11: the completion functions, as for the communication
+    // functions.
+    for (const name of COMPLETION_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === COMPLETION_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== COMPLETION_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === COMPLETION_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        COMPLETION_RPCS.length + 1,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(/i,
+      );
+    }
+    // MVP-001 S11 pass 2: the operations functions, as for the completion
+    // functions.
+    for (const name of OPERATIONS_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === OPERATIONS_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== OPERATIONS_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === OPERATIONS_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        OPERATIONS_RPCS.length + 1,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(/i,
+      );
+    }
+    // MVP-001 S11 pass 2B: the workspace reads, as for the operations
+    // functions.
+    for (const name of WORKSPACE_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === WORKSPACE_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== WORKSPACE_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === WORKSPACE_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        WORKSPACE_RPCS.length,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(|deployment_environment_identity/i,
+      );
+    }
+    // MVP-001 S11 PS-A6: the privacy and security functions, as for the
+    // operations functions.
+    for (const name of PRIVACY_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === PRIVACY_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== PRIVACY_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === PRIVACY_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        PRIVACY_RPCS.length + 1,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(/i,
+      );
+    }
+    // DEV-001: website & appearance studio: the appearance functions, as for
+    // the privacy and security functions.
+    for (const name of APPEARANCE_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === APPEARANCE_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== APPEARANCE_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    // DEV-001 pass 5: the practice-area functions, each exactly once in its
+    // own adapter and named nowhere else.
+    for (const [adapter, names] of [
+      [PRACTICE_AREA_ADAPTER, PRACTICE_AREA_RPCS],
+      [STAFF_PRACTICE_AREA_ADAPTER, STAFF_PRACTICE_AREA_RPCS],
+      // DEV-001 pass 6: the staff dashboard reads.
+      [STAFF_DASHBOARD_ADAPTER, STAFF_DASHBOARD_RPCS],
+      // DEV-001 pass 5 (Feature 4).
+      [ATTORNEY_PHOTO_ADAPTER, ATTORNEY_PHOTO_RPCS],
+    ]) {
+      for (const name of names) {
+        assert.equal(
+          code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+            0,
+          file === adapter ? 1 : 0,
+          `${file}: ${name}`,
+        );
+        if (file !== adapter) {
+          assert.equal(
+            code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+            0,
+            `${file}: ${name}`,
+          );
+        }
+      }
+      if (file === adapter) {
+        assert.equal(
+          code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+          names.length,
+        );
+        assert.doesNotMatch(
+          code,
+          /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning/i,
+        );
+      }
+    }
+    // DEV-001 pass 11: the professional adapter's one read, exactly once
+    // and named nowhere else, made on the request-scoped client of its
+    // unprivileged reads port (the adapter's privileged provisioning port is
+    // the server-only module's, which makes no database function call).
+    for (const name of ATTORNEY_PROFESSIONAL_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === ATTORNEY_PROFESSIONAL_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== ATTORNEY_PROFESSIONAL_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === ATTORNEY_PROFESSIONAL_ADAPTER) {
+      assert.equal(code.match(/client\.rpc\("[a-z_]+"/g)?.length, 1);
+      assert.ok(
+        code.includes(
+          'applicationHistory: async () =>\n          rowsResultOf(await client.rpc("attorney_application_history")),',
+        ),
+      );
+      assert.doesNotMatch(code, /admin\.rpc|adminKey|ADMIN_KEY|service_role/);
+    }
+    if (file === APPEARANCE_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        APPEARANCE_RPCS.length + 1,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(/i,
+      );
+    }
+    // MVP-001 S7: the payment functions, as for the offer functions.
+    for (const name of PAYMENT_RPCS) {
+      assert.equal(
+        code.match(new RegExp(`client\\.rpc\\(\\s*"${name}"`, "g"))?.length ??
+          0,
+        file === PAYMENT_ADAPTER ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      if (file !== PAYMENT_ADAPTER) {
+        assert.equal(
+          code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+          0,
+          `${file}: ${name}`,
+        );
+      }
+    }
+    if (file === PAYMENT_ADAPTER) {
+      assert.equal(
+        code.match(/client\.rpc\("[a-z_]+"/g)?.length,
+        PAYMENT_RPCS.length + 1,
+      );
+      assert.doesNotMatch(
+        code,
+        /\badmin\b|createClient\b|adminKey|ADMIN_KEY|service_role|registration-provisioning|\.from\(/i,
+      );
+    }
     assert.equal(
       code.match(/\brpc\b/gi)?.length ?? 0,
       RPC_OCCURRENCES[file] ?? 0,
@@ -2687,10 +4086,52 @@ function assertQuotaRpcContract(codes) {
       file,
     );
     assert.equal(
+      code.match(/client\.rpc\("deployment_environment_identity"\)/g)?.length ??
+        0,
+      file === STAFF_ADAPTER ||
+        file === CONFIGURATION_ADAPTER ||
+        file === DISCOVERY_ADAPTER ||
+        file === REQUEST_ADAPTER ||
+        file === OFFER_ADAPTER ||
+        file === PAYMENT_ADAPTER ||
+        file === ATTORNEY_REQUEST_ADAPTER ||
+        file === CONSULTATION_ADAPTER ||
+        file === COMMUNICATION_ADAPTER ||
+        file === COMPLETION_ADAPTER ||
+        file === OPERATIONS_ADAPTER ||
+        // MVP-001 S11 PS-A6: the privacy adapter's environment accessor.
+        file === PRIVACY_ADAPTER ||
+        // DEV-001: website & appearance studio: the appearance adapter's
+        // environment accessor.
+        file === APPEARANCE_ADAPTER
+        ? 1
+        : 0,
+      file,
+    );
+    assert.equal(
       code.match(/registration_quota_decide/g)?.length ?? 0,
       file === PRIVILEGED_MODULE ? 1 : 0,
       file,
     );
+    for (const [name, call] of [
+      ...Object.entries(JOB_WORKER_RPCS),
+      ...Object.entries(AUTHENTICATION_ABUSE_RPCS),
+      ...Object.entries(AI_SUGGESTION_RPCS),
+      ...Object.entries(PAYMENT_RECORDING_RPCS),
+      ...Object.entries(MEDIA_RECORDING_RPCS),
+      ...Object.entries(NOTIFICATION_RECORDING_RPCS),
+    ]) {
+      assert.equal(
+        code.match(new RegExp(`\\b${name}\\b`, "g"))?.length ?? 0,
+        file === PRIVILEGED_MODULE ? 1 : 0,
+        `${file}: ${name}`,
+      );
+      assert.equal(
+        code.split(call).length,
+        file === PRIVILEGED_MODULE ? 2 : 1,
+        `${file}: ${name}`,
+      );
+    }
   }
   const staffAdapter = codes.get(STAFF_ADAPTER);
   assert.equal(staffAdapter.split(SCOPE_PREDICATE_RPC).length, 2);
@@ -2707,6 +4148,24 @@ function assertQuotaRpcContract(codes) {
   assert.doesNotMatch(
     staffAdapter,
     /\badmin\b|createClient\b|adminKey|allow_any_jurisdiction: true/,
+  );
+  // The configuration adapter: every RPC is a literal call by its own name
+  // (no computed, destructured, or dynamic target), the predicate is called
+  // with exactly its three named arguments, and the request client is built
+  // in exactly two places, its read port and its write port.
+  const configurationAdapter = codes.get(CONFIGURATION_ADAPTER);
+  assert.equal(
+    configurationAdapter.match(/client\.rpc\("[a-z_]+"/g)?.length,
+    RPC_OCCURRENCES[CONFIGURATION_ADAPTER],
+  );
+  assert.equal(configurationAdapter.split(CAPABILITY_PREDICATE_RPC).length, 2);
+  assert.equal(
+    configurationAdapter.split(CONFIGURATION_REQUEST_CLIENT).length,
+    3,
+  );
+  assert.doesNotMatch(
+    configurationAdapter,
+    /\badmin\b|createClient\b|adminKey|registration-provisioning|has_manage_attorney_verification_scope/,
   );
   for (const file of [REQUEST_WRITE_MODULE, APPLICANT_ADAPTER]) {
     const code = codes.get(file);
@@ -2731,26 +4190,335 @@ function assertQuotaRpcContract(codes) {
     provisioning,
     /\nconst DIGEST = \/\^\[0-9a-f\]\{64\}\$\/;\n\nfunction isDigest\(value: unknown\): value is string \{\n {2}return typeof value === "string" && DIGEST\.test\(value\);\n\}\n\nfunction isMaximum\(value: unknown\): value is number \{\n {2}return Number\.isSafeInteger\(value\) && \(value as number\) >= 1;\n\}\n/,
   );
-  // Five privileged clients (Admin provisioning, the P3-002
+  // Ten privileged clients (Admin provisioning, the P3-002
   // attorney-applicant provisioning, the P3-003 professional and staff
-  // verification provisioning, and the quota decision) and one publishable
-  // client (the confirmation request), each built only from the verified
-  // binding.
+  // verification provisioning, the quota decision, the MVP-001 S2
+  // operational job worker, the MVP-001 S2 authentication-abuse decisions,
+  // the MVP-001 S3 protected storage port, the MVP-001 S3 part 2 AI
+  // suggestion recording port, and the MVP-001 S7 payment recording port;
+  // MVP-001 S9: eleven with the media recording port; MVP-001 S10: twelve
+  // with the notification recording port; the reviewed Staging access gate
+  // design, P2-925 under DEV-001: thirteen with the deployment identity port)
+  // and one publishable client (the confirmation request), each built only
+  // from the verified binding.
   assert.equal(
     provisioning.match(
       /\bcreate\(binding\.url, binding\.adminKey, clientOptions\(\)\)/g,
     ).length,
-    5,
+    13,
   );
-  assert.equal(provisioning.match(/\bcreate\(/g).length, 6);
+  assert.equal(provisioning.match(/\bcreate\(/g).length, 14);
   assert.equal(provisioning.match(/\bbinding\.publishableKey\b/g).length, 1);
-  assert.equal(provisioning.match(/\bbinding\.adminKey\b/g).length, 5);
+  assert.equal(provisioning.match(/\bbinding\.adminKey\b/g).length, 13);
+  // The reviewed Staging access gate design (P2-925, DEV-001): the deployment
+  // identity port is built like the other ports, the verified binding first
+  // and then its one cookie-free privileged client, never returned; it sits
+  // in its own section between the binding check and the payment recording
+  // port, offers exactly its one read, makes exactly the one literal accessor
+  // call with no argument under its two-second deadline, answers rows or
+  // unreadable, and reads or writes no table and calls nothing else.
+  const identityStart = provisioning.indexOf(
+    "export async function createDeploymentIdentityPort(",
+  );
+  const identityEnd = provisioning.indexOf(
+    "export async function createPaymentRecorder(",
+  );
+  assert.ok(
+    provisioning.indexOf("export function hasPrivilegedProjectBinding(") <
+      identityStart && identityStart < identityEnd,
+  );
+  const identity = provisioning.slice(identityStart, identityEnd);
+  assert.match(
+    identity,
+    /\): Promise<\{ readonly read: \(\) => Promise<RowsResult> \} \| null> \{\n {2}const binding = readProjectBinding\(environment\);\n {2}if \(binding === null\) \{\n {4}return null;\n {2}\}\n {2}const admin = create\(binding\.url, binding\.adminKey, clientOptions\(\)\);\n {2}return Object\.freeze\(\{\n {4}read: async \(\) => \{\n {6}try \{\n {8}return rowsResultOf\(\n {10}await admin\n/,
+  );
+  assert.deepEqual(
+    [...identity.matchAll(/^ {4}(\w+): async /gm)].map((match) => match[1]),
+    ["read"],
+  );
+  assert.equal(identity.split(DEPLOYMENT_IDENTITY_RPC).length, 2);
+  assert.equal(identity.match(/\.rpc\(/g).length, 1);
+  assert.equal(identity.match(/deployment_environment_identity/g).length, 1);
+  assert.match(identity, /\} catch \{\n {8}return UNREADABLE_ROWS;\n {6}\}/);
+  assert.match(provisioning, /^const IDENTITY_CALL_DEADLINE_MS = 2000;$/m);
+  assert.equal(
+    provisioning.match(/deployment_environment_identity/g).length,
+    1,
+  );
+  assert.doesNotMatch(
+    identity,
+    /\.from\(|\.storage\b|\.insert\(|\.update\(|\.upsert\(|\.delete\(|auth\.admin|deployment_environment\b|record_deployment_environment|return admin\b|admin[,;)]|process\.env|\.\.\./,
+  );
+  // The worker port is built exactly like the other ports: the verified
+  // binding first, then its one cookie-free privileged client, never
+  // returned; it offers exactly the three worker calls and nothing else.
+  const workerStart = provisioning.indexOf(
+    "export async function createJobWorkerPort(",
+  );
+  const workerEnd = provisioning.indexOf("const MAX_IDS = 500;");
+  assert.ok(workerStart > 0 && workerEnd > workerStart);
+  const worker = provisioning.slice(workerStart, workerEnd);
+  assert.match(
+    worker,
+    /\): Promise<JobWorkerPort \| null> \{\n {2}const binding = readProjectBinding\(environment\);\n {2}if \(binding === null\) \{\n {4}return null;\n {2}\}\n {2}const admin = create\(binding\.url, binding\.adminKey, clientOptions\(\)\);\n {2}return Object\.freeze\(\{\n {4}claim: async /,
+  );
+  // DEV-001 pass 5: and the scoped claim of one matter.
+  assert.deepEqual(
+    [...worker.matchAll(/^ {4}(\w+): async /gm)].map((match) => match[1]),
+    ["claim", "claimScoped", "complete", "fail"],
+  );
+  assert.equal(worker.match(/\.rpc\(/g).length, 4);
+  assert.doesNotMatch(
+    worker,
+    /\.from\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(|auth\.admin|job_enqueue|job_cancel_for_subject|operational_jobs|return admin\b|admin[,;)]|process\.env|\.\.\./,
+  );
+  // MVP-001 S2 (PS-A4): the authentication-abuse port is built the same
+  // way, sits in its own section before the worker port, offers exactly its
+  // four decision calls, and never reads or writes a table, an Auth
+  // account, or the counters directly.
+  const abuseStart = provisioning.indexOf(
+    "export async function createAuthenticationAbusePort(",
+  );
+  assert.ok(abuseStart > 0 && abuseStart < workerStart);
+  const abuse = provisioning.slice(abuseStart, workerStart);
+  assert.match(
+    abuse,
+    /\): Promise<AuthenticationAbusePort \| null> \{\n {2}const binding = readProjectBinding\(environment\);\n {2}if \(binding === null\) \{\n {4}return null;\n {2}\}\n {2}const admin = create\(binding\.url, binding\.adminKey, clientOptions\(\)\);\n {2}return Object\.freeze\(\{\n {4}reserve: async /,
+  );
+  assert.deepEqual(
+    [...abuse.matchAll(/^ {4}(\w+): async /gm)].map((match) => match[1]),
+    ["reserve", "recordFailure", "recordSuccess", "reportUnavailable"],
+  );
+  assert.equal(abuse.match(/\.rpc\(/g).length, 4);
+  assert.equal(
+    abuse.match(
+      /\.abortSignal\(AbortSignal\.timeout\(ABUSE_CALL_DEADLINE_MS\)\)/g,
+    ).length,
+    4,
+  );
+  assert.match(provisioning, /^const ABUSE_CALL_DEADLINE_MS = 2000;$/m);
+  assert.doesNotMatch(
+    abuse,
+    /\.from\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(|auth\.admin|authentication_abuse_counters|audit_events|return admin\b|admin[,;)]|process\.env|\.\.\./,
+  );
+  // MVP-001 S3: the protected storage port is built the same way, sits in
+  // its own section before the authentication-abuse port, offers exactly its
+  // two operations, works only in the one private bucket at the path it
+  // derives from a resource id, never replaces an object, signs for the fixed
+  // short lifetime only, and offers no listing, reading, moving, copying,
+  // replacing, public URL, removal, table access, or database call.
+  const storageStart = provisioning.indexOf(
+    "export async function createProtectedStoragePort(",
+  );
+  assert.ok(storageStart > 0 && storageStart < abuseStart);
+  const storage = provisioning.slice(storageStart, abuseStart);
+  assert.match(
+    storage,
+    /\): Promise<ProtectedStorage \| null> \{\n {2}const binding = readProjectBinding\(environment\);\n {2}if \(binding === null\) \{\n {4}return null;\n {2}\}\n {2}const admin = create\(binding\.url, binding\.adminKey, clientOptions\(\)\);\n {2}return Object\.freeze\(\{\n {4}store: async /,
+  );
+  assert.deepEqual(
+    [...storage.matchAll(/^ {4}(\w+): async /gm)].map((match) => match[1]),
+    ["store", "signedUrl"],
+  );
+  assert.equal(
+    storage.match(/await admin\.storage\n\s+\.from\(PROTECTED_BUCKET\)\n/g)
+      ?.length,
+    2,
+  );
+  assert.equal(storage.match(/\.from\(/g).length, 2);
+  // The two storage client calls and the signed-object URL prefix.
+  assert.equal(storage.match(/\bstorage\b/g).length, 3);
+  assert.equal(
+    storage.split(
+      "const prefix = `${binding.url}/storage/v1/object/sign/${PROTECTED_BUCKET}/${path}?token=`;",
+    ).length,
+    2,
+  );
+  assert.equal(
+    storage.match(
+      /\.upload\(path, bytes, \{\n\s+contentType: type,\n\s+upsert: false,\n\s+cacheControl: "0",\n\s+\}\);/g,
+    )?.length,
+    1,
+  );
+  assert.equal(
+    storage.match(/\.createSignedUrl\(\n\s+path,\n\s+SIGNED_URL_SECONDS,\n/g)
+      ?.length,
+    1,
+  );
+  assert.equal(
+    storage.match(/const path = objectPathOf\(resourceId\);/g).length,
+    2,
+  );
+  assert.equal(storage.match(/\bpath\b/g).length, 9);
+  assert.doesNotMatch(
+    storage,
+    /\.rpc\(|\.from\("|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.remove\(|\.list\(|\.download\(|\.move\(|\.copy\(|getPublicUrl|createSignedUrls|createSignedUploadUrl|uploadToSignedUrl|upsert: true|auth\.admin|return admin\b|admin[,;)]|process\.env|\.\.\./,
+  );
+  assert.match(
+    provisioning,
+    /^const SIGNED_SUFFIX = \/\^\[A-Za-z0-9\._-\]\+\(\?:&download=\)\?\$\/;$/m,
+  );
+  // MVP-001 S3 part 2: the AI suggestion recording port is built the same
+  // way, sits in its own section before the storage port, offers exactly its
+  // one operation, checks every argument before the one literal call under a
+  // deadline, reads the answer strictly, and reads or writes no table and
+  // calls nothing else.
+  const recorderStart = provisioning.indexOf(
+    "export async function createAiSuggestionRecorder(",
+  );
+  assert.ok(recorderStart > 0 && recorderStart < storageStart);
+  // MVP-001 S7: the payment recording port is built the same way, sits in
+  // its own section before the AI suggestion recording port, offers exactly
+  // its three calls, checks every argument before each literal call under a
+  // deadline, reads each answer strictly, and reads or writes no table, Auth
+  // account or payment row directly and calls nothing else.
+  const paymentStart = provisioning.indexOf(
+    "export async function createPaymentRecorder(",
+  );
+  // MVP-001 S9: the media recording port sits in its own section between the
+  // payment recording port and the AI suggestion recording port, pinned the
+  // same way below.
+  const mediaStart = provisioning.indexOf(
+    "export async function createMediaRecorder(",
+  );
+  // MVP-001 S10: the notification recording port sits in its own section
+  // between the media recording port and the AI suggestion recording port,
+  // pinned the same way below.
+  const notificationStart = provisioning.indexOf(
+    "export async function createNotificationRecorder(",
+  );
+  assert.ok(paymentStart > 0 && paymentStart < mediaStart);
+  assert.ok(mediaStart < notificationStart);
+  assert.ok(notificationStart < recorderStart);
+  const payment = provisioning.slice(paymentStart, mediaStart);
+  assert.match(
+    payment,
+    /\): Promise<PaymentRecorder \| null> \{\n {2}const binding = readProjectBinding\(environment\);\n {2}if \(binding === null\) \{\n {4}return null;\n {2}\}\n {2}const admin = create\(binding\.url, binding\.adminKey, clientOptions\(\)\);\n {2}return Object\.freeze\(\{\n {4}jobContext: async /,
+  );
+  assert.deepEqual(
+    [...payment.matchAll(/^ {4}(\w+): async /gm)].map((match) => match[1]),
+    ["jobContext", "recordOperation", "recordEvent"],
+  );
+  assert.equal(payment.match(/\.rpc\(/g).length, 3);
+  assert.equal(
+    payment.match(
+      /\.abortSignal\(AbortSignal\.timeout\(PAYMENT_CALL_DEADLINE_MS\)\)/g,
+    ).length,
+    3,
+  );
+  assert.match(provisioning, /^const PAYMENT_CALL_DEADLINE_MS = 10_000;$/m);
+  assert.match(
+    payment,
+    /return error === null \? recordOutcomeOf\(data\) : "unknown";/,
+  );
+  assert.match(
+    payment,
+    /return error === null \? eventAnswerOf\(data\) : UNKNOWN_EVENT;/,
+  );
+  assert.doesNotMatch(
+    payment,
+    /\.from\(|\.storage\b|\.insert\(|\.update\(|\.upsert\(|\.delete\(|auth\.admin|payment_transactions|ledger_entries|external_event_receipts|reconciliation_exceptions|audit_events|return admin\b|admin[,;)]|process\.env|\.\.\./,
+  );
+  // MVP-001 S9: the media recording port, exactly as the payment recording
+  // port: built the same way, offering exactly its three calls, checking
+  // every argument before each literal call under a deadline, reading each
+  // answer strictly, and reading or writing no table, Auth account, Media
+  // Room or Consultation row directly and calling nothing else.
+  const media = provisioning.slice(mediaStart, notificationStart);
+  assert.match(
+    media,
+    /\): Promise<MediaRecorder \| null> \{\n {2}const binding = readProjectBinding\(environment\);\n {2}if \(binding === null\) \{\n {4}return null;\n {2}\}\n {2}const admin = create\(binding\.url, binding\.adminKey, clientOptions\(\)\);\n {2}return Object\.freeze\(\{\n {4}jobContext: async /,
+  );
+  assert.deepEqual(
+    [...media.matchAll(/^ {4}(\w+): async /gm)].map((match) => match[1]),
+    ["jobContext", "recordOperation", "recordEvent"],
+  );
+  assert.equal(media.match(/\.rpc\(/g).length, 3);
+  assert.equal(
+    media.match(
+      /\.abortSignal\(AbortSignal\.timeout\(MEDIA_CALL_DEADLINE_MS\)\)/g,
+    ).length,
+    3,
+  );
+  assert.match(provisioning, /^const MEDIA_CALL_DEADLINE_MS = 10_000;$/m);
+  assert.match(
+    media,
+    /return error === null \? mediaRecordOutcomeOf\(data\) : "unknown";/,
+  );
+  assert.match(
+    media,
+    /return error === null \? mediaEventAnswerOf\(data\) : UNKNOWN_MEDIA_EVENT;/,
+  );
+  assert.doesNotMatch(
+    media,
+    /\.from\(|\.storage\b|\.insert\(|\.update\(|\.upsert\(|\.delete\(|auth\.admin|media_rooms|media_sessions|session_participation_records|consultations|external_event_receipts|reconciliation_exceptions|audit_events|return admin\b|admin[,;)]|process\.env|\.\.\./,
+  );
+  // MVP-001 S10: the notification recording port, exactly as the media
+  // recording port: built the same way, offering exactly its three calls,
+  // checking every argument before each literal call under a deadline, reading
+  // each answer strictly, and reading or writing no table, Auth account,
+  // Notification or business row directly and calling nothing else (the
+  // recipient's address comes only from notification_job_context).
+  const notification = provisioning.slice(notificationStart, recorderStart);
+  assert.match(
+    notification,
+    /\): Promise<NotificationRecorder \| null> \{\n {2}const binding = readProjectBinding\(environment\);\n {2}if \(binding === null\) \{\n {4}return null;\n {2}\}\n {2}const admin = create\(binding\.url, binding\.adminKey, clientOptions\(\)\);\n {2}return Object\.freeze\(\{\n {4}jobContext: async /,
+  );
+  assert.deepEqual(
+    [...notification.matchAll(/^ {4}(\w+): async /gm)].map((match) => match[1]),
+    ["jobContext", "recordAttempt", "recordEvent"],
+  );
+  assert.equal(notification.match(/\.rpc\(/g).length, 3);
+  assert.equal(
+    notification.match(
+      /\.abortSignal\(AbortSignal\.timeout\(NOTIFICATION_CALL_DEADLINE_MS\)\)/g,
+    ).length,
+    3,
+  );
+  assert.match(
+    provisioning,
+    /^const NOTIFICATION_CALL_DEADLINE_MS = 10_000;$/m,
+  );
+  assert.match(
+    notification,
+    /return error === null \? notificationRecordOutcomeOf\(data\) : "unknown";/,
+  );
+  assert.doesNotMatch(
+    notification,
+    /\.from\(|\.storage\b|\.insert\(|\.update\(|\.upsert\(|\.delete\(|auth\.admin|auth\.users|notifications\b|notification_attempts|external_event_receipts|reconciliation_exceptions|audit_events|return admin\b|admin[,;)]|process\.env|\.\.\./,
+  );
+  const recorder = provisioning.slice(recorderStart, storageStart);
+  assert.match(
+    recorder,
+    /\): Promise<SuggestionRecorder \| null> \{\n {2}const binding = readProjectBinding\(environment\);\n {2}if \(binding === null\) \{\n {4}return null;\n {2}\}\n {2}const admin = create\(binding\.url, binding\.adminKey, clientOptions\(\)\);\n {2}return Object\.freeze\(\{\n {4}record: async \(input\) => \{\n {6}try \{\n {8}if \(!isRecordInput\(input\)\) \{\n {10}return UNKNOWN_RECORD;\n {8}\}\n/,
+  );
+  assert.deepEqual(
+    [...recorder.matchAll(/^ {4}(\w+): async /gm)].map((match) => match[1]),
+    ["record"],
+  );
+  assert.equal(recorder.match(/\.rpc\(/g).length, 1);
+  assert.equal(
+    recorder.match(
+      /\.abortSignal\(AbortSignal\.timeout\(AI_RECORD_DEADLINE_MS\)\)/g,
+    ).length,
+    1,
+  );
+  assert.match(
+    recorder,
+    /return error === null \? recordAnswerOf\(data\) : UNKNOWN_RECORD;/,
+  );
+  assert.match(provisioning, /^const AI_RECORD_DEADLINE_MS = 5000;$/m);
+  assert.doesNotMatch(
+    recorder,
+    /\.from\(|\.storage\b|\.insert\(|\.update\(|\.upsert\(|\.delete\(|auth\.admin|ai_suggestions|jurisdiction_assessments|audit_events|intakes|return admin\b|admin[,;)]|process\.env|\.\.\./,
+  );
 }
 
 // The exact export list: the original three, the one narrow quota
 // capability, the one narrow P3-002 attorney-applicant capability, the
-// P3-003 binding check (a boolean only, building no client), and the two
-// narrow P3-003 professional and staff verification capabilities, and no
+// P3-003 binding check (a boolean only, building no client), the two
+// narrow P3-003 professional and staff verification capabilities, and the
+// one narrow MVP-001 S2 operational job worker capability, and no
 // re-export, default export, or wildcard.
 function assertPrivilegedExports(provisioning) {
   assert.deepEqual(
@@ -2764,13 +4532,33 @@ function assertPrivilegedExports(provisioning) {
       "createRegistrationProvisioning",
       "createConfirmationDispatch",
       "hasPrivilegedProjectBinding",
+      // The reviewed Staging access gate design (P2-925, DEV-001): the one
+      // narrow deployment identity capability.
+      "createDeploymentIdentityPort",
+      // MVP-001 S7: the one narrow payment recording capability.
+      "createPaymentRecorder",
+      // MVP-001 S9: the one narrow media recording capability.
+      "createMediaRecorder",
+      // MVP-001 S10: the one narrow notification recording capability.
+      "createNotificationRecorder",
+      // MVP-001 S3 part 2: the one narrow AI suggestion recording capability.
+      "createAiSuggestionRecorder",
+      // MVP-001 S3: the one narrow protected storage capability.
+      "createProtectedStoragePort",
+      // MVP-001 S2: the one narrow authentication-abuse decision capability.
+      "createAuthenticationAbusePort",
+      "createJobWorkerPort",
       "createAttorneyProfessionalProvisioning",
       "createStaffVerificationProvisioning",
       "createAttorneyApplicantProvisioning",
       "decideQuotaRpc",
     ],
   );
-  assert.equal(provisioning.match(/\bexport\b/g).length, 8);
+  // MVP-001 S9: fourteen with the media recording capability. MVP-001 S10:
+  // fifteen with the notification recording capability. The reviewed Staging
+  // access gate design (P2-925, DEV-001): sixteen with the deployment
+  // identity capability.
+  assert.equal(provisioning.match(/\bexport\b/g).length, 16);
   // The binding check returns only whether a binding exists.
   assert.match(
     provisioning,
@@ -2794,8 +4582,16 @@ test("37. the privileged module stays server-only, and no public signUp or enrol
     assert.ok(sources.includes(file), file);
   }
   const codes = new Map(sources.map((file) => [file, codeOf(read(file))]));
+  // The reviewed Staging access gate design (P2-925, DEV-001): the gate's one
+  // removal is exactly the Authorization request header after its check, never a row or an account.
+  const GATE = "src/infrastructure/environment/staging-access-gate.ts";
+  const HEADER_REMOVAL = '\n  request.headers.delete("authorization");\n';
+  assert.equal(codes.get(GATE).split(HEADER_REMOVAL).length, 2);
   for (const file of sources) {
-    const code = codes.get(file);
+    const code =
+      file === GATE
+        ? codes.get(file).replace(HEADER_REMOVAL, "\n")
+        : codes.get(file);
     // No public signUp, magic-link, or OTP-creation path. The only RPC is the
     // quota decision, and the only code exchange is the P2-008 recovery
     // exception, both checked below.
@@ -2819,8 +4615,9 @@ test("37. the privileged module stays server-only, and no public signUp or enrol
       file,
     );
     // Only the two server entry points, the server-only P3-002 attorney
-    // application adapter, and the server-only P3-003 professional and staff
-    // verification adapters load the privileged module, and no client module
+    // application adapter, the server-only P3-003 professional and staff
+    // verification adapters, and (MVP-001 S2) the server-only operational job
+    // worker adapter load the privileged module, and no client module
     // reaches it.
     const imports = importsOf(read(file));
     if (
@@ -2835,6 +4632,35 @@ test("37. the privileged module stays server-only, and no public signUp or enrol
           "src/infrastructure/identity/attorney-application-provisioning.ts",
           "src/infrastructure/professional/attorney-professional-adapter.ts",
           "src/infrastructure/staff/staff-verification-adapter.ts",
+          "src/infrastructure/jobs/job-worker-adapter.ts",
+          // MVP-001 S2: the server-only authentication-abuse control.
+          "src/infrastructure/identity/authentication-abuse-control.ts",
+          // MVP-001 S3: the server-only protected resource adapter, which
+          // only bounds the storage port in time.
+          "src/infrastructure/resources/protected-resource-adapter.ts",
+          // MVP-001 S3 part 2: the server-only AI suggestion sources, which
+          // only bound the recording port in time.
+          "src/infrastructure/client/intake-suggestion-adapter.ts",
+          // MVP-001 S7: the server-only payment job wiring and the
+          // server-only Stripe webhook adapter, which only hand the payment
+          // recording port to the payment handlers and the event recording.
+          "src/infrastructure/payments/payment-jobs.ts",
+          "src/infrastructure/payments/stripe-webhook.ts",
+          // MVP-001 S9: the server-only media job wiring and the server-only
+          // Daily webhook adapter, which only hand the media recording port to
+          // the media handlers and the event recording.
+          "src/infrastructure/media/media-jobs.ts",
+          "src/infrastructure/media/daily-webhook.ts",
+          // MVP-001 S10: the server-only notification job wiring and the
+          // server-only Resend webhook adapter, which only hand the
+          // notification recording port to the notification handler and the
+          // event recording.
+          "src/infrastructure/notifications/notification-jobs.ts",
+          "src/infrastructure/notifications/resend-webhook.ts",
+          // The reviewed Staging access gate design (P2-925, DEV-001): the
+          // server-only gate, which only reads the deployment identity
+          // through the one identity port, bounded in time.
+          "src/infrastructure/environment/staging-access-gate.ts",
         ].includes(file),
         file,
       );
@@ -2861,12 +4687,34 @@ test("37. the privileged module stays server-only, and no public signUp or enrol
     importsOf(read("src/infrastructure/identity/registration-provisioning.ts")),
     [
       "@supabase/supabase-js",
+      // MVP-001 S3 part 2: the recording port's type, its argument check,
+      // and its strict answer reader.
+      "../../application/ai-suggestion.ts",
       "../../application/attorney-application.ts",
       "../../application/attorney-professional.ts",
+      // MVP-001 S2: the authentication-abuse port's type, its argument
+      // checks, and its strict answer readers.
+      "../../application/authentication-abuse-control.ts",
       "../../application/client-registration.ts",
+      // MVP-001 S2: the worker port's type and its strict answer readers.
+      "../../application/job-worker.ts",
+      // MVP-001 S9: the media recording port's type, its argument checks,
+      // and its strict answer readers.
+      "../../application/media-provider.ts",
+      // MVP-001 S10: the notification recording port's type, its argument
+      // checks, and its strict answer readers.
+      "../../application/notifications.ts",
+      // MVP-001 S7: the payment recording port's type, its argument checks,
+      // and its strict answer readers.
+      "../../application/payments.ts",
       "../../application/policy-selection.ts",
       "../../application/professional-records.ts",
+      // MVP-001 S3: the storage port's type, its path derivation, the bucket,
+      // the byte ceiling, the content-type check, and the URL lifetime.
+      "../../application/protected-resources.ts",
       "../../application/staff-verification.ts",
+      // DEV-001: the registration path hint's one fixed user-metadata key.
+      "../../application/workspace-routing.ts",
     ],
   );
   assertPrivilegedExports(provisioning);
@@ -2921,6 +4769,115 @@ test("37. the privileged module stays server-only, and no public signUp or enrol
         "return admin;\n}\n",
       ),
     ),
+    // MVP-001 S2 (PS-A4): the abuse decision calls are pinned the same way.
+    "abuse call in the control adapter": variant(
+      "src/infrastructure/identity/authentication-abuse-control.ts",
+      (code) =>
+        `${code}\nconst again = (admin) => admin.rpc("authentication_abuse_reserve", {});\n`,
+    ),
+    "dynamic abuse rpc target": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace('.rpc("authentication_abuse_reserve", {', ".rpc(target, {"),
+    ),
+    "extra abuse argument": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace(
+        "            p_failure_kind: failure,\n",
+        "            p_failure_kind: failure,\n            p_window_seconds: 900,\n",
+      ),
+    ),
+    "abuse call without a deadline": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace(
+        "            p_auth_user_id: accountId,\n          })\n          .abortSignal(AbortSignal.timeout(ABUSE_CALL_DEADLINE_MS));",
+        "            p_auth_user_id: accountId,\n          });",
+      ),
+    ),
+    // MVP-001 S3: the storage port and the resource functions.
+    "storage replacing an object": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace("upsert: false,", "upsert: true,"),
+    ),
+    "storage removal": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace(
+        "        return error === null && data?.path === path;",
+        "        await admin.storage.from(PROTECTED_BUCKET).remove([path]);\n        return error === null && data?.path === path;",
+      ),
+    ),
+    "storage listing": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace(
+        "        const url = data?.signedUrl;",
+        "        await admin.storage.from(PROTECTED_BUCKET).list();\n        const url = data?.signedUrl;",
+      ),
+    ),
+    "caller-chosen object path": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace(
+        "        const path = objectPathOf(resourceId);",
+        "        const path = resourceId;",
+      ),
+    ),
+    "longer signed lifetime": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace("            SIGNED_URL_SECONDS,\n", "            3600,\n"),
+    ),
+    "another bucket": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace(
+        "        const { data, error } = await admin.storage\n          .from(PROTECTED_BUCKET)\n          .upload(",
+        '        const { data, error } = await admin.storage\n          .from("public-files")\n          .upload(',
+      ),
+    ),
+    "resource function through a privileged client": variant(
+      PRIVILEGED_MODULE,
+      (code) =>
+        `${code}\nconst again = (admin) => admin.rpc("resource_authorize_access", {});\n`,
+    ),
+    "second resource call in the adapter": variant(
+      PROTECTED_RESOURCE_ADAPTER,
+      (code) =>
+        `${code}\nconst again = (client) => client.rpc("resource_finalize_upload", {});\n`,
+    ),
+    "resource call in an action": variant(
+      "app/client/actions.ts",
+      (code) =>
+        `${code}\nconst again = (client) => client.rpc("resource_begin_voice_memo", {});\n`,
+    ),
+    // MVP-001 S3 part 2: the AI suggestion recording call is pinned the same
+    // way, and the client's decision calls stay in the client adapter.
+    "AI recording through the request client": variant(
+      CLIENT_INTAKE_ADAPTER,
+      (code) =>
+        `${code}\nconst again = (client) => client.rpc("ai_record_intake_suggestion", {});\n`,
+    ),
+    "AI recording in the suggestion sources": variant(
+      "src/infrastructure/client/intake-suggestion-adapter.ts",
+      (code) =>
+        `${code}\nconst again = (admin) => admin.rpc("ai_record_intake_suggestion", {});\n`,
+    ),
+    "AI recording in an action": variant(
+      "app/client/actions.ts",
+      (code) =>
+        `${code}\nconst again = (admin) => admin.rpc("ai_record_intake_suggestion", {});\n`,
+    ),
+    "dynamic AI recording target": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace('.rpc("ai_record_intake_suggestion", {', ".rpc(target, {"),
+    ),
+    "extra AI recording argument": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace(
+        "            p_generated_at: input.generatedAt,\n",
+        "            p_generated_at: input.generatedAt,\n            p_presented_at: input.generatedAt,\n",
+      ),
+    ),
+    "AI recording without a deadline": variant(PRIVILEGED_MODULE, (code) =>
+      code.replace(
+        "          })\n          .abortSignal(AbortSignal.timeout(AI_RECORD_DEADLINE_MS));",
+        "          });",
+      ),
+    ),
+    "second confirmation call elsewhere": variant(
+      "app/client/actions.ts",
+      (code) =>
+        `${code}\nconst again = (client) => client.rpc("client_confirm_ai_suggestion", {});\n`,
+    ),
+    "review call outside the staff adapter": variant(
+      "app/staff/actions.ts",
+      (code) =>
+        `${code}\nconst again = (client) => client.rpc("staff_review_jurisdiction_assessment", {});\n`,
+    ),
   };
   for (const [name, codesVariant] of Object.entries(forbiddenRpc)) {
     assert.notDeepEqual(codesVariant, codes, name);
@@ -2941,6 +4898,11 @@ test("37. the privileged module stays server-only, and no public signUp or enrol
     "generic attorney capability name": provisioning.replace(
       "export async function createAttorneyApplicantProvisioning(",
       "export async function createAdminClient(",
+    ),
+    // MVP-001 S3 part 2.
+    "generic AI capability name": provisioning.replace(
+      "export async function createAiSuggestionRecorder(",
+      "export async function createAiClient(",
     ),
   };
   for (const [name, code] of Object.entries(forbiddenExports)) {
@@ -3055,6 +5017,8 @@ test("37. the privileged module stays server-only, and no public signUp or enrol
     [
       "process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
       "process.env.NEXT_PUBLIC_SUPABASE_URL",
+      // MVP-001 D-9: the server environment class setting (PS-A2).
+      "process.env.ROSUNO_ENVIRONMENT_CLASS",
       "process.env.ROSUNO_SUPABASE_ADMIN_KEY",
       "process.env.ROSUNO_SUPABASE_EXPECTED_PROJECT_REF",
     ],
@@ -3064,25 +5028,30 @@ test("37. the privileged module stays server-only, and no public signUp or enrol
     /next\/headers|cookies|\bheaders\s*[:(]|Authorization|\bconsole\b|\bthrow\b/,
   );
   // Admin creation carries exactly the email, the password, and an
-  // unconfirmed state: no metadata, role, or redirect.
+  // unconfirmed state: no role or redirect. DEV-001: and the registration
+  // path hint as user metadata under its one fixed key (a routing hint that
+  // confers nothing); never app metadata, a role or a redirect.
   assert.match(
     provisioning,
-    /await admin\.auth\.admin\.createUser\(\{\n {8}email,\n {8}password,\n {8}email_confirm: false,\n {6}\}\);/,
+    /await admin\.auth\.admin\.createUser\(\{\n {8}email,\n {8}password,\n {8}email_confirm: false,\n {8}user_metadata: \{ \[REGISTRATION_PATH_KEY\]: registrationPath \},\n {6}\}\);/,
   );
   assert.equal(provisioning.match(/\.createUser\(/g).length, 1);
   assert.match(
     provisioning,
     /await publicClient\.auth\.resend\(\{\n {8}type: "signup",\n {8}email,\n {6}\}\);/,
   );
+  assert.equal(provisioning.match(/user_metadata/g).length, 1);
   assert.doesNotMatch(
     provisioning,
-    /user_metadata|app_metadata|redirectTo|emailRedirectTo|options:/,
+    /app_metadata|redirectTo|emailRedirectTo|options:/,
   );
   // The application boundary stays provider-neutral and holds no state.
   const application = codeOf(read("src/application/client-registration.ts"));
   assert.deepEqual(importsOf(read("src/application/client-registration.ts")), [
     "./form-operation.ts",
     "./session.ts",
+    // DEV-001: the registration path hint's reading (registrationPathOf).
+    "./workspace-routing.ts",
   ]);
   assert.doesNotMatch(
     application,
@@ -3097,19 +5066,56 @@ test("37. the privileged module stays server-only, and no public signUp or enrol
 });
 
 test("38. registration navigation is fixed first-party links on the sign-in and home pages", () => {
+  // MVP-001 S1 (D-1 corrected forward to the sign-in page): while account
+  // creation was refused by design, sign-in offered no account-creation
+  // link. DEV-001 pass 7 (PASS6-SPEC §4 row 28; P2-923 DECISION C opened
+  // self-registration): the design's sign-up question links exactly one of
+  // the two fixed sign-up entries, chosen by the fixed copy of the checked
+  // continuation (src/presentation/sign-in-entry.ts); the recovery link is
+  // the page's one literal address and the header's logo returns home.
   const signIn = codeOf(read("app/sign-in/page.tsx"));
-  assert.match(
-    signIn,
-    /<ButtonLink variant="secondary" href="\/sign-up">\n\s+Create an account\n\s+<\/ButtonLink>/,
+  assert.doesNotMatch(signIn, /\/sign-up|Create an account/);
+  assert.deepEqual(
+    [...signIn.matchAll(/\bhref="([^"]*)"/g)].map((match) => match[1]),
+    ["/forgot-password"],
   );
-  assert.equal(signIn.match(/href="\/sign-up"/g).length, 1);
+  const entry = codeOf(read("src/presentation/sign-in-entry.ts"));
+  assert.deepEqual(
+    [...entry.matchAll(/^ {2}switchHref: "([^"]*)",$/gm)].map(
+      (match) => match[1],
+    ),
+    ["/sign-up", "/sign-up?path=attorney"],
+  );
+  // P2-923 (DECISION C) activated hosted self-registration, so the site
+  // chrome's visitor header offers sign-up beside sign-in (DEV-001, the
+  // owner's UI/UX design). The fixed confirmation-resume link and the help
+  // and privacy entry points are fixed first-party links of the site chrome,
+  // which the home page renders.
   const home = codeOf(read("app/page.tsx"));
+  const chrome = codeOf(read("src/presentation/site-chrome.tsx"));
   assert.match(
     home,
-    /<ButtonLink variant="secondary" href="\/sign-up">\n\s+Create an account\n\s+<\/ButtonLink>\n\s+<ButtonLink variant="tertiary" href="\/auth\/confirm">\n\s+Finish account confirmation\n\s+<\/ButtonLink>/,
+    /<SitePage session=\{view\.session\} signOut=\{signOut\}>/,
   );
-  // Links only: the home page still has just the one sign-out form.
-  assert.equal(home.match(/<form\b/g).length, 1);
+  assert.equal(chrome.match(/href="\/sign-up"/g).length, 1);
+  assert.equal(chrome.match(/href="\/sign-in"/g).length, 1);
+  assert.equal(
+    chrome.match(
+      /\{ href: "\/auth\/confirm", label: "Finish account confirmation" \}/g,
+    ).length,
+    1,
+  );
+  assert.equal(
+    chrome.match(/\{ href: "\/help", label: "Help & FAQ" \}/g).length,
+    1,
+  );
+  assert.equal(
+    chrome.match(/\{ href: "\/privacy", label: "Privacy" \}/g).length,
+    1,
+  );
+  // Links only on the home page; the chrome's one form is the sign-out action.
+  assert.doesNotMatch(home, /<form\b/);
+  assert.equal(chrome.match(/<form\b/g).length, 1);
   // The sign-up route is a page and its action, and nothing else.
   assert.deepEqual(filesIn("app/sign-up/"), [
     "app/sign-up/actions.ts",

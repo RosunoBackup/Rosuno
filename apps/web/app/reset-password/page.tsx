@@ -15,12 +15,12 @@ import {
   Cluster,
   Eyebrow,
   Heading,
-  Page,
   Stack,
   Surface,
   Text,
   TextField,
 } from "../../src/presentation/design-system.tsx";
+import { AuthFrame } from "../../src/presentation/auth-frame.tsx";
 import { completeRecovery } from "./actions.ts";
 
 type ResetPasswordPageProps = {
@@ -51,8 +51,8 @@ export default function ResetPasswordPage({
   return (
     <>
       <meta name="robots" content="noindex, nofollow, noarchive" />
-      <meta name="referrer" content="no-referrer" />
-      <Page density="public">
+      <meta name="referrer" content="strict-origin" />
+      <AuthFrame>
         <Surface emphasis="raised" labelledBy="reset-password-title">
           <Stack>
             <Eyebrow>Rosuno</Eyebrow>
@@ -193,7 +193,7 @@ export default function ResetPasswordPage({
             )}
           </Stack>
         </Surface>
-      </Page>
+      </AuthFrame>
     </>
   );
 }
