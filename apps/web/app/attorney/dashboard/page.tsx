@@ -190,7 +190,6 @@ import {
   availabilityText,
   COMPLIANCE_ALERT_NOTE,
   countText,
-  DASHBOARD_INTRO,
   EARNINGS_NOTE,
   evidenceAgedText,
   instantText,
@@ -791,7 +790,6 @@ export default async function AttorneyDashboardPage({
       {/* DEV-001 performance pass: a safety net; the presence poll refreshes
           this page as soon as the Requests awaiting the attorney change. */}
       <LiveRefresh seconds={60} />
-      <p className="xs subtle aw-lead">{DASHBOARD_INTRO}</p>
       {/* DEV-001 release 6 (pass 18a): the activation panel, first. */}
       {checklist === null ? null : (
         <ActivationPanel
@@ -921,41 +919,44 @@ export default async function AttorneyDashboardPage({
             <span className="xs subtle grow">{EARNINGS_NOTE}</span>
           </div>
         </Card>
-        <Card
-          id="dashboard-coming"
-          title="Coming up"
-          count={consultations === null ? undefined : coming.length}
-          link={{
-            href: "/attorney/consultations",
-            label: "All consultations",
-          }}
-          place="w-z5 w-up"
-        >
-          {consultations === null ? (
-            <Unavailable />
-          ) : (
-            <div className="w-uplw">
-              <div
-                className="w-upl"
-                tabIndex={0}
-                role="region"
-                aria-label="Upcoming consultations, scrollable"
-              >
-                {coming.length === 0 ? (
-                  <p className="sm muted aw-none">Nothing else booked yet.</p>
-                ) : (
-                  coming.map((entry) => (
-                    <ComingRow
-                      key={entry.id}
-                      entry={entry}
-                      change={comingChanges.get(entry.id) ?? null}
-                    />
-                  ))
-                )}
+        {/* An empty "Coming up" repeats "Up next"'s empty line: omitted. */}
+        {consultations !== null && coming.length === 0 ? null : (
+          <Card
+            id="dashboard-coming"
+            title="Coming up"
+            count={consultations === null ? undefined : coming.length}
+            link={{
+              href: "/attorney/consultations",
+              label: "All consultations",
+            }}
+            place="w-z5 w-up"
+          >
+            {consultations === null ? (
+              <Unavailable />
+            ) : (
+              <div className="w-uplw">
+                <div
+                  className="w-upl"
+                  tabIndex={0}
+                  role="region"
+                  aria-label="Upcoming consultations, scrollable"
+                >
+                  {coming.length === 0 ? (
+                    <p className="sm muted aw-none">Nothing else booked yet.</p>
+                  ) : (
+                    coming.map((entry) => (
+                      <ComingRow
+                        key={entry.id}
+                        entry={entry}
+                        change={comingChanges.get(entry.id) ?? null}
+                      />
+                    ))
+                  )}
+                </div>
               </div>
-            </div>
-          )}
-        </Card>
+            )}
+          </Card>
+        )}
         <Card id="dashboard-alerts" title="Recent updates" place="w-rec">
           {/* DEV-001 pass 11 (A-UP-2): the newest Notifications, then the
               alerts under their own label. */}

@@ -90,6 +90,7 @@ import {
   Stepper,
   Timeline,
 } from "../../../../src/presentation/request-progress.tsx";
+import { Disclosure } from "../../../../src/presentation/design-system.tsx";
 import { SUPABASE_SERVER_SESSION_SOURCE } from "../../../../src/infrastructure/identity/server-session-source.ts";
 import { scheduleReadPathDrains } from "../../../../src/infrastructure/jobs/read-path-drain.ts";
 import { logRequestEvent } from "../../../../src/infrastructure/observability/request-log.ts";
@@ -161,6 +162,22 @@ export const metadata: Metadata = {
 
 // The page outside the request itself (sign-in, refusal, unavailable): the
 // heading and one panel.
+function EndedFold({
+  ended,
+  children,
+}: {
+  readonly ended: boolean;
+  readonly children: ReactNode;
+}) {
+  return ended ? (
+    <Disclosure summary="Payment and history">
+      <div className="stack l-g14">{children}</div>
+    </Disclosure>
+  ) : (
+    <>{children}</>
+  );
+}
+
 function RequestFrame({
   session,
   title,
@@ -343,6 +360,11 @@ export default async function RequestPage({
     "awaiting_attorney",
   ].includes(view.displayState);
   const accepted = decision !== null && decision.state === "accepted";
+  // A request that ended without a meeting (not sent, expired, withdrawn,
+  // declined, could not proceed): the progress stepper means nothing, and the
+  // payment and history detail folds behind one control.
+  const endedWithoutMeeting =
+    !accepted && decision !== null && decision.endedReason != null;
   // DEV-001 (hosted E2E D1): "Checking your payment" only right after a
   // success return from Checkout, while a confirmation is plausibly in
   // flight; an attempt the client left open shows the payment panel again
@@ -557,20 +579,22 @@ export default async function RequestPage({
           }
         />
       ) : null}
-      <Stepper
-        steps={[
-          { label: "Choose", state: "done" },
-          { label: "Review", state: "done" },
-          {
-            label: "Attorney responds",
-            state: decision?.decidedAt ? "done" : undecided ? "cur" : "todo",
-          },
-          {
-            label: "Meet",
-            state: meetDone ? "done" : accepted ? "cur" : "todo",
-          },
-        ]}
-      />
+      {endedWithoutMeeting ? null : (
+        <Stepper
+          steps={[
+            { label: "Choose", state: "done" },
+            { label: "Review", state: "done" },
+            {
+              label: "Attorney responds",
+              state: decision?.decidedAt ? "done" : undecided ? "cur" : "todo",
+            },
+            {
+              label: "Meet",
+              state: meetDone ? "done" : accepted ? "cur" : "todo",
+            },
+          ]}
+        />
+      )}
       {waitingRoom ? (
         <p className="lbl-sm rz-rq-wait">Talk Now waiting room</p>
       ) : null}
@@ -811,189 +835,195 @@ export default async function RequestPage({
           ))}
         </div>
       )}
-      {payment !== null &&
-      payment.step === "not_applicable" &&
-      latest === null ? null : (
-        <div className="stack l-g10 l-pt12-bt1-solid-line">
-          <h2 className="h4">Payment</h2>
-          {payment === null ? (
-            <Alert tone="error" title="Payment status unavailable" role="alert">
-              The payment status could not be shown right now. Please try again
-              later.
-            </Alert>
-          ) : (
-            <>
-              <Text>{PAYMENT_STEP_TEXT[payment.step]}</Text>
-              {latest === null ? null : (
-                <div className="stack l-g10" aria-label="Latest payment">
-                  <Row label="Status">
-                    <ClientPill
-                      tone={
-                        (paymentState ?? PAYMENT_STATE_LABELS[latest.state])
-                          .tone
-                      }
-                    >
-                      {
-                        (paymentState ?? PAYMENT_STATE_LABELS[latest.state])
-                          .label
-                      }
-                    </ClientPill>
-                  </Row>
-                  <Row label="Started">
-                    <LocalTime at={latest.createdAt} style="day-time" />
-                  </Row>
-                  {latest.authorizedAt === null ? null : (
-                    <Row label="Authorized">
-                      <LocalTime at={latest.authorizedAt} style="day-time" />
+      <EndedFold ended={endedWithoutMeeting}>
+        {payment !== null &&
+        payment.step === "not_applicable" &&
+        latest === null ? null : (
+          <div className="stack l-g10 l-pt12-bt1-solid-line">
+            <h2 className="h4">Payment</h2>
+            {payment === null ? (
+              <Alert
+                tone="error"
+                title="Payment status unavailable"
+                role="alert"
+              >
+                The payment status could not be shown right now. Please try
+                again later.
+              </Alert>
+            ) : (
+              <>
+                <Text>{PAYMENT_STEP_TEXT[payment.step]}</Text>
+                {latest === null ? null : (
+                  <div className="stack l-g10" aria-label="Latest payment">
+                    <Row label="Status">
+                      <ClientPill
+                        tone={
+                          (paymentState ?? PAYMENT_STATE_LABELS[latest.state])
+                            .tone
+                        }
+                      >
+                        {
+                          (paymentState ?? PAYMENT_STATE_LABELS[latest.state])
+                            .label
+                        }
+                      </ClientPill>
                     </Row>
-                  )}
-                  {paymentLines.length === 0 ? null : (
-                    <div className="stack l-g4">
-                      {paymentLines.map((line) => (
-                        <p className="sm" key={line}>
-                          {line}
-                        </p>
-                      ))}
+                    <Row label="Started">
+                      <LocalTime at={latest.createdAt} style="day-time" />
+                    </Row>
+                    {latest.authorizedAt === null ? null : (
+                      <Row label="Authorized">
+                        <LocalTime at={latest.authorizedAt} style="day-time" />
+                      </Row>
+                    )}
+                    {paymentLines.length === 0 ? null : (
+                      <div className="stack l-g4">
+                        {paymentLines.map((line) => (
+                          <p className="sm" key={line}>
+                            {line}
+                          </p>
+                        ))}
+                      </div>
+                    )}
+                    <div className="row l-g10-fwrwrap">
+                      <AppLink
+                        className="btn btn-line btn-sm"
+                        href={`/client/payments/${latest.id}`}
+                      >
+                        View payment receipt
+                      </AppLink>
                     </div>
-                  )}
-                  <div className="row l-g10-fwrwrap">
-                    <AppLink
-                      className="btn btn-line btn-sm"
-                      href={`/client/payments/${latest.id}`}
-                    >
-                      View payment receipt
-                    </AppLink>
                   </div>
-                </div>
-              )}
-              {payment.payable && !payNow ? (
-                <AuthorizePaymentForm
-                  requestId={record.id}
-                  label={
-                    latest?.state === "pending_authorization"
-                      ? CONTINUE_LABEL
-                      : AUTHORIZE_LABEL
-                  }
-                />
-              ) : null}
-              <p className="xs subtle">{PAYMENT_STATUS_NOTE}</p>
-            </>
-          )}
-        </div>
-      )}
-      {view.withdrawable ? (
-        <WithdrawRequestForm
-          requestId={record.id}
-          attorneyFirstName={first}
-          consultationHref={
-            decision !== null && decision.consultationId !== null
-              ? clientConsultationPathFor(decision.consultationId)
-              : "/client/consultations"
-          }
-        />
-      ) : null}
-      <Timeline
-        items={[
-          // DEV-001 (hosted E2E D1): when the payment is authorized before
-          // the attorney decides, the Request reaches the attorney only once
-          // its payment is checked; until then it is only started.
-          ...(paymentFirst
-            ? [
-                { title: "Request started", at: record.createdAt },
-                {
-                  title: "Payment authorization recorded",
-                  at: latest?.authorizedAt ?? null,
-                },
-                // DEV-001 release 6 staging fixes (F16, CORRECTIONS-SPEC
-                // item 6): a Request not sent never reached the attorney.
-                ...(notSent
-                  ? []
-                  : [
-                      {
-                        title: "Request sent to the attorney",
-                        at: latest?.authorizedAt ?? null,
-                      },
-                    ]),
-              ]
-            : [
-                { title: "Request sent", at: record.createdAt },
-                ...(latest === null
-                  ? []
-                  : [
-                      {
-                        title: "Payment authorization recorded",
-                        at: latest.authorizedAt,
-                      },
-                    ]),
-              ]),
-          // DEV-001 release 6 staging fixes (F16): a Request that ended
-          // without a decision says how it ended, never "Not yet"; one that
-          // never reached the attorney (an unpaid lapse, or ended not sent
-          // at the payment check) says it was not sent, never that the
-          // attorney didn't respond.
-          notSent
-            ? {
-                title: "Your request wasn’t sent",
-                at: null,
-                note: authorized ? "Not sent" : "Payment not completed",
-              }
-            : decision?.endedReason === "expired"
-              ? {
-                  title: "The attorney didn’t respond in time",
-                  at: null,
-                  note: "The request expired",
-                }
-              : decision?.endedReason === "withdrawn"
-                ? {
-                    title: "You withdrew the request",
-                    at: null,
-                    note: "Withdrawn",
-                  }
-                : decision?.endedReason === "could_not_proceed"
-                  ? {
-                      title: "The request couldn’t go ahead",
-                      at: null,
-                      note: "Ended",
+                )}
+                {payment.payable && !payNow ? (
+                  <AuthorizePaymentForm
+                    requestId={record.id}
+                    label={
+                      latest?.state === "pending_authorization"
+                        ? CONTINUE_LABEL
+                        : AUTHORIZE_LABEL
                     }
-                  : {
-                      title:
-                        decision?.endedReason === "declined"
-                          ? "The attorney declined"
-                          : accepted
-                            ? "The attorney accepted"
-                            : "The attorney responds",
-                      at: decision?.decidedAt ?? null,
-                    },
-          ...(accepted && decision.bookingStart !== null
-            ? [{ title: "Consultation time", at: decision.bookingStart }]
-            : []),
-          // DEV-001 release 6 staging fixes (P3, MAIN:2990, 4309): an
-          // accepted move, with the time it was moved from.
-          ...(change !== null &&
-          change.moved_at !== null &&
-          change.moved_from_start !== null
-            ? [
-                {
-                  title: TIMELINE_MOVED,
-                  at: change.moved_at,
-                  detail: (
-                    <>
-                      {`${TIMELINE_WAS} `}
-                      <LocalTime
-                        at={change.moved_from_start}
-                        style="day-time"
-                      />
-                    </>
-                  ),
-                },
-              ]
-            : []),
-          // DEV-001 release 6 staging fixes (P3, CLI:697).
-          ...(accepted && decision.consultationState === "cancelled"
-            ? [{ title: TIMELINE_CANCELLED, at: null, done: true, note: "" }]
-            : []),
-        ]}
-      />
+                  />
+                ) : null}
+                <p className="xs subtle">{PAYMENT_STATUS_NOTE}</p>
+              </>
+            )}
+          </div>
+        )}
+        {view.withdrawable ? (
+          <WithdrawRequestForm
+            requestId={record.id}
+            attorneyFirstName={first}
+            consultationHref={
+              decision !== null && decision.consultationId !== null
+                ? clientConsultationPathFor(decision.consultationId)
+                : "/client/consultations"
+            }
+          />
+        ) : null}
+        <Timeline
+          items={[
+            // DEV-001 (hosted E2E D1): when the payment is authorized before
+            // the attorney decides, the Request reaches the attorney only once
+            // its payment is checked; until then it is only started.
+            ...(paymentFirst
+              ? [
+                  { title: "Request started", at: record.createdAt },
+                  {
+                    title: "Payment authorization recorded",
+                    at: latest?.authorizedAt ?? null,
+                  },
+                  // DEV-001 release 6 staging fixes (F16, CORRECTIONS-SPEC
+                  // item 6): a Request not sent never reached the attorney.
+                  ...(notSent
+                    ? []
+                    : [
+                        {
+                          title: "Request sent to the attorney",
+                          at: latest?.authorizedAt ?? null,
+                        },
+                      ]),
+                ]
+              : [
+                  { title: "Request sent", at: record.createdAt },
+                  ...(latest === null
+                    ? []
+                    : [
+                        {
+                          title: "Payment authorization recorded",
+                          at: latest.authorizedAt,
+                        },
+                      ]),
+                ]),
+            // DEV-001 release 6 staging fixes (F16): a Request that ended
+            // without a decision says how it ended, never "Not yet"; one that
+            // never reached the attorney (an unpaid lapse, or ended not sent
+            // at the payment check) says it was not sent, never that the
+            // attorney didn't respond.
+            notSent
+              ? {
+                  title: "Your request wasn’t sent",
+                  at: null,
+                  note: authorized ? "Not sent" : "Payment not completed",
+                }
+              : decision?.endedReason === "expired"
+                ? {
+                    title: "The attorney didn’t respond in time",
+                    at: null,
+                    note: "The request expired",
+                  }
+                : decision?.endedReason === "withdrawn"
+                  ? {
+                      title: "You withdrew the request",
+                      at: null,
+                      note: "Withdrawn",
+                    }
+                  : decision?.endedReason === "could_not_proceed"
+                    ? {
+                        title: "The request couldn’t go ahead",
+                        at: null,
+                        note: "Ended",
+                      }
+                    : {
+                        title:
+                          decision?.endedReason === "declined"
+                            ? "The attorney declined"
+                            : accepted
+                              ? "The attorney accepted"
+                              : "The attorney responds",
+                        at: decision?.decidedAt ?? null,
+                      },
+            ...(accepted && decision.bookingStart !== null
+              ? [{ title: "Consultation time", at: decision.bookingStart }]
+              : []),
+            // DEV-001 release 6 staging fixes (P3, MAIN:2990, 4309): an
+            // accepted move, with the time it was moved from.
+            ...(change !== null &&
+            change.moved_at !== null &&
+            change.moved_from_start !== null
+              ? [
+                  {
+                    title: TIMELINE_MOVED,
+                    at: change.moved_at,
+                    detail: (
+                      <>
+                        {`${TIMELINE_WAS} `}
+                        <LocalTime
+                          at={change.moved_from_start}
+                          style="day-time"
+                        />
+                      </>
+                    ),
+                  },
+                ]
+              : []),
+            // DEV-001 release 6 staging fixes (P3, CLI:697).
+            ...(accepted && decision.consultationState === "cancelled"
+              ? [{ title: TIMELINE_CANCELLED, at: null, done: true, note: "" }]
+              : []),
+          ]}
+        />
+      </EndedFold>
     </StatusLayout>
   );
 }

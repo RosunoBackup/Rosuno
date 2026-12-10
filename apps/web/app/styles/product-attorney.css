@@ -4011,3 +4011,15 @@
 .rz-testnote .rz-testmark {
   margin-left: 0;
 }
+
+/* DEV-001 (responsive simplification): on a phone the Performance card shows
+   the counts that matter and leaves the outcome breakdown and the long
+   explanatory notes out. The full breakdown is on the Earnings page and on
+   wider screens. */
+@media (max-width: 700px) {
+  .aw-perf .aw-perf-split,
+  .aw-perf > .xs.subtle,
+  .aw-perf .w-kpi .xs {
+    display: none;
+  }
+}
