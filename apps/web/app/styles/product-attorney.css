@@ -4115,3 +4115,19 @@
     font-weight: 600;
   }
 }
+
+/* DEV-001 (responsive simplification): a page's section switch is one
+   scrollable row on phones, not a wrapped grid. */
+@media (max-width: 700px) {
+  .W .w-segsm.aw-switch {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+  }
+  .W .w-segsm.aw-switch a {
+    flex: none;
+    white-space: nowrap;
+  }
+}
