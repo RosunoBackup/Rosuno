@@ -415,7 +415,6 @@ export default async function StaffConsultationsPage({
     <StaffFrame
       title="Consultations"
       subtitle="Consultations waiting for an outcome, and the operations review items."
-      lead={<p>{OPERATIONS_NOTE}</p>}
       local
     >
       <TabLinks
