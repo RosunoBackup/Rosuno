@@ -477,18 +477,20 @@ export default async function AttorneyRequestsPage() {
             </>
           )}
         </section>
-        <section className="w-box w-rdet" aria-label="Request details">
-          <div className="w-empty">
-            <p className="sm b">Select a request</p>
-            <p className="xs muted">Details and actions appear here.</p>
-          </div>
-          <div className="w-rqd aw-rqnotes">
-            <Text tone="muted">{QUEUE_INTRO}</Text>
-            <Text size="small" tone="muted">
-              {DECIDE_BY_NOTE}
-            </Text>
-          </div>
-        </section>
+        {view.entries.length === 0 && changes.awaiting.length === 0 ? null : (
+          <section className="w-box w-rdet" aria-label="Request details">
+            <div className="w-empty">
+              <p className="sm b">Select a request</p>
+              <p className="xs muted">Details and actions appear here.</p>
+            </div>
+            <div className="w-rqd aw-rqnotes">
+              <Text tone="muted">{QUEUE_INTRO}</Text>
+              <Text size="small" tone="muted">
+                {DECIDE_BY_NOTE}
+              </Text>
+            </div>
+          </section>
+        )}
       </div>
     </AttorneyWorkspace>
   );
