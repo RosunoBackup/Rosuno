@@ -128,7 +128,7 @@ export const CLIENT_HOME_NONE =
 export const FIND_ATTORNEY_LABEL = "Find an attorney";
 
 export const PAYMENTS_INTRO =
-  "Every payment attempt of your consultation requests, newest first, with the state Rosuno has recorded. Open one to see its receipt and any refund as the ledger recorded it.";
+  "Every payment attempt, newest first. Open one for its receipt and any refund.";
 export const NO_PAYMENTS = "You have no payments yet.";
 
 export function refundText(
