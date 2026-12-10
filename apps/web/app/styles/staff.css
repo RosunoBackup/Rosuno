@@ -2581,3 +2581,12 @@
     text-align: right;
   }
 }
+
+/* DEV-001 (responsive simplification): the analytics filter links are real
+   touch targets on phones. */
+@media (max-width: 700px) {
+  .W.st .st-filters a {
+    display: inline-block;
+    padding: 9px 6px;
+  }
+}
