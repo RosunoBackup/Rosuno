@@ -4059,3 +4059,18 @@
   flex-wrap: wrap;
   max-width: 100%;
 }
+
+/* DEV-001 (responsive simplification): comfortable touch targets for the
+   workspace's small text links and the period switch on phones. */
+@media (max-width: 700px) {
+  .W a.link,
+  .W .w-feed a,
+  .W .w-segsm a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+  .W .w-segsm a {
+    padding-inline: 12px;
+  }
+}

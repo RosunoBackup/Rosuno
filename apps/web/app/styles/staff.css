@@ -2553,3 +2553,15 @@
     display: none;
   }
 }
+
+/* DEV-001 (responsive simplification): comfortable touch targets for the
+   staff workspace's small links and filter chips on phones. */
+@media (max-width: 700px) {
+  .W.st a.link,
+  .W.st .seg a,
+  .W.st .st-chips a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 36px;
+  }
+}
