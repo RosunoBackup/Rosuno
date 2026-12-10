@@ -226,10 +226,17 @@ export function SiteFooter({
   readonly session?: SiteSession;
 } = {}) {
   return (
-    <footer className="l-bt1-solid-line-p56-0-36-bgpage" data-rz="site.footer">
+    <footer
+      className={
+        session === "anonymous"
+          ? "l-bt1-solid-line-p56-0-36-bgpage"
+          : "l-bt1-solid-line-p56-0-36-bgpage rz-foot-in"
+      }
+      data-rz="site.footer"
+    >
       <div className="wrap">
         <div className="l-dgrid-cols4fr-2fr-2fr-2fr-2fr-g40">
-          <div className="stack l-g14">
+          <div className="stack l-g14 rz-foot-about">
             <AppLink className="brand" data-rz="site.footer.brand" href="/">
               <BrandMark />
               rosuno
@@ -242,7 +249,7 @@ export function SiteFooter({
           </div>
           {SITE_FOOTER.map((column) => (
             <nav
-              className="stack l-g10-aiflex-start"
+              className="stack l-g10-aiflex-start rz-foot-col"
               data-rz="site.footer.column"
               key={column.heading}
               aria-label={column.heading}

@@ -505,3 +505,21 @@
     grid-column: 1 / -1;
   }
 }
+
+/* DEV-001 (responsive simplification): signed in, on a phone the footer is
+   only its legal line; the link columns repeat the navigation. */
+@media (max-width: 700px) {
+  .rz-foot-in {
+    padding-block: 20px 24px;
+  }
+  .rz-foot-in .rz-foot-col,
+  .rz-foot-in .rz-foot-about {
+    display: none;
+  }
+  .rz-foot-in .row.between {
+    margin-top: 0;
+    padding-top: 0;
+    border-top: 0;
+    flex-wrap: wrap;
+  }
+}
