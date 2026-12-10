@@ -95,10 +95,18 @@ function firstErrors(
 }
 
 // Reads a professional action's outcome as ok or the failure to show.
-function professional(state: ProfessionalActionState): Failed | null {
+function professional(
+  state: ProfessionalActionState,
+  notSaved: Failed = failed(
+    "invalid",
+    "That wasn't saved. Check what you entered and try again.",
+  ),
+): Failed | null {
   switch (state.status) {
     case "saved":
       return null;
+    case "not-saved":
+      return notSaved;
     case "invalid": {
       const errors = firstErrors(state.fieldErrors);
       return failed(
@@ -181,6 +189,16 @@ async function saveAdmissionRun(input: {
   form.set("effective_until", input.expires);
   const problem = professional(
     await saveLicenseClaim(ATTORNEY_PROFESSIONAL_SOURCES, form),
+    // The database refuses a bar number another account already holds, and
+    // says only that nothing was saved.
+    failed(
+      "invalid",
+      "This bar number couldn't be saved. Check it: a number can be registered to one account only.",
+      {
+        license_number:
+          "Check this number: it may be registered to another account.",
+      },
+    ),
   );
   if (problem !== null) {
     return problem;
