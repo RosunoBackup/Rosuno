@@ -142,7 +142,7 @@ test("15C-1. routing per role and state: clients land on the home page, applican
     [ready({ registrationPath: "attorney" }), "/attorney/apply"],
     [ready({ attorney: "in-progress" }), "/attorney/professional"],
     [ready({ attorney: "more-information" }), "/attorney/professional"],
-    [ready({ attorney: "under-review" }), "/attorney/application"],
+    [ready({ attorney: "under-review" }), "/attorney/dashboard"],
     [ready({ attorney: "approved" }), "/attorney/dashboard"],
     [ready({ staff: true }), "/staff"],
     // QA-02: a staff member who also holds a client profile.
@@ -744,7 +744,10 @@ test("15C-7. the status hub shows nothing as Locked to an applicant: weekly hour
   // Fees are "with Rosuno" only where the offer read itself answers no
   // options for the stage, never by the page's own rule; weekly hours are
   // always the attorney's, with their link; both are offered at every stage.
-  const page = codeOf(read("app/attorney/application/page.tsx"));
+  const page = codeOf(
+    read("app/attorney/application/page.tsx") +
+      read("app/attorney/application/status-page.tsx"),
+  );
   assert.ok(page.includes("resolveAttorneyOffers(OFFER_SOURCES),"));
   assert.ok(
     page.includes("resolveAttorneySchedule(ATTORNEY_SCHEDULE_SOURCES),"),

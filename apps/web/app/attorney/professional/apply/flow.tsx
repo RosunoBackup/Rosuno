@@ -295,7 +295,7 @@ export function ApplicationFlow({
               step={step}
               sending={sending}
               onSend={() => setSending(true)}
-              onSent={() => router.push("/attorney/application")}
+              onSent={() => router.push("/attorney/dashboard")}
               onFailed={() => setSending(false)}
             />
             <footer className="ap-actions">

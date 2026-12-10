@@ -70,7 +70,7 @@ export function applicantLinkOfPath(path: string | null): string {
   if (path !== null && /^\/attorney\/professional(?:\/|$)/.test(path)) {
     return "/attorney/professional";
   }
-  return "/attorney/application";
+  return "/attorney/dashboard";
 }
 
 export function AttorneyShell({

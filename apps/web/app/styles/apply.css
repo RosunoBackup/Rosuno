@@ -1049,3 +1049,9 @@
     justify-content: center;
   }
 }
+
+.gs-quiet {
+  margin-top: 8px;
+  display: flex;
+  justify-content: flex-end;
+}

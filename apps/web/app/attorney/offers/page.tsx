@@ -305,7 +305,7 @@ export default async function AttorneyOffersPage() {
       }}
       // DEV-001 pass 16b: before approval, the applicant's own navigation
       // (fees are prepared from the applicant workspace's Overview).
-      applicant={view.stage === "approved" ? null : "/attorney/application"}
+      applicant={view.stage === "approved" ? null : "/attorney/dashboard"}
     >
       {view.stage === "approved" ? null : (
         <div className="aw-offer-prep">

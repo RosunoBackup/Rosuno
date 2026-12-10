@@ -857,7 +857,10 @@ test("P16E-5. 'Add weekly hours' is done only with a weekly rule: a date's extra
       'kept.schedule?.status === "ready"\n              ? hasWeeklyHours(kept.schedule.rules)\n              : null,',
     ),
   );
-  const application = codeOf(read("app/attorney/application/page.tsx"));
+  const application = codeOf(
+    read("app/attorney/application/page.tsx") +
+      read("app/attorney/application/status-page.tsx"),
+  );
   assert.equal(
     application.match(
       /const hoursDone =\n {4}schedule !== null &&\n {4}schedule\.status === "ready" &&\n {4}hasWeeklyHours\(schedule\.rules\);/g,

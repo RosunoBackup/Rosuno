@@ -918,7 +918,7 @@ test("P18A-12. the review: each section summarised with its state and Edit, the 
   const forms = codeOf(read("app/attorney/professional/forms.tsx"));
   assert.ok(
     forms.includes(
-      'if (state.status === "saved") {\n      router.push("/attorney/application");\n    }',
+      'if (state.status === "saved") {\n      router.push("/attorney/dashboard");\n    }',
     ),
   );
 });

@@ -279,7 +279,7 @@ test("P16B-1. the application is five sections in the owner's order, opened by o
   // first.
   assert.match(
     html,
-    /<nav class="rz-apnav" aria-label="Your application"><a href="\/attorney\/application" data-section-link="">Overview<\/a>/,
+    /<nav class="rz-apnav" aria-label="Your application"><a href="\/attorney\/dashboard" data-section-link="">Overview<\/a>/,
   );
 });
 
@@ -675,7 +675,7 @@ test("P16B-6. each attorney lands where the owner's routing says: a new attorney
   for (const [standing, destination] of [
     ["in-progress", "/attorney/professional"],
     ["more-information", "/attorney/professional"],
-    ["under-review", "/attorney/application"],
+    ["under-review", "/attorney/dashboard"],
     ["approved", "/attorney/dashboard"],
     ["suspended", "/attorney/application"],
     ["removed", "/attorney/application"],
@@ -729,7 +729,7 @@ test("P16B-6. each attorney lands where the owner's routing says: a new attorney
   ]) {
     assert.ok(
       codeOf(read(file)).includes(
-        'applicant={view.stage === "approved" ? null : "/attorney/application"}',
+        'applicant={view.stage === "approved" ? null : "/attorney/dashboard"}',
       ),
       file,
     );
@@ -754,7 +754,10 @@ test("P16B-7. the applicant workspace's 'Prepare your profile': the real editor 
   // workspace, and the profile is prepared in the application's About you
   // (the profile studio, which shows the name and years, never sends them,
   // and says once that nothing is shown to clients yet).
-  const page = codeOf(read("app/attorney/application/page.tsx"));
+  const page = codeOf(
+    read("app/attorney/application/page.tsx") +
+      read("app/attorney/application/status-page.tsx"),
+  );
   assert.ok(page.includes("<GettingStarted\n        checklist={checklist}"));
   assert.doesNotMatch(page, /<PrepareProfile\b|<ProfileEditor\b|<PhotoPanel\b/);
   assert.doesNotMatch(
@@ -1351,7 +1354,7 @@ test("P16B-12. on a phone the workspace navigation folds into one Menu disclosur
     hrefs(menu.slice(0, menu.indexOf("</details>"))),
     hrefs(nav),
   );
-  const applicant = render("/attorney/application");
+  const applicant = render("/attorney/dashboard");
   assert.ok(applicant.includes('<span class="aw-phonenav__c">Overview</span>'));
   assert.equal(applicant.includes("Talk Now"), false);
   const css = read("app/styles/product-attorney.css");

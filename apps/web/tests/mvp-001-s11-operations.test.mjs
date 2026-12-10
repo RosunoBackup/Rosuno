@@ -306,9 +306,17 @@ test("S11B-1 (MBS section 18.6) every page and server action under app/client, a
         // a signed-out caller is sent to sign-in (back to this page), and an
         // account without an attorney profile is refused with the start
         // link, never shown any workspace.
-        assert.match(code, /standing\.status === "sign-in-required"/, file);
-        assert.match(code, /signInPathTo\("\/attorney\/application"\)/, file);
-        assert.match(code, /standing\.attorney === null/, file);
+        // (the page answers through the status module: the checks live there)
+        const status = readFileSync(
+          new URL(
+            "../app/attorney/application/status-page.tsx",
+            import.meta.url,
+          ),
+          "utf8",
+        );
+        assert.match(status, /standing\.status === "sign-in-required"/, file);
+        assert.match(status, /signInPathTo\("\/attorney\/application"\)/, file);
+        assert.match(status, /standing\.attorney === null/, file);
       } else if (kind === "attorney") {
         assert.match(code, /"sign-in-required"/, file);
         assert.match(code, /"denied"/, file);

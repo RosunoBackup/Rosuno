@@ -447,13 +447,28 @@ test("S11C-1 (MBS section 18.6) the new pages are server pages rendered per requ
       // Overview's activation panel offers Go live and Pause through their
       // own client module (posting the gated activation action); the page
       // itself still renders no form and offers no action of its own.
+      // DEV-001: the Overview of an attorney whose application is with Rosuno
+      // is the application status and the getting-started list, drawn by the
+      // status module (the page itself still renders no form of its own).
+      if (
+        file === "app/attorney/dashboard/page.tsx" &&
+        specifier === "../application/status-page.tsx"
+      ) {
+        assert.ok(
+          source.includes(
+            '\nimport { applicantHome } from "../application/status-page.tsx";\n',
+          ),
+          file,
+        );
+        continue;
+      }
       if (
         file === "app/attorney/dashboard/page.tsx" &&
         specifier === "../activation-form.tsx"
       ) {
         assert.ok(
           source.includes(
-            '\nimport { GoLiveForm } from "../activation-form.tsx";\n',
+            '\nimport { GoLiveForm, PauseListingForm } from "../activation-form.tsx";\n',
           ),
           file,
         );
@@ -473,7 +488,7 @@ test("S11C-1 (MBS section 18.6) the new pages are server pages rendered per requ
         assert.equal(code.match(/\bredirect\(/g).length, 1, file);
         assert.ok(
           code.includes(
-            'if (activity.status === "not-approved") {\n    redirect(APPLICANT_HUB);\n  }',
+            'redirect(\n        standing.attorney === "in-progress"',
           ),
           file,
         );

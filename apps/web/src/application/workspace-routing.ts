@@ -596,7 +596,7 @@ export const ATTORNEY_DESTINATIONS: Readonly<
 > = Object.freeze({
   "in-progress": "/attorney/professional",
   "more-information": "/attorney/professional",
-  "under-review": "/attorney/application",
+  "under-review": "/attorney/dashboard",
   approved: "/attorney/dashboard",
   suspended: "/attorney/application",
   removed: "/attorney/application",
@@ -814,7 +814,11 @@ export function accountSummaryOf(
     displayName: standing.displayName,
     role: role === null ? "Signed-in account" : ROLE_LABELS[role],
     standing: words,
-    standingHref: application ? "/attorney/application" : null,
+    standingHref: application
+      ? standing.attorney === "suspended" || standing.attorney === "removed"
+        ? "/attorney/application"
+        : "/attorney/dashboard"
+      : null,
     workspaces: Object.freeze(
       workspacesOf(standing)
         .filter(

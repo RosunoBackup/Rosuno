@@ -648,7 +648,7 @@ export default async function AttorneySchedulePage({
         }}
         // DEV-001 pass 16b: before approval, the applicant's own navigation
         // (hours are prepared from the applicant workspace's Overview).
-        applicant={view.stage === "approved" ? null : "/attorney/application"}
+        applicant={view.stage === "approved" ? null : "/attorney/dashboard"}
       >
         {notReceiving ? (
           <Alert tone="warning" title="Clients can’t book scheduled times yet">

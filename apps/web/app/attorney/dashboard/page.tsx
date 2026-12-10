@@ -185,6 +185,9 @@ import {
   Text,
 } from "../../../src/presentation/design-system.tsx";
 import { checklistFromReads } from "../../../src/presentation/activation-facts.ts";
+import { resolveAccountStanding } from "../../../src/application/workspace-routing.ts";
+import { ACCOUNT_STANDING_WITH_REQUESTS } from "../../../src/infrastructure/identity/account-standing-source.ts";
+import { applicantHome } from "../application/status-page.tsx";
 import { GettingStarted } from "../../../src/presentation/getting-started.tsx";
 import {
   availabilityText,
@@ -214,7 +217,7 @@ import {
   LocalTime,
 } from "../../../src/presentation/local-time.tsx";
 import { requireSteppedUp } from "../../account/gate.ts";
-import { GoLiveForm } from "../activation-form.tsx";
+import { GoLiveForm, PauseListingForm } from "../activation-form.tsx";
 import { InlineDecision } from "../requests/[request]/forms.tsx";
 import { TalkNowBlockers } from "../../../src/presentation/talk-now-blockers.tsx";
 import { TalkNowStatus } from "../../../src/presentation/talk-now-status.tsx";
@@ -597,6 +600,28 @@ export default async function AttorneyDashboardPage({
   // Access belongs to each request on the server; never prerender or cache it.
   await connection();
   await requireSteppedUp("attorney", "/attorney/dashboard", null, searchParams);
+  // The Overview of an attorney whose application is not approved yet is
+  // the application status with the getting-started list: nothing else is
+  // read for it. (An account with no, a suspended or a removed application
+  // continues on the application page.)
+  const standing = await resolveAccountStanding(ACCOUNT_STANDING_WITH_REQUESTS);
+  if (standing.status === "ready" && standing.accountState === "active") {
+    if (
+      standing.attorney === "under-review" ||
+      standing.attorney === "more-information"
+    ) {
+      return applicantHome();
+    }
+    if (standing.attorney !== "approved") {
+      // Being prepared: the application itself; none, suspended or removed:
+      // the application page.
+      redirect(
+        standing.attorney === "in-progress"
+          ? "/attorney/professional"
+          : APPLICANT_HUB,
+      );
+    }
+  }
   const { period: chosen } = await searchParams;
   const choice = activityChoiceOf(chosen);
   const kept: Kept = {};
@@ -669,7 +694,13 @@ export default async function AttorneyDashboardPage({
   // has no workspace Overview yet: the applicant hub (the application
   // status, in the application frame) is where the application continues.
   if (activity.status === "not-approved") {
-    redirect(APPLICANT_HUB);
+    return (
+      <GateFrame>
+        <Alert tone="warning" title="Not available" role="status">
+          The attorney workspace opens once your application is approved.
+        </Alert>
+      </GateFrame>
+    );
   }
   if (activity.status !== "ready") {
     await logRequestEvent("warn", "attorney_dashboard.unavailable", {
@@ -1147,6 +1178,11 @@ export default async function AttorneyDashboardPage({
           )}
         </Card>
       </div>
+      {checklist !== null && checklist.canPause ? (
+        <div className="gs-quiet">
+          <PauseListingForm />
+        </div>
+      ) : null}
     </AttorneyWorkspace>
   );
 }

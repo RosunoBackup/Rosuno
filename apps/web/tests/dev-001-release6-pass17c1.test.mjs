@@ -562,7 +562,10 @@ test("P17C1-5. setting up two-step sign-in is the applicant workspace's preparat
   );
   // DEV-001 release 6 (pass 18a) re-pin: the checklist's task, linked to
   // the setup returning to the applicant workspace, done once on.
-  const page = codeOf(read("app/attorney/application/page.tsx"));
+  const page = codeOf(
+    read("app/attorney/application/page.tsx") +
+      read("app/attorney/application/status-page.tsx"),
+  );
   assert.ok(page.includes("twoStep={await attorneyTwoStepState()}"));
   const checklist = codeOf(read("src/application/activation-checklist.ts"));
   assert.ok(
@@ -663,7 +666,7 @@ test("P17C1-8. the application frame draws no breadcrumb and no workspace tabs w
   );
   assert.deepEqual(
     frame.APPLICANT_NAV.map((link) => link.href),
-    ["/attorney/application", "/attorney/professional", "/help"],
+    ["/attorney/dashboard", "/attorney/professional", "/help"],
   );
   // The application shows the navigation only once sent; the workspace
   // only before approval.
@@ -673,9 +676,10 @@ test("P17C1-8. the application frame draws no breadcrumb and no workspace tabs w
     ),
   );
   assert.ok(
-    codeOf(read("app/attorney/application/page.tsx")).includes(
-      "nav={!approved}",
-    ),
+    codeOf(
+      read("app/attorney/application/page.tsx") +
+        read("app/attorney/application/status-page.tsx"),
+    ).includes("nav={!approved}"),
   );
 });
 

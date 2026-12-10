@@ -479,7 +479,10 @@ test("R4-L7. the applicant's page lists only what is theirs to do (the getting-s
   // licence's live state, each practice area's outcome) and the six-stage
   // tracker are replaced by one short list of the attorney's own tasks; what
   // Rosuno itself checks is not shown to the attorney.
-  const page = codeOf(read("app/attorney/application/page.tsx"));
+  const page = codeOf(
+    read("app/attorney/application/page.tsx") +
+      read("app/attorney/application/status-page.tsx"),
+  );
   assert.ok(
     page.includes("resolveListingReadiness(ATTORNEY_PROFESSIONAL_SOURCES),"),
   );

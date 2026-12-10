@@ -132,7 +132,7 @@ export const ATTORNEY_SECTIONS_LABEL = "Sections";
 // DEV-001 release 5 (pass 16b): the applicant workspace's Overview first,
 // as in the application frame.
 export const APPLICANT_LINKS: readonly AttorneyPageLink[] = Object.freeze([
-  { href: "/attorney/application", label: "Overview" },
+  { href: "/attorney/dashboard", label: "Overview" },
   { href: "/attorney/professional", label: "Application" },
   { href: "/attorney/practice-areas", label: "Practice areas" },
   { href: "/account/security?to=attorney", label: "Security" },

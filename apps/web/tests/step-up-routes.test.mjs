@@ -498,11 +498,7 @@ test("S2-R3. every attorney page and every staff page asks the step-up gate firs
     // applicant workspace also reads, from the same gate, the account's
     // two-step sign-in as this render's gate answered it (nothing else).
     assert.ok(
-      code.includes(
-        file === "app/attorney/application/page.tsx"
-          ? `import { attorneyTwoStepState, requireSteppedUp } from "${specifier}";`
-          : `import { requireSteppedUp } from "${specifier}";`,
-      ),
+      code.includes(`import { requireSteppedUp } from "${specifier}";`),
       file,
     );
     // DEV-001 pass 7 (hosted E2E D2 residual): the gate call names exactly

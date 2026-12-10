@@ -814,7 +814,7 @@ export function SubmitApplicationForm({
   const router = useRouter();
   useEffect(() => {
     if (state.status === "saved") {
-      router.push("/attorney/application");
+      router.push("/attorney/dashboard");
     }
   }, [state, router]);
   return (

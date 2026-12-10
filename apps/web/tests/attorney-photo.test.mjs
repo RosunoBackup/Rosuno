@@ -957,9 +957,10 @@ test("AP-8. the route answers GET only through the delivery module; the pages sh
   // applicant workspace reads the photo for its checklist.
   assert.equal(professional.match(/<ProfileStudio\n/g)?.length, 2);
   assert.ok(
-    codeOf(read("app/attorney/application/page.tsx")).includes(
-      "resolveOwnPhoto(ATTORNEY_PHOTO_SOURCES, setup.attorneyId)",
-    ),
+    codeOf(
+      read("app/attorney/application/page.tsx") +
+        read("app/attorney/application/status-page.tsx"),
+    ).includes("resolveOwnPhoto(ATTORNEY_PHOTO_SOURCES, setup.attorneyId)"),
   );
   const staff = codeOf(read("app/staff/verification/record.tsx"));
   assert.ok(staff.includes('photo.photo.state === "pending_review" ? ('));

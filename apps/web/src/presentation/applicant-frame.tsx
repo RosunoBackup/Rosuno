@@ -44,7 +44,7 @@ export const APPLICANT_NAV: readonly {
   readonly href: string;
   readonly label: string;
 }[] = Object.freeze([
-  { area: "status", href: "/attorney/application", label: "Overview" },
+  { area: "status", href: "/attorney/dashboard", label: "Overview" },
   {
     area: "application",
     href: "/attorney/professional",

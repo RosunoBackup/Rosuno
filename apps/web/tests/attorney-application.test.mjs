@@ -3020,7 +3020,7 @@ test("26. on-record, anonymous, denied, and unavailable requests each render one
   // and in the application itself when the standing can't be read.
   const STANDING_DESTINATIONS = Object.freeze({
     applicant: "/attorney/professional",
-    under_review: "/attorney/application",
+    under_review: "/attorney/dashboard",
     approved: "/attorney/dashboard",
   });
   const rowsOfList = (list) => ({ kind: "rows", rows: list });

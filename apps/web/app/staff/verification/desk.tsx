@@ -205,7 +205,8 @@ export function ReviewDesk({
               <dt>Name</dt>
               <dd>{profile?.name ?? "Not stated"}</dd>
             </div>
-            {profile?.yearsExperience == null ? null : (
+            {profile?.yearsExperience == null ||
+            /^not stated/i.test(String(profile.yearsExperience)) ? null : (
               <div>
                 <dt>Years in practice</dt>
                 <dd>{profile.yearsExperience}</dd>

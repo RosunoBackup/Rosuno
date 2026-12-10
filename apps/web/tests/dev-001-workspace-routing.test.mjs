@@ -211,7 +211,7 @@ test("DWR-1. the routing matrix: each standing lands on exactly one fixed destin
     [ready({ registrationPath: "attorney", client: false }), "/attorney/apply"],
     [ready({ attorney: "in-progress" }), "/attorney/professional"],
     [ready({ attorney: "more-information" }), "/attorney/professional"],
-    [ready({ attorney: "under-review" }), "/attorney/application"],
+    [ready({ attorney: "under-review" }), "/attorney/dashboard"],
     // DEV-001 pass 7 (O1): an approved attorney lands on the Overview.
     [ready({ attorney: "approved" }), "/attorney/dashboard"],
     [ready({ attorney: "suspended" }), "/attorney/application"],
@@ -223,7 +223,7 @@ test("DWR-1. the routing matrix: each standing lands on exactly one fixed destin
     ],
     [
       ready({ attorney: "under-review", registrationPath: "client" }),
-      "/attorney/application",
+      "/attorney/dashboard",
     ],
     // Staff is the highest role, whatever else the account holds.
     [ready({ staff: true }), "/staff"],
@@ -265,7 +265,7 @@ test("DWR-2. resolved end to end: the owner's defect (attorney entry, confirmed 
     [{ account: { registrationPath: "client" } }, "/"],
     [{}, "/"],
     [{ attorney: { profile_state: "applicant" } }, "/attorney/professional"],
-    [{ attorney: { profile_state: "under_review" } }, "/attorney/application"],
+    [{ attorney: { profile_state: "under_review" } }, "/attorney/dashboard"],
     // DEV-001 pass 7 (O1): the Overview.
     [{ attorney: { profile_state: "approved" } }, "/attorney/dashboard"],
     [{ attorney: { profile_state: "suspended" } }, "/attorney/application"],
@@ -548,7 +548,7 @@ test("DWR-6. an account with several roles lands on the highest one and sees lin
     workspacesOf(all).map((link) => [link.role, link.href, link.label]),
     [
       ["staff", "/staff", "Staff workspace"],
-      ["attorney", "/attorney/application", "Attorney application"],
+      ["attorney", "/attorney/dashboard", "Attorney application"],
       ["client", "/client", "Client workspace"],
     ],
   );
@@ -565,7 +565,7 @@ test("DWR-6. an account with several roles lands on the highest one and sees lin
     standing: null,
     standingHref: null,
     workspaces: [
-      { href: "/attorney/application", label: "Attorney application" },
+      { href: "/attorney/dashboard", label: "Attorney application" },
     ],
   });
   assert.deepEqual(accountSummaryOf(all, "attorney"), {
@@ -573,7 +573,7 @@ test("DWR-6. an account with several roles lands on the highest one and sees lin
     displayName: NAME,
     role: "Attorney account",
     standing: "Application under review",
-    standingHref: "/attorney/application",
+    standingHref: "/attorney/dashboard",
     workspaces: [{ href: "/staff", label: "Staff workspace" }],
   });
   assert.deepEqual(accountSummaryOf(all, "client"), {
@@ -584,7 +584,7 @@ test("DWR-6. an account with several roles lands on the highest one and sees lin
     standingHref: null,
     workspaces: [
       { href: "/staff", label: "Staff workspace" },
-      { href: "/attorney/application", label: "Attorney application" },
+      { href: "/attorney/dashboard", label: "Attorney application" },
     ],
   });
   // A client-only account in the attorney area is named a client account,
@@ -1445,12 +1445,12 @@ statusWrite(
   "page.mjs",
   relink(
     transpile(
-      read("app/attorney/application/page.tsx"),
-      "app/attorney/application/page.tsx",
+      read("app/attorney/application/status-page.tsx") +
+        "\nexport default applicantHome;\n",
+      "app/attorney/application/status-page.tsx",
     ),
     {
       "react/jsx-runtime": jsxRuntime,
-      "next/server": statusTarget("next-server.mjs"),
       "../../../src/application/attorney-photo.ts": real(
         "src/application/attorney-photo.ts",
       ),
@@ -1559,8 +1559,8 @@ test("DWR-13. the application status page: each stage is a coherent attorney pag
     assert.ok(page.html.startsWith(FRAME), state);
     assert.equal(page.html.includes("crumbs"), false, state);
     // DEV-001 release 6 (pass 17c1; DEC-20261201-MFA-ACTIVATION): and the
-    // account's two-step sign-in, as the request's own gate answered it.
-    assert.deepEqual(page.log, ["connection", "gate", "two-step"], state);
+    // account's two-step sign-in (the page gates itself; this module answers the rest).
+    assert.deepEqual(page.log, ["two-step"], state);
     assert.ok(
       page.html.includes(
         `<h1 class="h2 ap-h1 l-fs38" id="attorney-application-status-title">${expected.title}</h1>`,
@@ -1732,7 +1732,7 @@ test("DWR-15. DEV-001 release 4: before approval a workspace-framed page shows t
   // first, and the phone navigation repeating the same links (only it is
   // shown at 700 px and below).
   const APPLICANT_HREFS = [
-    "/attorney/application",
+    "/attorney/dashboard",
     "/attorney/professional",
     "/attorney/practice-areas",
     "/account/security?to=attorney",

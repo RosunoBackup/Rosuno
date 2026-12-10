@@ -939,7 +939,7 @@ function ApplicationWizard({
         submitted ? (
           <>
             Submitted for review. Meanwhile, prepare your{" "}
-            <AppLink className="link" href="/attorney/application#activation">
+            <AppLink className="link" href="/attorney/dashboard">
               profile, fees and hours
             </AppLink>
             .

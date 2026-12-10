@@ -218,7 +218,10 @@ test("R5-3. a declined application: the standing reads the decline's audit event
     assert.equal(declineOf(rows([broken])), null, JSON.stringify(broken));
   }
   assert.equal(declineOf({ kind: "unreadable" }), null);
-  const page = codeOf(read("app/attorney/application/page.tsx"));
+  const page = codeOf(
+    read("app/attorney/application/page.tsx") +
+      read("app/attorney/application/status-page.tsx"),
+  );
   assert.ok(page.includes('<Gate title="Application not approved">'));
   assert.ok(page.includes('title="Your application wasn\'t approved"'));
   assert.ok(page.includes("{standing.decline.message}"));
@@ -818,7 +821,10 @@ test("R5-9. fees before approval: the offers page and the status hub say they ar
   // DEV-001 release 6 (pass 18a) re-pin, equally strict: the status hub's
   // checklist offers fees and hours at every stage, says booking needs them,
   // and keeps Talk Now optional until the attorney is live.
-  const status = codeOf(read("app/attorney/application/page.tsx"));
+  const status = codeOf(
+    read("app/attorney/application/page.tsx") +
+      read("app/attorney/application/status-page.tsx"),
+  );
   assert.ok(status.includes("<GettingStarted"));
   const checklist = codeOf(read("src/application/activation-checklist.ts"));
   assert.ok(checklist.includes('"Optional: available once you\'re live."'));

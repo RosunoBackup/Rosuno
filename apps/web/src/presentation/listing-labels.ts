@@ -235,7 +235,7 @@ export function gapText(gap: ListingGap, context: GapContext): GapText {
         ? {
             title: "Your application isn’t approved yet",
             detail: "Clients find you only after approval.",
-            href: "/attorney/application",
+            href: "/attorney/dashboard",
             action: "Application status",
           }
         : {
