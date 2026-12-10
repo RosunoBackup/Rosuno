@@ -127,8 +127,12 @@ export default async function ClientDocumentsPage() {
           className="cx-card cx-pad rz-cx-panel l-mt12"
           aria-label="Your documents"
         >
-          <Text tone="muted">{DOCUMENTS_INTRO}</Text>
-          <Text tone="muted">{TIMES_NOTE}</Text>
+          {view.documents.length === 0 ? null : (
+            <>
+              <Text tone="muted">{DOCUMENTS_INTRO}</Text>
+              <Text tone="muted">{TIMES_NOTE}</Text>
+            </>
+          )}
           {view.documents.length === 0 ? (
             <Text>{NO_CLIENT_DOCUMENTS}</Text>
           ) : (
