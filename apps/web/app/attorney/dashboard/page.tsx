@@ -1157,9 +1157,6 @@ export default async function AttorneyDashboardPage({
                     />
                   )}
                   <TalkNowBlockers blockers={availability.talkNowBlockers} />
-                  <span className="xs muted">
-                    Talk Now turns off when you sign out.
-                  </span>
                 </span>
               </div>
               <div className="w-todor">
