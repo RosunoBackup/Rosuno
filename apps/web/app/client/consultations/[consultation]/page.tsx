@@ -1161,161 +1161,172 @@ export default async function ClientConsultationPage({
         className="cx-card l-mt12-p18-22"
         aria-labelledby="consultation-more"
       >
-        <div className="row between l-g12-aibaseline-fwrwrap">
-          <h2 className="cx-dl" id="consultation-more">
-            More details
-          </h2>
-          <span className="xs subtle">
-            <LocalZoneLabel />
-          </span>
-        </div>
-        <dl className="cux-more l-mt10">
-          {attorneyName === null ? null : (
-            <Fact term="Attorney">{attorneyName}</Fact>
-          )}
-          {practiceArea === null ? null : (
-            <Fact term="Practice area">{practiceArea}</Fact>
-          )}
-          <Fact term="How soon">{PATH_LABELS[record.path]}</Fact>
-          {record.bookingStart === null || record.bookingEnd === null ? null : (
-            <Fact term="Time">
-              <LocalTime at={record.bookingStart} style="datetime" />
-            </Fact>
-          )}
-          {timeChange === null ||
-          timeChange.moved_from_start === null ? null : (
-            <Fact term={RESCHEDULED_FROM}>
-              <LocalTime at={timeChange.moved_from_start} style="day-time" />
-            </Fact>
-          )}
-          {record.opensAt === null || record.closesAt === null ? null : (
-            <Fact term="Room open">
-              <LocalTime at={record.opensAt} style="day-time" />
-              {" to "}
-              <LocalTime at={record.closesAt} style="time" />
-            </Fact>
-          )}
-          {record.startedAt === null ? null : (
-            <Fact term="Started">
-              <LocalTime at={record.startedAt} style="day-time" />
-            </Fact>
-          )}
-          {record.endedAt === null ? null : (
-            <Fact term="Ended">
-              <LocalTime at={record.endedAt} style="day-time" />
-            </Fact>
-          )}
-          {record.outcomeCode === null ? null : (
-            <Fact term="How it ended">
-              {outcomeLabelOf(record.outcomeCode) ??
-                COMPLETION_LABELS[record.outcomeCode] ??
-                "Ended"}
-            </Fact>
-          )}
-          {record.mediaState === null ? null : (
-            <Fact term="Consultation room">
-              {roomStateText(record.mediaState, phase)}
-            </Fact>
-          )}
-        </dl>
-        {record.bookingStart === null ||
-        record.bookingEnd === null ||
-        ended ||
-        record.state === "live" ? null : (
-          <div className="l-mt12">
-            <AddToCalendar
-              id={record.id}
-              start={record.bookingStart}
-              end={record.bookingEnd}
-              title={
-                attorneyName === null
-                  ? "Rosuno consultation"
-                  : `Rosuno consultation with ${attorneyName}`
-              }
-              description="Join from your Rosuno consultation page a few minutes before the start."
-              path={`/client/consultations/${record.id}`}
-            />
-          </div>
-        )}
-        <h3 className="cx-dl l-mt16">Attendance recorded</h3>
-        <dl className="cux-more l-mt10">
-          <Fact term="You joined">
-            {record.clientJoinedAt === null ? (
-              "Not yet"
-            ) : (
-              <LocalTime at={record.clientJoinedAt} style="day-time" />
+        {/* Progressive disclosure: once a consultation has ended, its
+            record (times, attendance, payment) folds behind one control; it
+            stays open while the consultation is still ahead. */}
+        <details className="cx-fold" open={!ended}>
+          <summary className="row between l-g12-aibaseline-fwrwrap">
+            <h2 className="cx-dl" id="consultation-more">
+              More details
+            </h2>
+            <span className="xs subtle">
+              <LocalZoneLabel />
+            </span>
+          </summary>
+          <dl className="cux-more l-mt10">
+            {attorneyName === null ? null : (
+              <Fact term="Attorney">{attorneyName}</Fact>
             )}
-          </Fact>
-          <Fact term="The attorney joined">
-            {record.attorneyJoinedAt === null ? (
-              "Not yet"
-            ) : (
-              <LocalTime at={record.attorneyJoinedAt} style="day-time" />
+            {practiceArea === null ? null : (
+              <Fact term="Practice area">{practiceArea}</Fact>
             )}
-          </Fact>
-          <Fact term="Reconnections">{String(record.reconnections)}</Fact>
-        </dl>
-        <p className="xs subtle l-mt10">{EVIDENCE_NOTE}</p>
-        <h3 className="cx-dl l-mt16">Payment</h3>
-        {latestPayment === null ? (
-          <p className="sm muted l-mt10">
-            {payment === null
-              ? "The payment for this consultation can’t be shown here right now."
-              : "No payment is recorded for this consultation."}
-          </p>
-        ) : (
-          <>
-            <dl className="cux-more l-mt10">
-              <Fact term="Status">
-                {PAYMENT_STATE_LABELS[latestPayment.state].label}
+            <Fact term="How soon">{PATH_LABELS[record.path]}</Fact>
+            {record.bookingStart === null ||
+            record.bookingEnd === null ? null : (
+              <Fact term="Time">
+                <LocalTime at={record.bookingStart} style="datetime" />
               </Fact>
-              {payment === null ||
-              payment.totalMinor === null ||
-              payment.currency === null ? null : (
-                <Fact term="Total">
-                  {moneyText(payment.totalMinor, payment.currency)}
-                </Fact>
+            )}
+            {timeChange === null ||
+            timeChange.moved_from_start === null ? null : (
+              <Fact term={RESCHEDULED_FROM}>
+                <LocalTime at={timeChange.moved_from_start} style="day-time" />
+              </Fact>
+            )}
+            {record.opensAt === null || record.closesAt === null ? null : (
+              <Fact term="Room open">
+                <LocalTime at={record.opensAt} style="day-time" />
+                {" to "}
+                <LocalTime at={record.closesAt} style="time" />
+              </Fact>
+            )}
+            {record.startedAt === null ? null : (
+              <Fact term="Started">
+                <LocalTime at={record.startedAt} style="day-time" />
+              </Fact>
+            )}
+            {record.endedAt === null ? null : (
+              <Fact term="Ended">
+                <LocalTime at={record.endedAt} style="day-time" />
+              </Fact>
+            )}
+            {record.outcomeCode === null ? null : (
+              <Fact term="How it ended">
+                {outcomeLabelOf(record.outcomeCode) ??
+                  COMPLETION_LABELS[record.outcomeCode] ??
+                  "Ended"}
+              </Fact>
+            )}
+            {record.mediaState === null ? null : (
+              <Fact term="Consultation room">
+                {roomStateText(record.mediaState, phase)}
+              </Fact>
+            )}
+          </dl>
+          {record.bookingStart === null ||
+          record.bookingEnd === null ||
+          ended ||
+          record.state === "live" ? null : (
+            <div className="l-mt12">
+              <AddToCalendar
+                id={record.id}
+                start={record.bookingStart}
+                end={record.bookingEnd}
+                title={
+                  attorneyName === null
+                    ? "Rosuno consultation"
+                    : `Rosuno consultation with ${attorneyName}`
+                }
+                description="Join from your Rosuno consultation page a few minutes before the start."
+                path={`/client/consultations/${record.id}`}
+              />
+            </div>
+          )}
+          <h3 className="cx-dl l-mt16">Attendance recorded</h3>
+          <dl className="cux-more l-mt10">
+            <Fact term="You joined">
+              {record.clientJoinedAt === null ? (
+                "Not yet"
+              ) : (
+                <LocalTime at={record.clientJoinedAt} style="day-time" />
               )}
-              {latestPayment.authorizedAt === null ? null : (
-                <Fact term="Authorized">
-                  <LocalTime at={latestPayment.authorizedAt} style="day-time" />
-                </Fact>
+            </Fact>
+            <Fact term="The attorney joined">
+              {record.attorneyJoinedAt === null ? (
+                "Not yet"
+              ) : (
+                <LocalTime at={record.attorneyJoinedAt} style="day-time" />
               )}
-              {latestPayment.capturedAt === null ? null : (
-                <Fact term="Collected">
-                  <LocalTime at={latestPayment.capturedAt} style="day-time" />
-                </Fact>
-              )}
-            </dl>
-            {paymentLines.map((line) => (
-              <p className="sm l-mt10" key={line}>
-                {line}
-              </p>
-            ))}
-            {record.state === "cancelled" ? (
-              // DEV-001 release 6 staging fixes (P3, 4.6; AC-3): the
-              // cancellation's money outcome stays with counsel; staff
-              // review the payment.
-              <>
-                <dl className="cux-more l-mt10">
-                  <Fact term="Outcome">
-                    {CANCELLED_PAYMENT_FACT}{" "}
-                    <span className="ph">{CANCELLED_OUTCOME_PLACEHOLDER}</span>
-                  </Fact>
-                </dl>
-                <p className="sm l-mt10">{CANCELLED_PAYMENT_NOTE}</p>
-              </>
-            ) : null}
-            <p className="l-mt10">
-              <AppLink
-                className="link sm"
-                href={`/client/payments/${latestPayment.id}`}
-              >
-                View payment receipt
-              </AppLink>
+            </Fact>
+            <Fact term="Reconnections">{String(record.reconnections)}</Fact>
+          </dl>
+          <p className="xs subtle l-mt10">{EVIDENCE_NOTE}</p>
+          <h3 className="cx-dl l-mt16">Payment</h3>
+          {latestPayment === null ? (
+            <p className="sm muted l-mt10">
+              {payment === null
+                ? "The payment for this consultation can’t be shown here right now."
+                : "No payment is recorded for this consultation."}
             </p>
-          </>
-        )}
+          ) : (
+            <>
+              <dl className="cux-more l-mt10">
+                <Fact term="Status">
+                  {PAYMENT_STATE_LABELS[latestPayment.state].label}
+                </Fact>
+                {payment === null ||
+                payment.totalMinor === null ||
+                payment.currency === null ? null : (
+                  <Fact term="Total">
+                    {moneyText(payment.totalMinor, payment.currency)}
+                  </Fact>
+                )}
+                {latestPayment.authorizedAt === null ? null : (
+                  <Fact term="Authorized">
+                    <LocalTime
+                      at={latestPayment.authorizedAt}
+                      style="day-time"
+                    />
+                  </Fact>
+                )}
+                {latestPayment.capturedAt === null ? null : (
+                  <Fact term="Collected">
+                    <LocalTime at={latestPayment.capturedAt} style="day-time" />
+                  </Fact>
+                )}
+              </dl>
+              {paymentLines.map((line) => (
+                <p className="sm l-mt10" key={line}>
+                  {line}
+                </p>
+              ))}
+              {record.state === "cancelled" ? (
+                // DEV-001 release 6 staging fixes (P3, 4.6; AC-3): the
+                // cancellation's money outcome stays with counsel; staff
+                // review the payment.
+                <>
+                  <dl className="cux-more l-mt10">
+                    <Fact term="Outcome">
+                      {CANCELLED_PAYMENT_FACT}{" "}
+                      <span className="ph">
+                        {CANCELLED_OUTCOME_PLACEHOLDER}
+                      </span>
+                    </Fact>
+                  </dl>
+                  <p className="sm l-mt10">{CANCELLED_PAYMENT_NOTE}</p>
+                </>
+              ) : null}
+              <p className="l-mt10">
+                <AppLink
+                  className="link sm"
+                  href={`/client/payments/${latestPayment.id}`}
+                >
+                  View payment receipt
+                </AppLink>
+              </p>
+            </>
+          )}
+        </details>
       </section>
       <section
         className="cx-card cx-pad rz-cx-panel l-mt12"

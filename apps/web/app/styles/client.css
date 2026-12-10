@@ -2145,3 +2145,23 @@
     flex: 1 1 auto;
   }
 }
+
+/* DEV-001 (responsive simplification): the consultation record folds behind
+   its heading once the consultation has ended. */
+.cx-fold > summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: 44px;
+  align-items: center;
+}
+.cx-fold > summary::-webkit-details-marker {
+  display: none;
+}
+.cx-fold > summary::after {
+  content: "Show";
+  font-size: 13px;
+  color: var(--ink-3, #5b5b57);
+}
+.cx-fold[open] > summary::after {
+  content: "Hide";
+}
