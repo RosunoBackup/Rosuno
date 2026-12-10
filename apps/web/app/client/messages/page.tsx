@@ -118,8 +118,12 @@ export default async function ClientMessagesPage() {
           className="cx-card cx-pad rz-cx-panel l-mt12"
           aria-label="Your consultation threads"
         >
-          <Text tone="muted">{INBOX_INTRO}</Text>
-          <Text tone="muted">{TIMES_NOTE}</Text>
+          {view.threads.length === 0 ? null : (
+            <>
+              <Text tone="muted">{INBOX_INTRO}</Text>
+              <Text tone="muted">{TIMES_NOTE}</Text>
+            </>
+          )}
           {view.threads.length === 0 ? (
             <Text>{NO_THREADS}</Text>
           ) : (
