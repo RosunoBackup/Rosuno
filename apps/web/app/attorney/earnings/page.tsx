@@ -75,14 +75,6 @@ function GateFrame({
   );
 }
 
-const BACK = (
-  <Cluster>
-    <ButtonLink variant="tertiary" href="/attorney/dashboard">
-      Back to Overview
-    </ButtonLink>
-  </Cluster>
-);
-
 export default async function AttorneyEarningsPage() {
   // Access belongs to each request on the server; never prerender or cache it.
   await connection();
@@ -125,7 +117,6 @@ export default async function AttorneyEarningsPage() {
         <Alert tone="error" title="Something went wrong" role="alert">
           Your earnings could not be shown right now. Please try again later.
         </Alert>
-        {BACK}
       </GateFrame>
     );
   }
@@ -237,7 +228,6 @@ export default async function AttorneyEarningsPage() {
           </section>
         </>
       )}
-      {BACK}
     </AttorneyWorkspace>
   );
 }

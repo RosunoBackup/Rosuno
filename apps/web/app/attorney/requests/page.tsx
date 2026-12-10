@@ -107,14 +107,6 @@ function GateFrame({
   );
 }
 
-const WORKSPACE = (
-  <Cluster>
-    <ButtonLink variant="tertiary" href="/attorney/dashboard">
-      Back to Overview
-    </ButtonLink>
-  </Cluster>
-);
-
 // One Request in the design's list row: the consultation asked for, how
 // soon, the held time and the latest time to decide. Nothing about the
 // client is shown before acceptance.
@@ -366,7 +358,6 @@ export default async function AttorneyRequestsPage() {
         >
           Your requests could not be read right now. Please try again later.
         </Alert>
-        {WORKSPACE}
       </GateFrame>
     );
   }
@@ -496,7 +487,6 @@ export default async function AttorneyRequestsPage() {
             <Text size="small" tone="muted">
               {DECIDE_BY_NOTE}
             </Text>
-            {WORKSPACE}
           </div>
         </section>
       </div>

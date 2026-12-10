@@ -90,14 +90,6 @@ function GateFrame({
   );
 }
 
-const WORKSPACE = (
-  <Cluster>
-    <ButtonLink variant="tertiary" href="/attorney/dashboard">
-      Back to Overview
-    </ButtonLink>
-  </Cluster>
-);
-
 // DEV-001 pass 11 (A-PRICE-1): the design's "What clients see": per
 // jurisdiction where the public profile is listed, its listed prices and
 // types as the public profile shows them; nothing else.
@@ -211,7 +203,6 @@ export default async function AttorneyOffersPage() {
         >
           Your offers could not be read right now. Please try again later.
         </Alert>
-        {WORKSPACE}
       </GateFrame>
     );
   }

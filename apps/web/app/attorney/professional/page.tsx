@@ -2108,12 +2108,6 @@ export default async function ProfessionalSetupPage({
           </div>
         ) : null}
       </Card>
-
-      <Cluster>
-        <ButtonLink variant="tertiary" href="/attorney/dashboard">
-          Back to Overview
-        </ButtonLink>
-      </Cluster>
     </AttorneyWorkspace>
   );
 }

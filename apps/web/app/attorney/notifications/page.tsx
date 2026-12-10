@@ -111,14 +111,6 @@ function GateFrame({
   );
 }
 
-const BACK = (
-  <Cluster>
-    <ButtonLink variant="tertiary" href="/attorney/dashboard">
-      Back to Overview
-    </ButtonLink>
-  </Cluster>
-);
-
 // The application status page: the one linked page a suspended profile can
 // open (R3).
 const SUSPENDED_LINK = "/attorney/application";
@@ -356,7 +348,6 @@ export default async function AttorneyNotificationsPage() {
           Your notifications could not be shown right now. Please try again
           later.
         </Alert>
-        {BACK}
       </GateFrame>
     );
   }
@@ -398,7 +389,6 @@ export default async function AttorneyNotificationsPage() {
           <NotAvailableYet reason="your notification preferences could not be shown right now." />
         )}
       </SettingsPanel>
-      {BACK}
     </AttorneyWorkspace>
   );
 }

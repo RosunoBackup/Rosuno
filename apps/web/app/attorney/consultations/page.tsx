@@ -91,14 +91,6 @@ function GateFrame({
   );
 }
 
-const BACK = (
-  <Cluster>
-    <ButtonLink variant="tertiary" href="/attorney/dashboard">
-      Back to Overview
-    </ButtonLink>
-  </Cluster>
-);
-
 export default async function AttorneyConsultationsPage({
   searchParams,
 }: {
@@ -157,7 +149,6 @@ export default async function AttorneyConsultationsPage({
           Your consultations could not be shown right now. Please try again
           later.
         </Alert>
-        {BACK}
       </GateFrame>
     );
   }
@@ -314,7 +305,6 @@ export default async function AttorneyConsultationsPage({
           })}
         />
       )}
-      {BACK}
     </AttorneyWorkspace>
   );
 }

@@ -56,19 +56,10 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-const BACK = (
-  <Cluster>
-    <ButtonLink variant="tertiary" href="/attorney/dashboard">
-      Back to Overview
-    </ButtonLink>
-  </Cluster>
-);
-
 function GateFrame({ children }: { readonly children: ReactNode }) {
   return (
     <AttorneyGate titleId="attorney-complaints-title" title="Report a problem">
       {children}
-      {BACK}
     </AttorneyGate>
   );
 }
@@ -211,7 +202,6 @@ export default async function AttorneyComplaintsPage({
           </ul>
         )}
       </SettingsPanel>
-      {BACK}
     </AttorneyWorkspace>
   );
 }
