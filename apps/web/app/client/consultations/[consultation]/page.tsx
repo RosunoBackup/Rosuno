@@ -192,6 +192,7 @@ import {
 } from "../../../../src/application/time-changes.ts";
 import { CLIENT_TIME_CHANGE_SOURCES } from "../../../../src/infrastructure/consultations/time-change-adapter.ts";
 import { ClientTimeChangeStatus } from "../../../../src/presentation/time-change-status.tsx";
+import { StrokeIcon } from "../../../../src/presentation/stroke-icon.tsx";
 import {
   CANCELLED_OUTCOME_PLACEHOLDER,
   CANCELLED_PAYMENT_FACT,
@@ -331,29 +332,25 @@ function CommunicationSection({
       {view.messages.length === 0 ? (
         <Text tone="muted">{NO_MESSAGES}</Text>
       ) : (
-        <Table
+        <ol
+          className="cxc-thread"
           id={`${prefix}-messages`}
-          caption="Messages in this consultation"
+          aria-label="Messages in this consultation"
         >
-          <thead>
-            <tr>
-              <th scope="col">From</th>
-              <th scope="col">Sent</th>
-              <th scope="col">Message</th>
-            </tr>
-          </thead>
-          <tbody>
-            {view.messages.map((message) => (
-              <tr key={message.id}>
-                <td>{senderLabel(message.senderRole, message.mine)}</td>
-                <td>
-                  <LocalTime at={message.sentAt} style="day-time" />
-                </td>
-                <td>{message.body}</td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+          {view.messages.map((message) => (
+            <li
+              key={message.id}
+              className={message.mine ? "cxc-msg cxc-msg-mine" : "cxc-msg"}
+            >
+              <p className="cxc-bubble">{message.body}</p>
+              <p className="cxc-meta">
+                {senderLabel(message.senderRole, message.mine)}
+                {" · "}
+                <LocalTime at={message.sentAt} style="day-time" />
+              </p>
+            </li>
+          ))}
+        </ol>
       )}
       {open ? <MessageComposer consultationId={consultationId} /> : null}
       <Heading as="h2" size="md" id={`${prefix}-documents-title`}>
@@ -366,64 +363,69 @@ function CommunicationSection({
       {view.documents.length === 0 ? (
         <Text tone="muted">{NO_DOCUMENTS}</Text>
       ) : (
-        <Table
+        <ul
+          className="cxc-docs"
           id={`${prefix}-documents`}
-          caption="Documents in this consultation"
+          aria-label="Documents in this consultation"
         >
-          <thead>
-            <tr>
-              <th scope="col">Document</th>
-              <th scope="col">{VERSION_COLUMN}</th>
-              <th scope="col">Added by</th>
-              <th scope="col">Added</th>
-              <th scope="col">Sharing</th>
-              <th scope="col">Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {view.documents.map((document) => (
-              <tr key={document.lineageId}>
-                <td>{`${DOCUMENT_TYPE_LABELS[document.mimeType]}, ${byteSizeText(document.byteSize)}`}</td>
-                <td>{document.versionLabel}</td>
-                <td>{uploaderLabel(document.uploadedBy, document.mine)}</td>
-                <td>
+          {view.documents.map((document) => (
+            <li key={document.lineageId} className="cxc-doc">
+              <span className="cxc-doc-icon" aria-hidden="true">
+                <StrokeIcon
+                  size={20}
+                  strokeWidth="1.6"
+                  join
+                  shapes={[{ d: "M7 3h7l5 5v13H7z M14 3v5h5" }]}
+                />
+              </span>
+              <div className="cxc-doc-main">
+                <p className="cxc-doc-name">
+                  {DOCUMENT_TYPE_LABELS[document.mimeType]}
+                  <span className="cxc-doc-size">
+                    {byteSizeText(document.byteSize)}
+                  </span>
+                  <span className="tag">{document.versionLabel}</span>
+                </p>
+                <p className="cxc-meta">
+                  {uploaderLabel(document.uploadedBy, document.mine)}
+                  {" · "}
                   <LocalTime at={document.createdAt} style="day-time" />
-                </td>
-                <td>
+                </p>
+                <p className="cxc-meta">
                   {currentSharingLabel(
                     document.sharing,
                     document.mine,
                     document.earlierShared,
                   )}
-                </td>
-                <td>
-                  <DocumentControls
+                </p>
+              </div>
+              <div className="cxc-doc-actions">
+                <DocumentControls
+                  consultationId={consultationId}
+                  resourceId={document.resourceId}
+                  openable={document.accessible}
+                  revocable={document.mine && document.sharing === "active"}
+                />
+                {document.versionLabel === "v1" ? null : (
+                  <Cluster>
+                    <ButtonLink
+                      variant="tertiary"
+                      href={`/${prefix}/consultations/${consultationId}?history=${document.documentId}#${prefix}-history`}
+                    >
+                      {HISTORY_LINK_LABEL}
+                    </ButtonLink>
+                  </Cluster>
+                )}
+                {open && document.mine ? (
+                  <DocumentReplace
                     consultationId={consultationId}
-                    resourceId={document.resourceId}
-                    openable={document.accessible}
-                    revocable={document.mine && document.sharing === "active"}
+                    documentId={document.documentId}
                   />
-                  {document.versionLabel === "v1" ? null : (
-                    <Cluster>
-                      <ButtonLink
-                        variant="tertiary"
-                        href={`/${prefix}/consultations/${consultationId}?history=${document.documentId}#${prefix}-history`}
-                      >
-                        {HISTORY_LINK_LABEL}
-                      </ButtonLink>
-                    </Cluster>
-                  )}
-                  {open && document.mine ? (
-                    <DocumentReplace
-                      consultationId={consultationId}
-                      documentId={document.documentId}
-                    />
-                  ) : null}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
       {history === null ? null : (
         <HistorySection

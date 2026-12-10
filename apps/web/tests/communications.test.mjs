@@ -1153,7 +1153,7 @@ test("S10-C10. a document's version history (PS-A5) is read strictly for the cal
     assert.match(code, /\?history=\$\{document\.documentId\}/, page);
     assert.match(code, /document\.versionLabel === "v1" \? null/, page);
     // Rows keep their identity (and a replacement's message) across versions.
-    assert.match(code, /<tr key=\{document\.lineageId\}>/, page);
+    assert.match(code, /<(?:tr|li) key=\{document\.lineageId\}/, page);
     assert.match(
       code,
       /\{history\.olderNotShown \? \(\s*<Text tone="muted">\{OLDER_VERSIONS_NOTE\}<\/Text>\s*\) : null\}/,
