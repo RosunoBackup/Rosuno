@@ -1210,7 +1210,9 @@ test("R4-AV-12. the Client preview is the public profile's own booking panel (Sc
     preview,
     /<span class="btn btn-ink l-minw176" aria-disabled="true">Continue to review<\/span>/,
   );
-  assert.match(preview, /id="pm-tab-scheduled"/);
+  // A single way to book (Schedule only) shows no tab strip: there is no
+  // choice to make (the strip appears only when Talk now is offered too).
+  assert.doesNotMatch(preview, /id="pm-tab-scheduled"/);
   assert.doesNotMatch(preview, /id="pm-tab-instant"/);
   assert.match(preview, /\$90/);
   assert.match(preview, /Not offered/);

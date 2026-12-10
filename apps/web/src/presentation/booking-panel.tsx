@@ -1161,7 +1161,7 @@ export function BookingPanel({
               : `Nothing is booked until ${name} accepts.`}
           </p>
         </div>
-        {!changing && (talkNow || schedule) ? (
+        {!changing && talkNow && schedule ? (
           <div
             className="tabs l-mt12"
             role="tablist"
@@ -1200,7 +1200,9 @@ export function BookingPanel({
         className="pm2-rb"
         id="pm-panel"
         role="tabpanel"
-        aria-labelledby={tab === "" ? undefined : `pm-tab-${tab}`}
+        aria-labelledby={
+          tab === "" || !(talkNow && schedule) ? undefined : `pm-tab-${tab}`
+        }
       >
         {changing && timeChange !== null && timeChange.notice !== null ? (
           <div className="pm-note rz-bp-note" role="status">
