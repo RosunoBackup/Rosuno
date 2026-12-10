@@ -2372,6 +2372,7 @@ test("22. P3-002 adds no account creation, signup path, or registration mechanis
   );
   assert.deepEqual(Object.keys(provisioning), [
     "createAccount",
+    "noticeExistingAccount",
     "readAccount",
     "usersOf",
     "insertPendingUser",

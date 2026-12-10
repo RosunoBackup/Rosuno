@@ -2842,7 +2842,7 @@ async function migrationChecks() {
           // the later registered time-change notifications migration
           // (20261224030000) replaces it by the v8 one (every v7 pair and the
           // four time-change pairs; checked by the time change proof, P3-12).
-          "notifications.notifications_type_v8_check",
+          "notifications.notifications_type_v9_check",
           "reviews.reviews_client_id_fkey",
           "reviews.reviews_consultation_id_fkey",
           "reviews.reviews_consultation_id_key",

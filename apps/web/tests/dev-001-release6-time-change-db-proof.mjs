@@ -531,13 +531,13 @@ async function registrationChecks() {
       );
       assert.equal(
         LATEST_NOTIFICATION_TYPE_CHECK,
-        "notifications_type_v8_check",
+        "notifications_type_v9_check",
       );
       assert.equal(
         B(
           "select string_agg(conname, ',' order by conname) from pg_constraint where conrelid = 'public.notifications'::regclass and conname like 'notifications_type_v%';",
         ),
-        "notifications_type_v8_check",
+        "notifications_type_v9_check",
       );
       return detail;
     },

@@ -117,6 +117,12 @@ export type RegistrationProvisioning = {
     userId: string,
     accountId: string,
   ) => Promise<RowsResult>;
+  // DEV-001 hosted defects: for a refused creation (an address that already
+  // has an account), asks the database to tell that address's owner, once per
+  // account per day, that someone used it to register. It answers nothing, so
+  // the registration answer is the same for every address. Optional so a port
+  // without it simply sends nothing.
+  readonly noticeExistingAccount?: (email: string) => Promise<void>;
 };
 
 // Unprivileged port. It resolves true only when the provider accepted one
@@ -556,7 +562,15 @@ async function provisionPendingRegistration(
   );
   if (creation?.get("kind") !== "created") {
     // A refusal, a duplicate, or an unknown outcome. No existing account is
-    // looked up, adopted, updated, or sent an email.
+    // looked up, adopted or updated here. DEV-001 hosted defects: for a
+    // refusal only, the owner of an address that already has an account is
+    // told through the database's own rate-limited notice (nothing is
+    // learned by the caller: its answer is never read).
+    if (creation?.get("kind") === "rejected") {
+      await attempt(async () =>
+        provisioning.noticeExistingAccount?.(submitted.email.toLowerCase()),
+      );
+    }
     return;
   }
   const created = accountOf(creation.get("account"));

@@ -172,7 +172,7 @@ const NOTIFY = "20261220080000_dev_001_refund_notification.sql";
 // The latest notification type check (P4 step 6, 20261221060000; P2 step 5,
 // 20261222050000, replaced it by v7 keeping every v6 pair; P3 step 3,
 // 20261224030000, by v8 keeping every v7 pair).
-const LATEST_NOTIFICATION_TYPE_CHECK = "notifications_type_v8_check";
+const LATEST_NOTIFICATION_TYPE_CHECK = "notifications_type_v9_check";
 const NOTIFY_SHA256 =
   "520621e75150e53d9666a9c7402cdf306e8bd7116b19b2a7f615155c526d8df5";
 const NOTIFY_SEQUENCE = 130;

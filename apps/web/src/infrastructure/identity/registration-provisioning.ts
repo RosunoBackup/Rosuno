@@ -405,6 +405,14 @@ export async function createRegistrationProvisioning(
             account: accountRecordOf(data.user),
           });
     },
+    // DEV-001 hosted defects: the one fixed call that tells the owner of an
+    // address that already has an account that someone used it to register
+    // (the database applies its own once-per-day limit); its answer is void.
+    noticeExistingAccount: async (email) => {
+      await admin.rpc("registration_existing_account_notice", {
+        p_email: email,
+      });
+    },
     readAccount: async (accountId) => {
       const { data, error } = await admin.auth.admin.getUserById(accountId);
       return error !== null || data.user === null

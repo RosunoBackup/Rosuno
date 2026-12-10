@@ -365,6 +365,10 @@ export const NOTIFICATION_LABELS: Readonly<Record<NotificationType, string>> =
     time_change_accepted: "Your consultation was moved to a new time",
     time_change_not_accepted: "Your consultation time wasn't changed",
     time_change_withdrawn: "A time change request was withdrawn",
+    // DEV-001 hosted defects: sent to the owner of an address that already
+    // has an account when someone uses it to register.
+    registration_existing_account:
+      "Someone used your email address to register with Rosuno",
   });
 
 // DEV-001 release 6 staging fixes (P2, spec section 5): the role's own line

@@ -1795,6 +1795,7 @@ test("26. a verified binding builds a cookie-free, session-free client per port,
     assert.ok(Object.isFrozen(dispatch));
     assert.deepEqual(Object.keys(provisioning), [
       "createAccount",
+      "noticeExistingAccount",
       "readAccount",
       "usersOf",
       "insertPendingUser",
@@ -4070,7 +4071,9 @@ const RPC_OCCURRENCES = Object.freeze({
     // DEV-001 release 6 pass 18g: the public read site key call and the two
     // recovery arm calls (authenticator_email_challenge_arm,
     // authenticator_replacement_grant_arm) // DEV-001
-    3,
+    3 +
+    // DEV-001 hosted defects: the one existing-account notice call.
+    1,
   // MVP-001 S1: the staff adapter's second RPC is exactly the PS-A2
   // environment accessor, pinned by name below. DEV-001 release 5
   // (20261210050000): its third is exactly the application's account read,
@@ -6000,4 +6003,71 @@ test("38. registration navigation is fixed first-party links on the sign-in and 
     "app/sign-up/page.tsx",
   ]);
   assert.deepEqual(filesIn("app/auth/"), ["app/auth/confirm/route.ts"]);
+});
+
+test("EA-1. DEV-001 hosted defects: a refused creation tells the address's owner once, lower-cased, and the registrant's answer is exactly the neutral one whether or not the notice works", async () => {
+  const sent = [];
+  const answers = [];
+  for (const notice of [
+    async (email) => {
+      sent.push(email);
+    },
+    async (email) => {
+      sent.push(email);
+      throw new Error(DETAIL);
+    },
+  ]) {
+    const backend = syntheticBackend();
+    backend.provisioning.noticeExistingAccount = notice;
+    backend.provisioning.createAccount = async (...args) => {
+      backend.calls.push(["createAccount", ...args]);
+      return { kind: "rejected" };
+    };
+    const { sources } = sourcesOver(backend);
+    const state = await registerClientAccount(sources, validForm());
+    assertExactly(state, SUBMITTED);
+    assertNothingLeaks(state);
+    answers.push(state);
+    assert.deepEqual(backend.names(), ["createAccount"]);
+  }
+  assert.deepEqual(sent, [EMAIL.toLowerCase(), EMAIL.toLowerCase()]);
+  assert.deepEqual(answers[0], answers[1]);
+  // An unknown outcome and a created account never trigger the notice.
+  sent.length = 0;
+  for (const outcome of [{ kind: "unknown" }, null]) {
+    const backend = syntheticBackend();
+    backend.provisioning.noticeExistingAccount = async (email) => {
+      sent.push(email);
+    };
+    backend.provisioning.createAccount = async () => outcome;
+    const { sources } = sourcesOver(backend);
+    assertExactly(await registerClientAccount(sources, validForm()), SUBMITTED);
+  }
+  assert.deepEqual(sent, []);
+});
+
+test("EA-2. the notice function is service_role only, answers nothing, is limited once per account per day and sends no link", () => {
+  const sql = readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261231060000_dev_001_registration_existing_account_notice.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(
+    sql,
+    /create function public\.registration_existing_account_notice\(p_email text\)\s+returns void/,
+  );
+  assert.match(
+    sql,
+    /revoke all on function public\.registration_existing_account_notice\(text\) from public, anon, authenticated, service_role;\s+grant execute on function public\.registration_existing_account_notice\(text\) to service_role;/,
+  );
+  assert.match(sql, /interval '24 hours'/);
+  assert.match(sql, /u\.account_state = 'active'/);
+  const copy = readFileSync(
+    new URL("../src/application/notifications.ts", import.meta.url),
+    "utf8",
+  );
+  const template = copy.slice(copy.indexOf("registration_existing_account: {"));
+  assert.doesNotMatch(template.slice(0, 600), /https?:|href|token|code=/i);
 });

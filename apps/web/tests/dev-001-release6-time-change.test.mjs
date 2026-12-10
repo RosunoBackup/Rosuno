@@ -136,7 +136,7 @@ const TYPES = Object.freeze([
 ]);
 
 test("TC-1. the four time-change notification types close the vocabulary (equal to the latest notification_types(), checked by S11C-14), each with its fixed email and center label; no name or time is in any of them", () => {
-  assert.deepEqual([...NOTIFICATION_TYPES].slice(-4), [...TYPES]);
+  assert.deepEqual([...NOTIFICATION_TYPES].slice(-5, -1), [...TYPES]);
   assert.deepEqual(EMAIL_TEMPLATES.time_change_requested, {
     subject: "A time change is waiting for your decision",
     line: "A client asked to move a consultation to a new time.",

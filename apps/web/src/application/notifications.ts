@@ -104,6 +104,9 @@ export const NOTIFICATION_TYPES = Object.freeze([
   "time_change_accepted",
   "time_change_not_accepted",
   "time_change_withdrawn",
+  // DEV-001 hosted defects (20261231060000): someone used the recipient's
+  // address to register although the recipient already has an account.
+  "registration_existing_account",
 ] as const);
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -412,6 +415,12 @@ export const EMAIL_TEMPLATES: Readonly<
   time_change_withdrawn: {
     subject: "A time change request was withdrawn",
     line: "The client withdrew their request to move a consultation. The original time stays booked.",
+  },
+  // DEV-001 hosted defects: fixed, no link that signs anyone in. If it was the
+  // recipient, they already have an account; if not, nothing needs doing.
+  registration_existing_account: {
+    subject: "Someone used your email address to register with Rosuno",
+    line: "Someone tried to register with this email address, which already has a Rosuno account. If it was you, sign in, or reset your password from the sign-in page. If it wasn't you, you can ignore this message.",
   },
 });
 

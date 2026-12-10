@@ -2757,13 +2757,16 @@ test("S11C-14 (correction D14) the application's notification types equal the da
   // four more types (time_change_requested, time_change_accepted,
   // time_change_not_accepted and time_change_withdrawn); the equality is
   // unchanged // DEV-001
+  // DEV-001 hosted defects re-pin: the existing-account notice migration
+  // (20261231060000) is now the latest, with exactly one more type
+  // (registration_existing_account); the equality is unchanged // DEV-001
   assert.equal(
     latest,
-    "20261224030000_dev_001_p3_time_change_notifications.sql",
+    "20261231060000_dev_001_registration_existing_account_notice.sql",
   );
   assert.deepEqual([...NOTIFICATION_TYPES], types);
   assert.deepEqual([...NOTIFICATION_TYPES], checked);
-  assert.equal(NOTIFICATION_TYPES.length, 28);
+  assert.equal(NOTIFICATION_TYPES.length, 29);
   assert.deepEqual(Object.keys(EMAIL_TEMPLATES), [...NOTIFICATION_TYPES]);
   assert.deepEqual(Object.keys(NOTIFICATION_LABELS), [...NOTIFICATION_TYPES]);
   for (const type of S11_TYPES) {
