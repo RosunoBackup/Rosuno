@@ -2542,3 +2542,14 @@
 .W.st .st-delta-up {
   color: var(--live-ink);
 }
+
+/* DEV-001 (responsive simplification): on a phone the staff dashboard keeps
+   each figure and its label; the explanatory sublines and the page lead
+   (every figure's scope is on the figure's own page) are left out. */
+@media (max-width: 700px) {
+  .st-metrics .st-md,
+  .st-lead,
+  .st-sub {
+    display: none;
+  }
+}
