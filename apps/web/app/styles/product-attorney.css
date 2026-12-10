@@ -4019,7 +4019,7 @@
 @media (max-width: 700px) {
   .aw-perf .aw-perf-split,
   .aw-perf > .xs.subtle,
-  .aw-perf .w-kpi .xs {
+  .aw-perf .w-kpi .xs.subtle {
     display: none;
   }
 }
