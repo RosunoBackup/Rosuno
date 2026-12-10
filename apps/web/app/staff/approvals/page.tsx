@@ -197,12 +197,6 @@ export default async function ApprovalsCenterPage({
     <StaffFrame
       title="Approvals"
       subtitle="Decisions waiting for you, what is approved now, and what came before."
-      lead={
-        <p>
-          Every policy decision is a version that moves through review and
-          approval. Open a version to review, approve or schedule it.
-        </p>
-      }
       local
     >
       {first.canChange ? null : (
