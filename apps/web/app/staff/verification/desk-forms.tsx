@@ -82,11 +82,14 @@ export function QuickVerify({
   id,
   statuses,
   idPrefix,
+  reference,
 }: {
   readonly kind: "license" | "insurance" | string;
   readonly id: string;
   readonly statuses: LicenceStatusChoices | null;
   readonly idPrefix: string;
+  // The record at the source: the number or name the applicant gave.
+  readonly reference: string;
 }) {
   const [state, formAction, pending] = useActionState<
     StaffActionState,
@@ -120,6 +123,7 @@ export function QuickVerify({
     >
       <input type="hidden" name="claim" value={`${kind}:${id}`} />
       <input type="hidden" name="source_kind" value="official_record" />
+      <input type="hidden" name="source_reference" value={reference} />
       <input type="hidden" name="result" value={pick?.result ?? ""} />
       <input ref={checked} type="hidden" name="checked_at" defaultValue="" />
       {observed === null ? null : (

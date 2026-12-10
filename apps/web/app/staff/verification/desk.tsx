@@ -137,8 +137,16 @@ export function ReviewDesk({
       title={record.title}
       detail={[
         record.jurisdiction,
-        ...record.details.map(([label, value]) => `${label}: ${value}`),
-      ].join(" · ")}
+        ...record.details
+          .filter(
+            ([label, value]) =>
+              !/^not (stated|checked)/i.test(String(value)) &&
+              !/status at the source/i.test(String(label)),
+          )
+          .map(([label, value]) => `${label}: ${value}`),
+      ]
+        .filter((part) => part !== "")
+        .join(" · ")}
       aside={
         record.evidence.length > 0 ? (
           checkOf(record)
@@ -155,6 +163,7 @@ export function ReviewDesk({
             record.kind === "license" ? statusesOf(record.jurisdictionId) : null
           }
           idPrefix={`verify-${record.id}`}
+          reference={record.title}
         />
       ) : null}
     </Row>
@@ -196,10 +205,12 @@ export function ReviewDesk({
               <dt>Name</dt>
               <dd>{profile?.name ?? "Not stated"}</dd>
             </div>
-            <div>
-              <dt>Years in practice</dt>
-              <dd>{profile?.yearsExperience ?? "Not stated"}</dd>
-            </div>
+            {profile?.yearsExperience == null ? null : (
+              <div>
+                <dt>Years in practice</dt>
+                <dd>{profile.yearsExperience}</dd>
+              </div>
+            )}
             {account !== null && account.status === "ready" ? (
               <div>
                 <dt>Email</dt>
