@@ -1148,7 +1148,7 @@ export default async function AttorneyDashboardPage({
                       Talk Now status label and, while on, why it is
                       paused. */}
                   {availability.talkNowState === null ||
-                  availability.instantOn === null ? null : (
+                  availability.instantOn !== true ? null : (
                     <TalkNowStatus
                       on={availability.instantOn}
                       state={availability.talkNowState}
