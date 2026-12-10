@@ -3593,6 +3593,9 @@ const SCHEDULE_ADAPTER =
 const SCHEDULE_RPCS = Object.freeze([
   "attorney_schedule_calendar",
   "attorney_instant_status",
+  // DEV-001 hosted defects: every applicable Talk Now blocker, read through
+  // the schedule adapter only.
+  "attorney_talk_now_blockers",
   "attorney_create_availability_rule",
   "attorney_deactivate_availability_rule",
   "attorney_create_blackout",

@@ -297,6 +297,11 @@ export function createAttorneyScheduleReads(
           observedRead("attorney_instant_status", deadlineMs, () =>
             client.rpc("attorney_instant_status"),
           ),
+        // DEV-001 hosted defects: every applicable Talk Now blocker.
+        talkNowBlockers: () =>
+          observedRead("attorney_talk_now_blockers", deadlineMs, () =>
+            client.rpc("attorney_talk_now_blockers"),
+          ),
         // DEV-001 release 6 staging fixes (F6): the attorney's own
         // preferred time zone.
         timeZone: () =>

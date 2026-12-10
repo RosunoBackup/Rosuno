@@ -96,6 +96,26 @@ export const TALK_NOW_STATES = Object.freeze([
 ] as const);
 export type TalkNowState = (typeof TALK_NOW_STATES)[number];
 
+// DEV-001 hosted defects: every condition that currently keeps the attorney
+// from Talk Now, each on its own (attorney_talk_now_blockers), so none hides
+// another behind the derived state's single precedence.
+export const TALK_NOW_BLOCKERS = Object.freeze([
+  "timing_not_configured",
+  "signed_out",
+  "away",
+  "busy_consultation",
+  "busy_request",
+  "recovery",
+  "not_listed",
+  "intent_off",
+] as const);
+export type TalkNowBlockerCode = (typeof TALK_NOW_BLOCKERS)[number];
+export type TalkNowBlocker = {
+  readonly code: TalkNowBlockerCode;
+  readonly until: string | null;
+};
+export const BLOCKER_COLUMNS = Object.freeze(["blocker_code", "until_at"]);
+
 // The calendar span shown (local days from today) and the list bounds (the
 // database's own abuse bounds).
 export const CALENDAR_DAYS = 14;
@@ -116,6 +136,9 @@ export type AttorneyScheduleReads = {
   readonly activeRules: () => Promise<RowsResult>;
   readonly blackoutsEndingAfter: (instant: string) => Promise<RowsResult>;
   readonly instantStatus: () => Promise<RowsResult>;
+  // DEV-001 hosted defects (20261231050000): every applicable Talk Now
+  // blocker. Optional: without it, or when it fails, no list is shown.
+  readonly talkNowBlockers?: () => Promise<RowsResult>;
   // DEV-001 release 6 staging fixes (F6): the attorney's own preferred time
   // zone (attorney_time_zone: one row, null when none is recorded).
   readonly timeZone: () => Promise<RowsResult>;
@@ -490,6 +513,9 @@ export type ScheduleView =
       readonly blackouts: readonly BlackoutView[];
       // Null when the database reports no Instant status for this session.
       readonly instant: InstantView | null;
+      // Every applicable Talk Now blocker (empty: none apply); null when the
+      // list could not be read, in which case none is shown.
+      readonly blockers: readonly TalkNowBlocker[] | null;
     }
   | { readonly status: "sign-in-required" }
   | { readonly status: "denied" }
@@ -621,6 +647,36 @@ function readBlackout(row: unknown, now: number): BlackoutView | null {
   });
 }
 
+// The blocker list, strictly: an unknown code, a malformed end or a repeated
+// code makes the whole list unread (null), never a partial one.
+export function readBlockers(
+  rows: readonly unknown[] | null,
+): readonly TalkNowBlocker[] | null {
+  if (rows === null || rows.length > TALK_NOW_BLOCKERS.length) {
+    return null;
+  }
+  const seen = new Set<string>();
+  const out: TalkNowBlocker[] = [];
+  for (const row of rows) {
+    const fields = readExact(row, BLOCKER_COLUMNS);
+    if (fields === null) {
+      return null;
+    }
+    const code = fields.get("blocker_code");
+    const until = fields.get("until_at");
+    if (
+      !isOneOf(TALK_NOW_BLOCKERS, code) ||
+      seen.has(code) ||
+      (until !== null && !isTimestamp(until))
+    ) {
+      return null;
+    }
+    seen.add(code);
+    out.push(Object.freeze({ code, until: until as string | null }));
+  }
+  return Object.freeze(out);
+}
+
 function readInstant(rows: readonly unknown[]): InstantView | null | undefined {
   if (rows.length === 0) {
     return null;
@@ -704,14 +760,25 @@ export async function resolveAttorneySchedule(
       return UNAVAILABLE;
     }
     const today = new Date(now).toISOString().slice(0, 10);
-    const [calendarAnswer, ruleAnswer, blackoutAnswer, instantAnswer, zone] =
-      await Promise.all([
-        attempt(() => reads.calendar(addDays(today, -1), CALENDAR_READ_DAYS)),
-        attempt(() => reads.activeRules()),
-        attempt(() => reads.blackoutsEndingAfter(new Date(now).toISOString())),
-        attempt(() => reads.instantStatus()),
-        attempt(() => reads.timeZone()),
-      ]);
+    const [
+      calendarAnswer,
+      ruleAnswer,
+      blackoutAnswer,
+      instantAnswer,
+      zone,
+      blockerAnswer,
+    ] = await Promise.all([
+      attempt(() => reads.calendar(addDays(today, -1), CALENDAR_READ_DAYS)),
+      attempt(() => reads.activeRules()),
+      attempt(() => reads.blackoutsEndingAfter(new Date(now).toISOString())),
+      attempt(() => reads.instantStatus()),
+      attempt(() => reads.timeZone()),
+      attempt(async () =>
+        reads.talkNowBlockers === undefined
+          ? undefined
+          : reads.talkNowBlockers(),
+      ),
+    ]);
     const [calendarRows, ruleRows, blackoutRows, instantRows] = [
       calendarAnswer,
       ruleAnswer,
@@ -759,6 +826,9 @@ export async function resolveAttorneySchedule(
       rules: Object.freeze(ruleViews),
       blackouts: Object.freeze(blackouts as BlackoutView[]),
       instant,
+      blockers: readBlockers(
+        blockerAnswer === undefined ? null : rowsOf(blockerAnswer),
+      ),
     });
   } catch {
     return UNAVAILABLE;

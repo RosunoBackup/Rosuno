@@ -13,6 +13,7 @@
 import type {
   EntryKind,
   ScheduleOutcome,
+  TalkNowBlockerCode,
   TalkNowState,
 } from "../application/attorney-schedule.ts";
 import type { Tone } from "./design-system.tsx";
@@ -268,6 +269,25 @@ export const TALK_NOW_STATE_LABELS: Readonly<Record<TalkNowState, string>> =
     no_fit: "On — no full consultation fits before the next booking",
     available_now: "Available now",
   });
+
+// DEV-001 hosted defects: each condition that keeps Talk Now from being
+// offered, in the attorney's own words and with what to do about it. All that
+// apply are shown, none hidden behind another.
+export const TALK_NOW_BLOCKER_LABELS: Readonly<
+  Record<TalkNowBlockerCode, string>
+> = Object.freeze({
+  timing_not_configured:
+    "Consultation timing is not configured for your jurisdiction yet. Rosuno staff set this up; clients cannot request Talk Now until then.",
+  signed_out: "You are signed out. Talk Now turns off when you sign out.",
+  away: "Your connection was lost. Keep this page open to be seen as present.",
+  busy_consultation:
+    "You are in, or have not finished, a consultation. Finish or resolve it to receive new requests.",
+  busy_request: "A Talk Now request is waiting on you or about to start.",
+  recovery: "You are in recovery time after a consultation.",
+  not_listed:
+    "You are not listed in any jurisdiction where you are licensed. Check your licence and listing status.",
+  intent_off: "Your Talk Now switch is off.",
+});
 
 // The 15-minute steps of the availability tool's time choices (DEV-001
 // release 6 staging fixes, P4: every start grid is reachable; until then 30

@@ -36,6 +36,7 @@ import {
   type AttorneyScheduleSources,
   type CalendarEntry,
   type ScheduleView,
+  type TalkNowBlocker,
   type TalkNowState,
 } from "./attorney-schedule.ts";
 import type { EarningsView } from "./client-payments.ts";
@@ -1414,6 +1415,9 @@ export type AvailabilitySummary = {
   readonly talkNowState: TalkNowState | null;
   readonly stateUntil: string | null;
   readonly nextProtectedStart: string | null;
+  // DEV-001 hosted defects: every condition that currently keeps Talk Now
+  // from being offered (empty: none; null: the list could not be read).
+  readonly talkNowBlockers: readonly TalkNowBlocker[] | null;
   readonly windows: number;
   readonly nextWindow: CalendarEntry | null;
   readonly blackouts: number;
@@ -1496,6 +1500,7 @@ export function availabilitySummaryOf(
     stateUntil: view.instant === null ? null : view.instant.stateUntil,
     nextProtectedStart:
       view.instant === null ? null : view.instant.nextProtectedStart,
+    talkNowBlockers: view.blockers,
     windows: windows.length,
     nextWindow: windows.find((entry) => Date.parse(entry.endsAt) > now) ?? null,
     blackouts: view.calendar.filter((entry) => entry.kind === "blackout")

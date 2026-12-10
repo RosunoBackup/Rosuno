@@ -217,6 +217,7 @@ import {
 import { requireSteppedUp } from "../../account/gate.ts";
 import { GoLiveForm, PauseListingForm } from "../activation-form.tsx";
 import { InlineDecision } from "../requests/[request]/forms.tsx";
+import { TalkNowBlockers } from "../../../src/presentation/talk-now-blockers.tsx";
 import { TalkNowStatus } from "../../../src/presentation/talk-now-status.tsx";
 import { resolveTimingViews } from "../../../src/application/consultation-timing.ts";
 import {
@@ -1110,6 +1111,7 @@ export default async function AttorneyDashboardPage({
                       nextProtectedStart={availability.nextProtectedStart}
                     />
                   )}
+                  <TalkNowBlockers blockers={availability.talkNowBlockers} />
                   <span className="xs muted">
                     Talk Now turns off when you sign out.
                   </span>
