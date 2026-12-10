@@ -29,6 +29,35 @@
   line-height: 1.5;
 }
 
+.ap *,
+.ap *::before,
+.ap *::after {
+  box-sizing: border-box;
+}
+
+.ap-facts {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ap-facts div {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.ap-facts dt {
+  font-size: 13px;
+  color: var(--ap-faint);
+}
+
+.ap-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
 .ap-top {
   display: flex;
   align-items: baseline;
@@ -859,6 +888,7 @@
   }
 
   .ap-grid2,
+  .ap-facts,
   .ap-sides.is-two {
     grid-template-columns: minmax(0, 1fr);
   }
