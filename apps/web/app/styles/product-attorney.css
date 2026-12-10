@@ -4016,7 +4016,7 @@
    the counts that matter and leaves the outcome breakdown and the long
    explanatory notes out. The full breakdown is on the Earnings page and on
    wider screens. */
-@media (max-width: 700px) {
+@media (max-width: 1100px) {
   .aw-perf .aw-perf-split,
   .aw-perf > .xs.subtle,
   .aw-perf .w-kpi .xs.subtle {
@@ -4052,4 +4052,10 @@
   .W .w-talk .w-toff {
     display: none;
   }
+}
+
+/* The period switch wraps instead of clipping its last choice. */
+.W .w-segsm {
+  flex-wrap: wrap;
+  max-width: 100%;
 }
