@@ -2565,3 +2565,19 @@
     min-height: 36px;
   }
 }
+
+/* DEV-001 (responsive simplification): record facts stay one line each on
+   phones (label left, value right) instead of two stacked lines. */
+@media (max-width: 700px) {
+  .W.st .st-kv {
+    grid-template-columns: minmax(0, auto) minmax(0, 1fr);
+  }
+  .W.st .st-kv dt,
+  .W.st .st-kv dd {
+    padding-block: 6px;
+    border-top: 1px solid var(--line);
+  }
+  .W.st .st-kv dd {
+    text-align: right;
+  }
+}
