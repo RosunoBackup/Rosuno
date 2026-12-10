@@ -260,6 +260,10 @@ export function RegistrationSent({
           <li>Wait a minute or two: it can take a little while to arrive.</li>
           <li>Check your spam or junk folder.</li>
           <li>Make sure the address above is the one you meant.</li>
+          <li>
+            If you have registered with this address before, no new email is
+            sent: sign in, or reset your password, below.
+          </li>
         </ul>
         <ResendConfirmation
           id={`${titleId}-resend`}
