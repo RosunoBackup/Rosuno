@@ -248,11 +248,16 @@ async function TalkNowReadiness() {
         : "Turn on Talk Now in the workspace header while you can answer.",
     ],
   ];
+  // Only what still needs doing: a row that is ready says nothing.
+  const open = checks.filter(([, ok]) => ok !== true);
+  if (open.length === 0) {
+    return null;
+  }
   return (
     <>
       <h3 className="w-setgrp">Talk Now readiness</h3>
       <ul className="aw-rows" aria-label="Talk Now readiness">
-        {checks.map(([label, ok, help]) => (
+        {open.map(([label, ok, help]) => (
           <li className="set-row" key={label}>
             <div>
               <p className="b">{label}</p>
