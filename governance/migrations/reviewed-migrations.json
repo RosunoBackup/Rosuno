@@ -4845,12 +4845,8 @@
         "RELATIONAL-OBJECT-SPEC-V1.0-LOCKED",
         "MASTER-BLUEPRINT-V1-LOCKED"
       ],
-      "work_item_refs": [
-        "WI-P2-DEV-001-ENGINEERING-PROGRAM"
-      ],
-      "decision_refs": [
-        "DEC-20261125-DEV-001-ENGINEERING-PROGRAM"
-      ],
+      "work_item_refs": ["WI-P2-DEV-001-ENGINEERING-PROGRAM"],
+      "decision_refs": ["DEC-20261125-DEV-001-ENGINEERING-PROGRAM"],
       "release_refs": [],
       "reviewed": false,
       "reviewed_by": "pending designated human PR review",
