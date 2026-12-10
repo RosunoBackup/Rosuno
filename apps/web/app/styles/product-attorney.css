@@ -4074,3 +4074,30 @@
     padding-inline: 12px;
   }
 }
+
+/* DEV-001 (responsive simplification): the period switch as an even grid on
+   phones, and each update's time under its title instead of beside it, so
+   the title is not cut off. */
+@media (max-width: 700px) {
+  .W .w-segsm {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .W .w-segsm a {
+    justify-content: center;
+  }
+  .W .w-feed.two li {
+    flex-wrap: wrap;
+    row-gap: 0;
+  }
+  .W .w-feed.two li > .col {
+    flex: 1 1 calc(100% - 24px);
+  }
+  .W .w-feed.two li > .xs.subtle {
+    flex: 1 1 100%;
+    padding-left: 18px;
+  }
+  .W .w-feed.two li .ell {
+    white-space: normal;
+  }
+}
