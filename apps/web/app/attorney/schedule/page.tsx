@@ -652,8 +652,7 @@ export default async function AttorneySchedulePage({
       >
         {notReceiving ? (
           <Alert tone="warning" title="Clients can’t book scheduled times yet">
-            Your open hours below only take effect once you confirm the hours
-            you’ll respond to scheduled requests. It takes one click.{" "}
+            Your hours take effect once you confirm when you’ll respond.{" "}
             <AppLink href="/attorney/schedule?section=response">
               Confirm your response hours
             </AppLink>
