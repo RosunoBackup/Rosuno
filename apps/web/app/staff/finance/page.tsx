@@ -32,7 +32,6 @@ import {
 import { scheduleReadPathDrains } from "../../../src/infrastructure/jobs/read-path-drain.ts";
 import { FINANCE_SOURCES } from "../../../src/infrastructure/payments/payment-adapter.ts";
 import {
-  FINANCE_INTRO,
   moneyText,
   PAYMENT_GROUP_LINKS,
   partiesText,
@@ -99,7 +98,6 @@ export default async function FinancePaymentsPage({
     <StaffFrame
       title="Payments"
       subtitle="Every payment, its ledger and its reconciliation."
-      lead={<p>{FINANCE_INTRO}</p>}
       local
     >
       <TabLinks
