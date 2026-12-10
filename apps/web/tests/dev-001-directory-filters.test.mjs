@@ -267,7 +267,13 @@ test("DFL-2. each listed attorney's card facts come from one batched read, read 
   for (const details of [
     null,
     () => [
-      { attorney_id: id(999), next_window_start: null, offers: [], focus: [], scheduling_timezone_name: null },
+      {
+        attorney_id: id(999),
+        next_window_start: null,
+        offers: [],
+        focus: [],
+        scheduling_timezone_name: null,
+      },
     ],
     (ids) =>
       ids.map((a) => ({

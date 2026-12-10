@@ -755,7 +755,7 @@ test("P16B-7. the applicant workspace's 'Prepare your profile': the real editor 
   // (the profile studio, which shows the name and years, never sends them,
   // and says once that nothing is shown to clients yet).
   const page = codeOf(read("app/attorney/application/page.tsx"));
-  assert.ok(page.includes("<ActivationPanel\n        checklist={checklist}"));
+  assert.ok(page.includes("<GettingStarted\n        checklist={checklist}"));
   assert.doesNotMatch(page, /<PrepareProfile\b|<ProfileEditor\b|<PhotoPanel\b/);
   assert.doesNotMatch(
     page,

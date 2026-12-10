@@ -820,6 +820,8 @@ const P3003_APP = [
   // DEV-001 release 4 (pass 15a): the application record, drawn as the
   // queue's record panel and on the record's own page (a server module that
   // reads no request input of its own).
+  "app/staff/verification/desk-forms.tsx",
+  "app/staff/verification/desk.tsx",
   "app/staff/verification/record.tsx",
 ];
 const P3003_APPLY = [
@@ -1046,6 +1048,25 @@ const QUEUE_PAGE_QUERY = [
   '  const open = typeof record === "string" && record !== "" ? record : null;\n  const review =\n    open === null\n      ? null\n      : await resolveStaffReview(STAFF_VERIFICATION_SOURCES, open);',
 ];
 
+// DEV-001 (platform design standard): the review page reads one query value,
+// which view of the record to draw (the desk, or the full record), handed to
+// the step-up gate like the queue's and used for nothing else.
+const REVIEW_PAGE_QUERY = [
+  "  searchParams,\n}: {\n  readonly params: Promise<{ readonly attorney: string }>;\n  readonly searchParams?: Promise<{\n    readonly [key: string]: string | string[] | undefined;\n  }>;\n}) {",
+  '  await requireSteppedUp(\n    "staff",\n    "/staff/verification/[attorney]",\n    params,\n    searchParams,\n  );\n',
+  "  const { view: shown } = (await searchParams) ?? {};\n",
+];
+
+function withoutReviewPageQuery(code) {
+  assert.equal(code.match(/\bsearchParams\b/g)?.length, 4);
+  let rest = code;
+  for (const exact of REVIEW_PAGE_QUERY) {
+    assert.equal(rest.split(exact).length, 2, exact);
+    rest = rest.replace(exact, "");
+  }
+  return rest;
+}
+
 function withoutQueuePageQuery(code) {
   // DEV-001 release 6 staging fixes (L5) re-pin: and once more where the
   // page hands its query values to the step-up gate // DEV-001
@@ -1119,9 +1140,11 @@ test("M4-I5. the new routes are exactly these files, server-rendered per request
     const code =
       file === "app/staff/verification/page.tsx"
         ? withoutQueuePageQuery(codeOf(read(file)))
-        : file === "app/attorney/professional/page.tsx"
-          ? withoutProfessionalStepQuery(codeOf(read(file)))
-          : codeOf(read(file));
+        : file === "app/staff/verification/[attorney]/page.tsx"
+          ? withoutReviewPageQuery(codeOf(read(file)))
+          : file === "app/attorney/professional/page.tsx"
+            ? withoutProfessionalStepQuery(codeOf(read(file)))
+            : codeOf(read(file));
     assert.doesNotMatch(read(file), /["']use (?:client|server)["']/, file);
     assert.match(code, /robots: \{ index: false, follow: false \},/, file);
     assert.ok(code.indexOf("await connection();") > 0, file);

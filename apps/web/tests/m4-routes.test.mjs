@@ -881,6 +881,18 @@ write(
     "../../../src/presentation/stroke-icon.tsx": strokeIcon,
   }),
 );
+// DEV-001 (platform design standard): the review desk is the page's default
+// drawing of a record; here it stands for the record panel it summarizes (its
+// own markup is pinned by its own test), so these route checks still see the
+// record's content through the page.
+write(
+  "staff-review-desk.mjs",
+  `import { ApplicationRecord } from ${JSON.stringify(target("staff-record-panel.mjs"))};
+export const ReviewDesk = ({ view, data, backHref }) =>
+  ApplicationRecord({ view, data, frame: "page", closeHref: backHref });
+`,
+);
+
 write(
   "staff-review.mjs",
   relink(
@@ -900,6 +912,7 @@ write(
       ),
       "../../../account/gate.ts": target("staff-gate.mjs"),
       "../record.tsx": target("staff-record-panel.mjs"),
+      "../desk.tsx": target("staff-review-desk.mjs"),
     },
   ),
 );

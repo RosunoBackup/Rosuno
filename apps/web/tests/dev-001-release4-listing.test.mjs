@@ -474,18 +474,17 @@ test("R4-L6. the staff record follows the directory's own rule: the licence line
   }
 });
 
-test("R4-L7. the applicant status cards: each licence's own live verification state from the readiness read (its own record, by licence and jurisdiction), each practice area's own outcome in plain words, and no claim that listing needs fees or hours", () => {
+test("R4-L7. the applicant's page lists only what is theirs to do (the getting-started list, from the same reads), never a stage tracker or per-record status cards, and makes no claim that listing needs fees or hours", () => {
+  // DEV-001 (platform design standard) re-pin: the earlier status cards (each
+  // licence's live state, each practice area's outcome) and the six-stage
+  // tracker are replaced by one short list of the attorney's own tasks; what
+  // Rosuno itself checks is not shown to the attorney.
   const page = codeOf(read("app/attorney/application/page.tsx"));
   assert.ok(
     page.includes("resolveListingReadiness(ATTORNEY_PROFESSIONAL_SOURCES),"),
   );
-  assert.ok(page.includes("licenceRecord(license.id, license.jurisdictionId)"));
-  assert.ok(
-    page.includes('?.factors.find((factor) => factor.factor === "license")'),
-  );
-  assert.ok(
-    page.includes("${membership.jurisdiction} · ${areaShownText(membership)}"),
-  );
+  assert.ok(page.includes("<GettingStarted"));
+  assert.doesNotMatch(page, /<ol className="life rz-ap-life"/);
   assert.doesNotMatch(page, /listed only once your fees and hours are set/);
   assert.doesNotMatch(page, /style=\{|dangerouslySetInnerHTML/);
 });

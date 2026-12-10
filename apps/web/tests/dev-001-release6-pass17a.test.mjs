@@ -493,7 +493,9 @@ test("P17A-3. every GET form is the shared AppForm (next/form, never prefetched,
   // DEV-001 (application identity): the applicant's type, file, correction
   // and open buttons and the staff setting, file and decision buttons (eight
   // more).
-  assert.equal(shared, 188);
+  // DEV-001 (platform design standard): and the review desk's Record (one
+  // more).
+  assert.equal(shared, 189);
   assert.doesNotMatch(
     flat(read("app/client/requests/new/page.tsx")),
     /<ChoiceForm\b|type="submit"/,

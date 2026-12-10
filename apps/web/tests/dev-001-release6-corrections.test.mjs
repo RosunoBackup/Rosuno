@@ -193,7 +193,11 @@ test("CORR-18. the rescheduling gate is the fail-closed line only; the supersede
     "src/presentation/consultation-labels.ts",
     "app/client/consultations/[consultation]/forms.tsx",
   ]) {
-    assert.doesNotMatch(read(file), /haven’t been decided|open item #20\]/, file);
+    assert.doesNotMatch(
+      read(file),
+      /haven’t been decided|open item #20\]/,
+      file,
+    );
   }
 });
 

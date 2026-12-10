@@ -166,10 +166,23 @@ test("6b. in a render a function call keeps the stored answers; a row write, Aut
   await read();
   assert.equal(calls.length, 2);
   const forgetting = [
-    [`${BASE}/rest/v1/users`, { method: "POST", headers: new Headers({ ...AUTH, Prefer: "return=minimal" }), body: "{}" }],
-    [`${BASE}/rest/v1/users?id=eq.1`, { method: "PATCH", headers: AUTH, body: "{}" }],
+    [
+      `${BASE}/rest/v1/users`,
+      {
+        method: "POST",
+        headers: new Headers({ ...AUTH, Prefer: "return=minimal" }),
+        body: "{}",
+      },
+    ],
+    [
+      `${BASE}/rest/v1/users?id=eq.1`,
+      { method: "PATCH", headers: AUTH, body: "{}" },
+    ],
     [`${BASE}/rest/v1/users?id=eq.1`, { method: "DELETE", headers: AUTH }],
-    [`${BASE}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: AUTH }],
+    [
+      `${BASE}/auth/v1/token?grant_type=refresh_token`,
+      { method: "POST", headers: AUTH },
+    ],
     [`${BASE}/auth/v1/logout`, { method: "POST", headers: AUTH }],
     [`${BASE}/storage/v1/object/x`, { method: "POST", headers: AUTH }],
   ];
@@ -183,13 +196,18 @@ test("6b. in a render a function call keeps the stored answers; a row write, Aut
   const strict = countingFetch();
   const action = createReadMemo(strict.fetchFn);
   await action.fetch(url, { headers: AUTH });
-  await action.fetch(`${BASE}/rest/v1/rpc/f`, { method: "POST", headers: AUTH, body: "{}" });
+  await action.fetch(`${BASE}/rest/v1/rpc/f`, {
+    method: "POST",
+    headers: AUTH,
+    body: "{}",
+  });
   await action.fetch(url, { headers: AUTH });
   assert.equal(strict.calls.length, 3);
 });
 
 test("7. the attorney's following pages refresh when the incoming Requests or the workspace stamp change, with a slow safety net", () => {
-  const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+  const read = (path) =>
+    readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
   const presence = read("app/attorney/presence.tsx");
   // The owner's cadence of the incoming poll is unchanged.
   assert.match(presence, /const POLL_MS = 10000;/);
@@ -205,24 +223,46 @@ test("7. the attorney's following pages refresh when the incoming Requests or th
     presence,
     /if \(changed && followsWorkspace\(shownOn\.current\)\) \{\n\s*router\.refresh\(\);/,
   );
-  for (const page of ["app/attorney/dashboard/page.tsx", "app/attorney/requests/page.tsx"]) {
+  for (const page of [
+    "app/attorney/dashboard/page.tsx",
+    "app/attorney/requests/page.tsx",
+  ]) {
     assert.match(read(page), /<LiveRefresh seconds=\{60\} \/>/, page);
   }
   // The detail pages and every client page keep their own timers.
-  assert.match(read("app/attorney/requests/[request]/page.tsx"), /<LiveRefresh\n\s*seconds=\{10\}/);
-  assert.match(read("app/attorney/consultations/[consultation]/page.tsx"), /<LiveRefresh seconds=\{15\} active=\{!ended\} \/>/);
-  assert.match(read("app/client/requests/[request]/page.tsx"), /<LiveRefresh seconds=\{10\} active=\{live\} \/>/);
-  assert.match(read("app/client/consultations/[consultation]/page.tsx"), /<LiveRefresh seconds=\{10\} active=\{!ended\} \/>/);
+  assert.match(
+    read("app/attorney/requests/[request]/page.tsx"),
+    /<LiveRefresh\n\s*seconds=\{10\}/,
+  );
+  assert.match(
+    read("app/attorney/consultations/[consultation]/page.tsx"),
+    /<LiveRefresh seconds=\{15\} active=\{!ended\} \/>/,
+  );
+  assert.match(
+    read("app/client/requests/[request]/page.tsx"),
+    /<LiveRefresh seconds=\{10\} active=\{live\} \/>/,
+  );
+  assert.match(
+    read("app/client/consultations/[consultation]/page.tsx"),
+    /<LiveRefresh seconds=\{10\} active=\{!ended\} \/>/,
+  );
   assert.match(read("app/client/page.tsx"), /<LiveRefresh seconds=\{30\} \/>/);
   // The poll carries the stamp.
-  assert.match(read("app/attorney/requests/actions.ts"), /resolveWorkspaceStamp\(ATTORNEY_REQUEST_SOURCES\),/);
+  assert.match(
+    read("app/attorney/requests/actions.ts"),
+    /resolveWorkspaceStamp\(ATTORNEY_REQUEST_SOURCES\),/,
+  );
 });
 
 // --- Batched staff capability answers ----------------------------------------
 
-const { createCapabilityBatch, createConfigurationReads, createRenderMemoizedReads } =
-  await import("../src/infrastructure/staff/staff-configuration-adapter.ts");
-const { resolveWorkspaceStamp } = await import("../src/application/attorney-requests.ts");
+const {
+  createCapabilityBatch,
+  createConfigurationReads,
+  createRenderMemoizedReads,
+} = await import("../src/infrastructure/staff/staff-configuration-adapter.ts");
+const { resolveWorkspaceStamp } =
+  await import("../src/application/attorney-requests.ts");
 
 const UUID = (n) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const GRANTED = { kind: "answer", granted: true };
@@ -234,7 +274,10 @@ function rpcClient(answer) {
   const client = {
     rpc(name, args) {
       log.push([name, args]);
-      return { then: (resolve, reject) => Promise.resolve(answer(name, args)).then(resolve, reject) };
+      return {
+        then: (resolve, reject) =>
+          Promise.resolve(answer(name, args)).then(resolve, reject),
+      };
     },
     from() {
       throw new Error("no table read expected");
@@ -249,7 +292,11 @@ function fakeReads({ held = [], batched, single } = {}) {
   const reads = {
     holdsCapability: async (capability) => {
       calls.single += 1;
-      return single ? single(capability) : held.includes(capability) ? GRANTED : DENIED;
+      return single
+        ? single(capability)
+        : held.includes(capability)
+          ? GRANTED
+          : DENIED;
     },
   };
   if (batched !== undefined) {
@@ -270,7 +317,9 @@ const Q = (capability, jurisdictionId = null, anyJurisdiction = false) => ({
 test("8. the questions of one tick go out as one batched call and each gets its own answer, in order", async () => {
   const { reads, calls } = fakeReads({
     batched: (questions) =>
-      questions.map((q) => (q.capability === "manage_attorney_verification" ? GRANTED : DENIED)),
+      questions.map((q) =>
+        q.capability === "manage_attorney_verification" ? GRANTED : DENIED,
+      ),
   });
   const ask = createCapabilityBatch(async () => reads);
   const answers = await Promise.all([
@@ -297,7 +346,10 @@ test("9. a batch of the wrong length, one that throws, or no port leaves every q
     const { reads } = fakeReads({ batched, single: () => UNREADABLE });
     const ask = createCapabilityBatch(async () => reads);
     assert.deepEqual(
-      await Promise.all([ask(Q("manage_attorney_verification")), ask(Q("manage_financial_operations"))]),
+      await Promise.all([
+        ask(Q("manage_attorney_verification")),
+        ask(Q("manage_financial_operations")),
+      ]),
       [UNREADABLE, UNREADABLE],
     );
   }
@@ -306,14 +358,20 @@ test("9. a batch of the wrong length, one that throws, or no port leaves every q
   const throwing = createCapabilityBatch(async () => {
     throw new Error("synthetic");
   });
-  assert.deepEqual(await throwing(Q("manage_attorney_verification")), UNREADABLE);
+  assert.deepEqual(
+    await throwing(Q("manage_attorney_verification")),
+    UNREADABLE,
+  );
 });
 
 test("10. without a batched read, or when the batched call answers nothing readable (its migration not yet applied), each question is asked on its own", async () => {
   const plain = fakeReads({ held: ["manage_attorney_verification"] });
   const ask = createCapabilityBatch(async () => plain.reads);
   assert.deepEqual(
-    await Promise.all([ask(Q("manage_attorney_verification")), ask(Q("manage_financial_operations"))]),
+    await Promise.all([
+      ask(Q("manage_attorney_verification")),
+      ask(Q("manage_financial_operations")),
+    ]),
     [GRANTED, DENIED],
   );
   assert.equal(plain.calls.single, 2);
@@ -323,7 +381,10 @@ test("10. without a batched read, or when the batched call answers nothing reada
   });
   const askMissing = createCapabilityBatch(async () => missing.reads);
   assert.deepEqual(
-    await Promise.all([askMissing(Q("manage_attorney_verification")), askMissing(Q("manage_financial_operations"))]),
+    await Promise.all([
+      askMissing(Q("manage_attorney_verification")),
+      askMissing(Q("manage_financial_operations")),
+    ]),
     [DENIED, GRANTED],
   );
   assert.deepEqual(missing.calls, { single: 2, batched: 1 });
@@ -339,7 +400,9 @@ test("11. more than 64 questions in one tick go out in chunks of at most 64", as
   });
   const ask = createCapabilityBatch(async () => reads);
   const answers = await Promise.all(
-    Array.from({ length: 130 }, (_, i) => ask(Q("manage_attorney_verification", UUID(i + 1)))),
+    Array.from({ length: 130 }, (_, i) =>
+      ask(Q("manage_attorney_verification", UUID(i + 1))),
+    ),
   );
   assert.equal(answers.length, 130);
   assert.ok(answers.every((a) => a.kind === "answer" && a.granted === false));
@@ -352,8 +415,14 @@ test("12. outside a render each question is still asked on its own (no request c
     batched: (questions) => questions.map(() => GRANTED),
   });
   const port = await createRenderMemoizedReads(async () => reads)();
-  assert.deepEqual(await port.holdsCapability("manage_financial_operations", null, false), DENIED);
-  assert.deepEqual(await port.holdsCapability("manage_attorney_verification", null, false), GRANTED);
+  assert.deepEqual(
+    await port.holdsCapability("manage_financial_operations", null, false),
+    DENIED,
+  );
+  assert.deepEqual(
+    await port.holdsCapability("manage_attorney_verification", null, false),
+    GRANTED,
+  );
   assert.deepEqual(calls, { single: 2, batched: 0 });
 });
 
@@ -377,7 +446,10 @@ test("13. the adapter sends only well-formed questions, with exact arrays, and a
     [
       "staff_capability_answers",
       {
-        p_capabilities: ["manage_policy_configuration", "manage_staff_capabilities"],
+        p_capabilities: [
+          "manage_policy_configuration",
+          "manage_staff_capabilities",
+        ],
         p_jurisdictions: [UUID(5), null],
         p_any_jurisdiction: [false, true],
       },
@@ -391,7 +463,10 @@ test("13. the adapter sends only well-formed questions, with exact arrays, and a
   ]) {
     reply = bad;
     assert.deepEqual(
-      await reads.holdsCapabilities([Q("manage_attorney_verification"), Q("manage_financial_operations")]),
+      await reads.holdsCapabilities([
+        Q("manage_attorney_verification"),
+        Q("manage_financial_operations"),
+      ]),
       [UNREADABLE, UNREADABLE],
     );
   }
@@ -399,17 +474,25 @@ test("13. the adapter sends only well-formed questions, with exact arrays, and a
   log.length = 0;
   assert.deepEqual(await reads.holdsCapabilities([Q("nope")]), [UNREADABLE]);
   assert.equal(
-    (await reads.holdsCapabilities(Array.from({ length: 65 }, () => Q("manage_attorney_verification"))))
-      .length,
+    (
+      await reads.holdsCapabilities(
+        Array.from({ length: 65 }, () => Q("manage_attorney_verification")),
+      )
+    ).length,
     65,
   );
   assert.equal(log.length, 0);
 });
 
 test("14. the workspace stamp is accepted only as a 32-hex digest; anything else is no stamp", async () => {
-  const sources = (answer) => ({ reads: async () => ({ stamp: async () => answer }) });
+  const sources = (answer) => ({
+    reads: async () => ({ stamp: async () => answer }),
+  });
   const digest = "0123456789abcdef0123456789abcdef";
-  assert.equal(await resolveWorkspaceStamp(sources({ kind: "answer", stamp: digest })), digest);
+  assert.equal(
+    await resolveWorkspaceStamp(sources({ kind: "answer", stamp: digest })),
+    digest,
+  );
   for (const answer of [
     { kind: "answer", stamp: null },
     { kind: "answer", stamp: digest.toUpperCase() },
@@ -418,7 +501,11 @@ test("14. the workspace stamp is accepted only as a 32-hex digest; anything else
     { kind: "unreadable" },
     null,
   ]) {
-    assert.equal(await resolveWorkspaceStamp(sources(answer)), null, JSON.stringify(answer));
+    assert.equal(
+      await resolveWorkspaceStamp(sources(answer)),
+      null,
+      JSON.stringify(answer),
+    );
   }
   assert.equal(await resolveWorkspaceStamp({ reads: async () => null }), null);
   assert.equal(await resolveWorkspaceStamp({ reads: async () => ({}) }), null);

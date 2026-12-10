@@ -37,7 +37,12 @@ test("SEO-1. the public origin is an https origin and nothing else", () => {
 const J1 = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1";
 const A = (n) => `aaaaaaaa-aaaa-4aaa-8aaa-${String(n).padStart(12, "0")}`;
 const rows = (list) => ({ kind: "rows", rows: list });
-const filterRow = { filter_kind: "jurisdiction", id: J1, code: "AZ", name: "Arizona" };
+const filterRow = {
+  filter_kind: "jurisdiction",
+  id: J1,
+  code: "AZ",
+  name: "Arizona",
+};
 const directoryRow = (position, n) => ({
   display_position: position,
   attorney_id: A(n),

@@ -41,8 +41,14 @@ const session = (extra = {}) => ({
 });
 
 test("PM-1. the setup session reads strictly: setup mode, hosted url only, card facts only when complete", () => {
-  assert.equal(setupSessionOf(session()).url.startsWith("https://checkout.stripe.com/"), true);
-  assert.equal(setupSessionOf(session({ url: "https://evil.example/x" })).url, null);
+  assert.equal(
+    setupSessionOf(session()).url.startsWith("https://checkout.stripe.com/"),
+    true,
+  );
+  assert.equal(
+    setupSessionOf(session({ url: "https://evil.example/x" })).url,
+    null,
+  );
   assert.equal(setupSessionOf(session({ mode: "payment" })), null);
   assert.equal(setupSessionOf(session({ status: "complete" })), null);
   const done = setupSessionOf(
@@ -113,7 +119,10 @@ test("PM-2. the provider sends a setup-mode session with no card data and no per
     "payment_method_types[0]",
     "success_url",
   ]);
-  assert.equal((await provider.createSetupSession("bad id", "k")).kind, "rejected");
+  assert.equal(
+    (await provider.createSetupSession("bad id", "k")).kind,
+    "rejected",
+  );
   assert.equal(createPaymentMethodProvider({ environment: {} }), null);
 });
 
@@ -132,7 +141,10 @@ function world({ ctx, rows = [], answers = {}, kind = "client" } = {}) {
     }),
     methods: async () => ({ kind: "rows", rows }),
     recordCustomer: async (ref) => (log.push(["customer", ref]), ref),
-    begin: async (s, c) => (log.push(["begin", s, c]), answers.begin ?? "started"),
+    begin: async (s, c) => (
+      log.push(["begin", s, c]),
+      answers.begin ?? "started"
+    ),
     complete: async (s, card) => (
       log.push(["complete", s, card.reference]),
       answers.complete ?? "added"
@@ -140,18 +152,27 @@ function world({ ctx, rows = [], answers = {}, kind = "client" } = {}) {
     close: async (s) => (log.push(["close", s]), "closed"),
     removalRef: async () => ({
       kind: "rows",
-      rows: answers.removalRows ?? [{ provider_code: "stripe", method_ref: "pm_1abc" }],
+      rows: answers.removalRows ?? [
+        { provider_code: "stripe", method_ref: "pm_1abc" },
+      ],
     }),
     remove: async (id) => (log.push(["remove", id]), "removed"),
   };
   const provider = {
-    createCustomer: async (k) => (log.push(["pcustomer", k]), { kind: "ok", value: "cus_1" }),
+    createCustomer: async (k) => (
+      log.push(["pcustomer", k]),
+      { kind: "ok", value: "cus_1" }
+    ),
     createSetupSession: async (c, k) => (
       log.push(["psession", c, k.startsWith("rosuno-pm-setup-")]),
       answers.session ?? { kind: "ok", value: setupSessionOf(session()) }
     ),
-    retrieveSetupSession: async () => answers.retrieve ?? { kind: "ok", value: setupSessionOf(session()) },
-    detachMethod: async (r, k) => (log.push(["detach", r, k]), answers.detach ?? { kind: "ok", value: true }),
+    retrieveSetupSession: async () =>
+      answers.retrieve ?? { kind: "ok", value: setupSessionOf(session()) },
+    detachMethod: async (r, k) => (
+      log.push(["detach", r, k]),
+      answers.detach ?? { kind: "ok", value: true }
+    ),
   };
   return {
     log,
@@ -202,19 +223,31 @@ test("PM-3. the migration keeps card data out, stores only references and displa
     "client_payment_method_setups",
     "client_saved_payment_methods",
   ]) {
-    assert.match(sql, new RegExp(`alter table public\\.${table} enable row level security;`));
     assert.match(
       sql,
-      new RegExp(`revoke all on table public\\.${table} from public, anon, authenticated, service_role;`),
+      new RegExp(`alter table public\\.${table} enable row level security;`),
+    );
+    assert.match(
+      sql,
+      new RegExp(
+        `revoke all on table public\\.${table} from public, anon, authenticated, service_role;`,
+      ),
     );
   }
   assert.doesNotMatch(sql, /card_number|\bpan\b|cvc|cvv|fingerprint/i);
-  const grants = [...sql.matchAll(/^grant execute on function public\.([a-z_]+)\(/gm)].map((m) => m[1]);
-  const revokes = [...sql.matchAll(/^revoke all on function public\.([a-z_]+)\(/gm)].map((m) => m[1]);
+  const grants = [
+    ...sql.matchAll(/^grant execute on function public\.([a-z_]+)\(/gm),
+  ].map((m) => m[1]);
+  const revokes = [
+    ...sql.matchAll(/^revoke all on function public\.([a-z_]+)\(/gm),
+  ].map((m) => m[1]);
   assert.equal(grants.length, 8);
   assert.deepEqual(revokes.sort(), grants.sort());
   assert.equal((sql.match(/security definer/g) ?? []).length, 8);
-  assert.equal((sql.match(/set search_path = pg_catalog, pg_temp/g) ?? []).length, 8);
+  assert.equal(
+    (sql.match(/set search_path = pg_catalog, pg_temp/g) ?? []).length,
+    8,
+  );
   assert.match(sql, /scheduling_audit\([\s\S]*client_payment_method\.consent/);
   assert.match(sql, /scheduling_audit\([\s\S]*client_payment_method\.remove/);
   assert.match(sql, />= 5 then/);
@@ -228,7 +261,10 @@ test("PM-4. without the explicit consent value nothing is created", async () => 
   assert.deepEqual(w.log, []);
   const other = new FormData();
   other.set("consent", "on");
-  assert.equal((await startPaymentMethodSetup(w.sources, other)).status, "consent-required");
+  assert.equal(
+    (await startPaymentMethodSetup(w.sources, other)).status,
+    "consent-required",
+  );
   assert.deepEqual(w.log, []);
 });
 
@@ -249,22 +285,41 @@ test("PM-5. consent first, then one customer, one hosted session and the recorde
   ]);
   // An existing customer is reused; at five cards nothing starts.
   const reuse = world({
-    ctx: { customer_ref: "cus_9", pending_session_ref: null, active_methods: 1 },
+    ctx: {
+      customer_ref: "cus_9",
+      pending_session_ref: null,
+      active_methods: 1,
+    },
   });
   await startPaymentMethodSetup(reuse.sources, form);
   assert.deepEqual(reuse.log[0], ["psession", "cus_9", true]);
   const full = world({
-    ctx: { customer_ref: "cus_9", pending_session_ref: null, active_methods: 5 },
+    ctx: {
+      customer_ref: "cus_9",
+      pending_session_ref: null,
+      active_methods: 5,
+    },
   });
-  assert.equal((await startPaymentMethodSetup(full.sources, form)).status, "limit");
+  assert.equal(
+    (await startPaymentMethodSetup(full.sources, form)).status,
+    "limit",
+  );
   assert.deepEqual(full.log, []);
   // No provider, or a non-client, creates nothing.
   assert.equal(
-    (await startPaymentMethodSetup(world({ answers: { noProvider: true } }).sources, form)).status,
+    (
+      await startPaymentMethodSetup(
+        world({ answers: { noProvider: true } }).sources,
+        form,
+      )
+    ).status,
     "unavailable",
   );
   const attorney = world({ kind: "attorney" });
-  assert.notEqual((await startPaymentMethodSetup(attorney.sources, form)).status, "redirect");
+  assert.notEqual(
+    (await startPaymentMethodSetup(attorney.sources, form)).status,
+    "redirect",
+  );
   assert.deepEqual(attorney.log, []);
 });
 
@@ -272,11 +327,22 @@ test("PM-6. returning records the card the provider reports, only for the client
   const complete = setupSessionOf(
     session({
       status: "complete",
-      setup_intent: { object: "setup_intent", status: "succeeded", payment_method: CARD },
+      setup_intent: {
+        object: "setup_intent",
+        status: "succeeded",
+        payment_method: CARD,
+      },
     }),
   );
-  const pending = { customer_ref: "cus_1", pending_session_ref: "cs_test_1", active_methods: 0 };
-  const w = world({ ctx: pending, answers: { retrieve: { kind: "ok", value: complete } } });
+  const pending = {
+    customer_ref: "cus_1",
+    pending_session_ref: "cs_test_1",
+    active_methods: 0,
+  };
+  const w = world({
+    ctx: pending,
+    answers: { retrieve: { kind: "ok", value: complete } },
+  });
   assert.equal((await finishPaymentMethodSetup(w.sources)).status, "added");
   assert.deepEqual(w.log, [["complete", "cs_test_1", "pm_1abc"]]);
   // A session of another customer is never recorded.
@@ -284,16 +350,33 @@ test("PM-6. returning records the card the provider reports, only for the client
     ctx: { ...pending, customer_ref: "cus_other" },
     answers: { retrieve: { kind: "ok", value: complete } },
   });
-  assert.equal((await finishPaymentMethodSetup(other.sources)).status, "unavailable");
+  assert.equal(
+    (await finishPaymentMethodSetup(other.sources)).status,
+    "unavailable",
+  );
   assert.deepEqual(other.log, []);
   // Still open: left alone. Nothing pending: nothing done. Expired: closed.
-  assert.equal((await finishPaymentMethodSetup(world({ ctx: pending }).sources)).status, "pending");
-  assert.equal((await finishPaymentMethodSetup(world().sources)).status, "none");
+  assert.equal(
+    (await finishPaymentMethodSetup(world({ ctx: pending }).sources)).status,
+    "pending",
+  );
+  assert.equal(
+    (await finishPaymentMethodSetup(world().sources)).status,
+    "none",
+  );
   const expired = world({
     ctx: pending,
-    answers: { retrieve: { kind: "ok", value: setupSessionOf(session({ status: "expired" })) } },
+    answers: {
+      retrieve: {
+        kind: "ok",
+        value: setupSessionOf(session({ status: "expired" })),
+      },
+    },
   });
-  assert.equal((await finishPaymentMethodSetup(expired.sources)).status, "none");
+  assert.equal(
+    (await finishPaymentMethodSetup(expired.sources)).status,
+    "none",
+  );
   assert.deepEqual(expired.log, [["close", "cs_test_1"]]);
   // Over the limit: the provider's copy is detached, not left behind.
   const limit = world({
@@ -314,12 +397,23 @@ test("PM-7. removing detaches at the provider first and marks removed only then"
     ["remove", METHOD],
   ]);
   const gone = world({ answers: { detach: { kind: "not_found" } } });
-  assert.equal((await removePaymentMethod(gone.sources, form)).status, "removed");
+  assert.equal(
+    (await removePaymentMethod(gone.sources, form)).status,
+    "removed",
+  );
   const down = world({ answers: { detach: { kind: "failed" } } });
-  assert.equal((await removePaymentMethod(down.sources, form)).status, "unavailable");
-  assert.deepEqual(down.log, [["detach", "pm_1abc", `rosuno-pm-detach-${METHOD}`]]);
+  assert.equal(
+    (await removePaymentMethod(down.sources, form)).status,
+    "unavailable",
+  );
+  assert.deepEqual(down.log, [
+    ["detach", "pm_1abc", `rosuno-pm-detach-${METHOD}`],
+  ]);
   const notMine = world({ answers: { removalRows: [] } });
-  assert.equal((await removePaymentMethod(notMine.sources, form)).status, "invalid");
+  assert.equal(
+    (await removePaymentMethod(notMine.sources, form)).status,
+    "invalid",
+  );
   assert.deepEqual(notMine.log, []);
   const bad = new FormData();
   bad.set("method", "x");
@@ -344,8 +438,18 @@ test("PM-8. the list reads strictly and offers adding only with a provider and u
   );
   assert.equal(noProvider.canAdd, false);
   assert.equal(noProvider.providerAvailable, false);
-  for (const bad of [{ ...row, last4: "42" }, { ...row, extra: 1 }, { ...row, exp_month: 0 }]) {
-    assert.equal((await resolvePaymentMethods(world({ rows: [bad] }).sources)).status, "unavailable");
+  for (const bad of [
+    { ...row, last4: "42" },
+    { ...row, extra: 1 },
+    { ...row, exp_month: 0 },
+  ]) {
+    assert.equal(
+      (await resolvePaymentMethods(world({ rows: [bad] }).sources)).status,
+      "unavailable",
+    );
   }
-  assert.equal((await resolvePaymentMethods(world({ kind: "anon" }).sources)).status, "sign-in-required");
+  assert.equal(
+    (await resolvePaymentMethods(world({ kind: "anon" }).sources)).status,
+    "sign-in-required",
+  );
 });

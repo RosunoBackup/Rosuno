@@ -813,7 +813,9 @@ export function staffReadsFor(world, authId) {
       }
       return rows(
         world.attorney_profiles
-          .filter((p) => ids.includes(p.id) && !ownsAttorney(world, authId, p.id))
+          .filter(
+            (p) => ids.includes(p.id) && !ownsAttorney(world, authId, p.id),
+          )
           .map((p) => ({
             attorney_id: p.id,
             listing_state: p.listing_state ?? "not_live",

@@ -819,7 +819,7 @@ test("R5-9. fees before approval: the offers page and the status hub say they ar
   // checklist offers fees and hours at every stage, says booking needs them,
   // and keeps Talk Now optional until the attorney is live.
   const status = codeOf(read("app/attorney/application/page.tsx"));
-  assert.ok(status.includes("<ActivationPanel"));
+  assert.ok(status.includes("<GettingStarted"));
   const checklist = codeOf(read("src/application/activation-checklist.ts"));
   assert.ok(checklist.includes('"Optional: available once you\'re live."'));
   assert.ok(

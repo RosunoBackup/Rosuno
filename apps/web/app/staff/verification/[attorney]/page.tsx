@@ -78,13 +78,18 @@ export default async function StaffReviewPage({
   searchParams,
 }: {
   readonly params: Promise<{ readonly attorney: string }>;
-  readonly searchParams: Promise<{
+  readonly searchParams?: Promise<{
     readonly [key: string]: string | string[] | undefined;
   }>;
 }) {
   // Access belongs to each request on the server; never prerender or cache it.
   await connection();
-  await requireSteppedUp("staff", "/staff/verification/[attorney]", params);
+  await requireSteppedUp(
+    "staff",
+    "/staff/verification/[attorney]",
+    params,
+    searchParams,
+  );
   const { attorney } = await params;
   const view = await resolveStaffReview(STAFF_VERIFICATION_SOURCES, attorney);
   if (view.status === "sign-in-required") {
@@ -155,7 +160,7 @@ export default async function StaffReviewPage({
     );
   }
   const data = await applicationRecordData(view);
-  const { view: shown } = await searchParams;
+  const { view: shown } = (await searchParams) ?? {};
   // DEV-001 (platform design standard): the review desk is the page; the
   // full record, with its histories and advanced controls, is one link away.
   if (shown === "full") {

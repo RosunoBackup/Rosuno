@@ -1395,6 +1395,20 @@ for (const [name, path, more] of [
     }),
   );
 }
+// DEV-001 (platform design standard): the getting-started list, drawn for real.
+statusWrite(
+  "getting-started.mjs",
+  relink(
+    transpile(
+      read("src/presentation/getting-started.tsx"),
+      "src/presentation/getting-started.tsx",
+    ),
+    {
+      "react/jsx-runtime": jsxRuntime,
+      "./design-system.tsx": statusTarget("design-system.mjs"),
+    },
+  ),
+);
 // DEV-001 release 6 (pass 18a): the activation panel, drawn for real.
 statusWrite(
   "activation-panel.mjs",
@@ -1491,8 +1505,8 @@ statusWrite(
       "../../../src/presentation/activation-facts.ts": real(
         "src/presentation/activation-facts.ts",
       ),
-      "../../../src/presentation/activation-panel.tsx": statusTarget(
-        "activation-panel.mjs",
+      "../../../src/presentation/getting-started.tsx": statusTarget(
+        "getting-started.mjs",
       ),
       "../../account/gate.ts": statusTarget("gate.mjs"),
       "../activation-form.tsx": statusTarget("activation-form.mjs"),
@@ -1534,8 +1548,8 @@ test("DWR-13. the application status page: each stage is a coherent attorney pag
     },
     under_review: {
       title: "Application under review",
-      // DEV-001 release 6 (pass 18a) re-pin: the sent application's review.
-      primary: "/attorney/professional?section=review",
+      // DEV-001 (platform design standard) re-pin: the sent application.
+      primary: "/attorney/professional",
     },
     // DEV-001 pass 7 (O1): the approved application opens the Overview.
     approved: { title: "Application approved", primary: "/attorney/dashboard" },
@@ -1553,10 +1567,11 @@ test("DWR-13. the application status page: each stage is a coherent attorney pag
       ),
       state,
     );
-    assert.ok(page.html.includes('aria-label="Application progress"'), state);
-    // DEV-001 release 4: the applicant's own navigation before approval
-    // (never the workspace's), and the five status cards in order; here
-    // their own reads answer nothing usable, so they claim nothing.
+    // DEV-001 (platform design standard) re-pin: the applicant's own
+    // navigation before approval (never the workspace's), then only the
+    // getting-started list of what is theirs to do. There is no stage
+    // tracker, no per-record status cards, and nothing Rosuno itself does
+    // is listed as a task.
     assert.equal(
       page.html.includes(
         '<nav class="rz-apnav" aria-label="Your application">',
@@ -1565,75 +1580,20 @@ test("DWR-13. the application status page: each stage is a coherent attorney pag
       state,
     );
     assert.equal(page.html.includes("w-app"), false, state);
-    // DEV-001 release 6 (pass 18a) re-pin, equally strict: the activation
-    // panel first (its state, the listing and booking lines, the items by
-    // who acts), then the application's three cards; fees, hours and Talk
-    // Now are the panel's items.
-    let at = -1;
-    for (const card of [
-      "Marketplace activation",
-      "Public listing",
-      "Consultation booking",
-      "From you",
-      "1 · Application",
-      "2 · Verification",
-      "3 · Practice areas",
-    ]) {
-      const next = page.text.indexOf(card, at + 1);
-      assert.ok(next > at, `${state}: ${card}`);
-      at = next;
-    }
-    assert.ok(
-      page.html.includes('<h2 class="h4 rz-ap-detailsh">Your application</h2>'),
+    assert.equal(
+      page.html.includes('aria-label="Application progress"'),
+      false,
       state,
     );
-    assert.ok(
-      page.text.includes(
-        "Your licences and insurance can&#x27;t be shown right now.",
-      ),
-      state,
-    );
-    assert.ok(
-      page.text.includes("Your practice areas can&#x27;t be shown right now."),
-      state,
-    );
-    // DEV-001 release 4 (pass 15c; the owner's directive): nothing is shown
-    // as "Locked" to an applicant: weekly hours can be set now, and fees say
-    // plainly that they open after approval.
+    assert.equal(page.text.includes("Waiting on Rosuno"), false, state);
+    assert.equal(page.text.includes("1 · Application"), false, state);
+    assert.equal(page.text.includes("[per"), false, state);
     assert.equal(page.text.includes("Locked"), false, state);
-    // DEV-001 release 5 (owner decision register row 31): fees can be
-    // prepared before approval and are offered at every stage. DEV-001
-    // release 6 (pass 18a) re-pin: the listing line says why nobody sees the
-    // profile before approval, and that listing can't be checked when the
-    // activation read can't be made.
     assert.equal(page.text.includes("Fees after approval"), false, state);
-    assert.equal(
-      page.text.includes(
-        "Not shown to clients: your application must be approved first.",
-      ),
-      state !== "approved",
-      state,
-    );
-    assert.equal(
-      page.text.includes(
-        "Whether you can be listed can&#x27;t be checked right now.",
-      ),
-      state === "approved",
-      state,
-    );
-    // DEV-001 release 6 (pass 18a) re-pin: "Go live" is now the name of the
-    // last step of the status track; the Go live control itself is never
-    // offered while the activation read can't be made.
+    // "Go live" is never offered while the activation read can't be made.
     assert.equal(page.text.includes('value="go_live"'), false, state);
     assert.equal(page.text.includes("Go live again"), false, state);
-    assert.ok(page.hrefs.includes("/attorney/offers"), state);
     assert.ok(page.hrefs.includes(expected.primary), state);
-    assert.ok(
-      page.text.includes(
-        "approval of the application alone doesn’t make you visible to clients",
-      ),
-      state,
-    );
     assert.equal(page.html.includes("<form"), false, state);
     // Nothing of the client interface.
     assert.doesNotMatch(page.html, /class="[^"]*\bcx[-\s"]|\/client/, state);
@@ -1657,7 +1617,10 @@ test("DWR-13. the application status page: each stage is a coherent attorney pag
   // request's item linked to the section it concerns (a licence: Licences &
   // credentials), the messages as written (newest first) and one way to
   // resubmit.
-  assert.ok(info.text.includes("Additional information required"));
+  // (platform design standard re-pin: no state label; the lead says it.)
+  assert.ok(
+    info.text.includes("Rosuno needs a little more from you before it can"),
+  );
   assert.ok(info.text.includes("Open licence"));
   assert.ok(info.hrefs.includes("/attorney/professional?section=credentials"));
   assert.ok(
