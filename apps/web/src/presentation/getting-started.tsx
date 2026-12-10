@@ -13,14 +13,26 @@ import { AppLink } from "./design-system.tsx";
 export function GettingStarted({
   checklist,
   control,
+  title = "Get ready",
+  onlyKeys,
 }: {
   readonly checklist: Checklist;
+  // The heading, and (when given) the only items listed: a request from
+  // Rosuno is shown on its own, without the general preparation.
+  readonly title?: string;
+  readonly onlyKeys?: string;
   // The one decision the page offers, when there is one (reply to Rosuno,
   // go live, pause).
   readonly control?: ReactNode;
 }) {
-  const todo = checklist.items.filter((entry) => entry.group === "you");
-  const done = checklist.items.filter((entry) => entry.group === "done");
+  const listed = (entry: { readonly key: string }) =>
+    onlyKeys === undefined || entry.key.startsWith(onlyKeys);
+  const todo = checklist.items.filter(
+    (entry) => entry.group === "you" && listed(entry),
+  );
+  const done = checklist.items.filter(
+    (entry) => entry.group === "done" && listed(entry),
+  );
   if (todo.length === 0 && !control) {
     return null;
   }
@@ -29,13 +41,13 @@ export function GettingStarted({
     <section className="gs" aria-labelledby="gs-title">
       <div className="gs-head">
         <h2 className="gs-title" id="gs-title">
-          Get ready
+          {title}
         </h2>
-        {total === 0 ? null : (
+        {total === 0 || onlyKeys !== undefined ? null : (
           <span className="gs-count">{`${done.length} of ${total} done`}</span>
         )}
       </div>
-      {total === 0 ? null : (
+      {total === 0 || onlyKeys !== undefined ? null : (
         <progress
           className="gs-bar"
           aria-label="Setup progress"

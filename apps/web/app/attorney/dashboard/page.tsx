@@ -809,6 +809,12 @@ export default async function AttorneyDashboardPage({
           attorney: null,
           client: null,
         });
+  // A brand-new attorney has nothing to report yet: the work cards that only
+  // restate "nothing" stay out of the way until there is something in them.
+  const hasHistory =
+    (waiting ?? 0) > 0 ||
+    current !== null ||
+    (earnings !== null && earnings.totals.length > 0);
   return (
     <AttorneyWorkspace
       section="dashboard"
@@ -838,7 +844,7 @@ export default async function AttorneyDashboardPage({
           title="Needs your attention"
           count={waiting === null || waiting === 0 ? undefined : waiting}
           link={{ href: "/attorney/requests", label: "All requests" }}
-          place="w-z7 w-att"
+          place={current === null ? "w-z12 w-att" : "w-z7 w-att"}
         >
           {requests === null ? (
             <Unavailable />
@@ -868,86 +874,90 @@ export default async function AttorneyDashboardPage({
             </div>
           )}
         </Card>
-        <Card
-          id="dashboard-consultations"
-          title="Up next"
-          link={{ href: "/attorney/schedule/week", label: "Calendar" }}
-          place="w-z5 w-today"
-        >
-          {consultations === null ? (
-            <Unavailable />
-          ) : current === null ? (
-            <Calm
-              title="No consultations coming up"
-              note="Accepted requests appear here."
-            />
-          ) : (
-            <>
-              <NextUp entry={current} timing={currentStatus} />
-              {consultations.active.length > 1 ? (
-                <p className="xs muted">{`${consultations.active.length} consultations are in progress or ready to start.`}</p>
-              ) : null}
-            </>
-          )}
-        </Card>
+        {current === null ? null : (
+          <Card
+            id="dashboard-consultations"
+            title="Up next"
+            link={{ href: "/attorney/schedule/week", label: "Calendar" }}
+            place="w-z5 w-today"
+          >
+            {consultations === null ? (
+              <Unavailable />
+            ) : current === null ? (
+              <Calm
+                title="No consultations coming up"
+                note="Accepted requests appear here."
+              />
+            ) : (
+              <>
+                <NextUp entry={current} timing={currentStatus} />
+                {consultations.active.length > 1 ? (
+                  <p className="xs muted">{`${consultations.active.length} consultations are in progress or ready to start.`}</p>
+                ) : null}
+              </>
+            )}
+          </Card>
+        )}
 
-        <Card
-          id="dashboard-performance"
-          title="Performance"
-          link={{ href: "/attorney/earnings", label: "Earnings" }}
-          place="w-z7 w-perf"
-        >
-          <div className="seg w-segsm" role="group" aria-label="Period">
-            {ACTIVITY_CHOICES.map((option) => (
-              <AppLink
-                key={option}
-                className={option === choice ? "on" : undefined}
-                aria-current={option === choice ? "true" : undefined}
-                href={
-                  option === "month"
-                    ? "/attorney/dashboard"
-                    : `/attorney/dashboard?period=${option}`
-                }
-              >
-                {ACTIVITY_CHOICE_LABELS[option]}
-              </AppLink>
-            ))}
-          </div>
-          <ActivityPanel
-            month={
-              period === null
-                ? null
-                : activityLabelOf(choice, period.from).label
-            }
-            phrase={
-              period === null
-                ? undefined
-                : activityLabelOf(choice, period.from).phrase
-            }
-            activity={activity.status === "ready" ? activity.activity : null}
-          />
-          <p className="lbl aw-perf-ledger">Earnings in the ledger</p>
-          {earnings === null ? (
-            <Unavailable />
-          ) : earnings.totals.length === 0 ? (
-            <Calm title={NO_EARNINGS} />
-          ) : (
-            <div className="w-kpis">
-              {earnings.totals.map((total) => (
-                <div className="w-kpi" key={total.currency}>
-                  <span className="xs muted">{`Net, ${total.currency}`}</span>
-                  <b className="num">
-                    {moneyText(total.netMinor, total.currency)}
-                  </b>
-                  <span className="xs subtle">Recorded in the ledger</span>
-                </div>
+        {hasHistory ? (
+          <Card
+            id="dashboard-performance"
+            title="Performance"
+            link={{ href: "/attorney/earnings", label: "Earnings" }}
+            place="w-z7 w-perf"
+          >
+            <div className="seg w-segsm" role="group" aria-label="Period">
+              {ACTIVITY_CHOICES.map((option) => (
+                <AppLink
+                  key={option}
+                  className={option === choice ? "on" : undefined}
+                  aria-current={option === choice ? "true" : undefined}
+                  href={
+                    option === "month"
+                      ? "/attorney/dashboard"
+                      : `/attorney/dashboard?period=${option}`
+                  }
+                >
+                  {ACTIVITY_CHOICE_LABELS[option]}
+                </AppLink>
               ))}
             </div>
-          )}
-          <div className="row w-defrow">
-            <span className="xs subtle grow">{EARNINGS_NOTE}</span>
-          </div>
-        </Card>
+            <ActivityPanel
+              month={
+                period === null
+                  ? null
+                  : activityLabelOf(choice, period.from).label
+              }
+              phrase={
+                period === null
+                  ? undefined
+                  : activityLabelOf(choice, period.from).phrase
+              }
+              activity={activity.status === "ready" ? activity.activity : null}
+            />
+            <p className="lbl aw-perf-ledger">Earnings in the ledger</p>
+            {earnings === null ? (
+              <Unavailable />
+            ) : earnings.totals.length === 0 ? (
+              <Calm title={NO_EARNINGS} />
+            ) : (
+              <div className="w-kpis">
+                {earnings.totals.map((total) => (
+                  <div className="w-kpi" key={total.currency}>
+                    <span className="xs muted">{`Net, ${total.currency}`}</span>
+                    <b className="num">
+                      {moneyText(total.netMinor, total.currency)}
+                    </b>
+                    <span className="xs subtle">Recorded in the ledger</span>
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="row w-defrow">
+              <span className="xs subtle grow">{EARNINGS_NOTE}</span>
+            </div>
+          </Card>
+        ) : null}
         {/* An empty "Coming up" repeats "Up next"'s empty line: omitted. */}
         {consultations !== null && coming.length === 0 ? null : (
           <Card

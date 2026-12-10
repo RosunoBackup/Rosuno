@@ -519,23 +519,23 @@ export function StatusPage({
     >
       <GettingStarted
         checklist={checklist}
+        {...(stage === "more-information"
+          ? { title: "What Rosuno needs", onlyKeys: "ask-" }
+          : {})}
         control={
           stage === "more-information" ? (
-            <div className="rz-act__ask">
-              <details className="rz-act__msg">
-                <summary className="xs">
-                  Rosuno&apos;s message, as written
-                </summary>
-                {requests.map((request) => (
-                  <p
-                    key={`${request.requestedAt}-${request.message}`}
-                    className="rz-ap-ask xs"
-                  >
+            <div className="gs-ask">
+              {requests.map((request) => (
+                <blockquote
+                  key={`${request.requestedAt}-${request.message}`}
+                  className="gs-msg"
+                >
+                  {request.message}
+                  <cite>
                     <LocalTime at={request.requestedAt} style="date" />
-                    {`: ${request.message}`}
-                  </p>
-                ))}
-              </details>
+                  </cite>
+                </blockquote>
+              ))}
               <ButtonLink
                 variant="primary"
                 href="/attorney/professional?section=review"

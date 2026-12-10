@@ -1055,3 +1055,29 @@
   display: flex;
   justify-content: flex-end;
 }
+
+.gs {
+  margin-top: 24px;
+}
+.gs-ask {
+  display: grid;
+  gap: 14px;
+  justify-items: start;
+}
+.gs-msg {
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #ecebe6;
+  border-radius: 10px;
+  background: #faf9f6;
+  font-size: 15px;
+  line-height: 1.5;
+  max-width: 60ch;
+}
+.gs-msg cite {
+  display: block;
+  margin-top: 6px;
+  font-style: normal;
+  font-size: 13px;
+  color: #6b6a64;
+}
