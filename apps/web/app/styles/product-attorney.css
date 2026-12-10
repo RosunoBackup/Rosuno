@@ -2585,6 +2585,35 @@
 .aw .aw-rsp .aw-gated {
   margin-top: 12px;
 }
+.aw .aw-rsp-form {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 12px;
+}
+.aw .aw-rsp-days {
+  display: flex;
+  flex-direction: column;
+}
+.aw .aw-rsp-day {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-2);
+}
+.aw .aw-rsp-day:first-child {
+  border-top: 0;
+}
+.aw .aw-rsp-dname {
+  flex: 0 0 104px;
+}
+.aw .aw-rsp-span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .aw .aw-rsp-set .set-row:last-child {
   border-bottom: 0;
 }

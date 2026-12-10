@@ -53,7 +53,6 @@ import {
   type InstantView,
   type RuleView,
   type SchedulingSettingsPage,
-  type WeeklySpans,
 } from "../../../src/application/attorney-schedule.ts";
 import { isDate } from "../../../src/application/professional-records.ts";
 import {
@@ -100,8 +99,6 @@ import {
 import { BookingPanel } from "../../../src/presentation/booking-panel.tsx";
 import {
   clockLabelOf,
-  minutesOf,
-  rangeLabelOf,
   talkNowPausedText,
   WEEKDAY_LABELS,
 } from "../../../src/presentation/schedule-labels.ts";
@@ -373,32 +370,6 @@ function ClientChooser({ listings }: { readonly listings: OwnListingsView }) {
 // settings, each a choice among the options Rosuno's scheduling policy offers
 // in every place the attorney is licensed; without options, Rosuno's value is
 // shown as it applies.
-function hoursSummary(spans: WeeklySpans): string {
-  const days = [
-    ["mon", "Mon"],
-    ["tue", "Tue"],
-    ["wed", "Wed"],
-    ["thu", "Thu"],
-    ["fri", "Fri"],
-    ["sat", "Sat"],
-    ["sun", "Sun"],
-  ] as const;
-  const listed = days.filter(([key]) => (spans[key] ?? []).length > 0);
-  if (listed.length === 0) {
-    return "no response hours";
-  }
-  return listed
-    .map(
-      ([key, label]) =>
-        `${label} ${(spans[key] ?? [])
-          .map(([from, until]) =>
-            rangeLabelOf(minutesOf(from) ?? 0, minutesOf(until) ?? 1440),
-          )
-          .join(", ")}`,
-    )
-    .join("; ");
-}
-
 function ResponseSection({
   page,
 }: {
@@ -464,7 +435,7 @@ function ResponseSection({
         )}
         {!confirmed && suggestion !== null ? (
           <p className="xs muted">
-            {`We’ve suggested ${hoursSummary(suggestion)}. Change them to fit your week.`}
+            We’ve suggested these hours. Change them to fit your week.
           </p>
         ) : null}
         <ResponseHoursForm
