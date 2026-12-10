@@ -491,11 +491,12 @@ function PolicyCard({
   const [total, setTotal] = useState(policy?.total ?? "");
   const [from, setFrom] = useState(policy?.from ?? "");
   const [until, setUntil] = useState(policy?.until ?? "");
-  const [covers, setCovers] = useState<readonly string[]>(
-    slot.jurisdictionIds.length > 0
-      ? slot.jurisdictionIds
-      : model.licences.map((l) => l.jurisdictionId),
+  // Until the applicant narrows it, a new policy covers every state they
+  // are admitted in (the usual case), including ones added later.
+  const [narrowed, setCovers] = useState<readonly string[] | null>(
+    slot.jurisdictionIds.length > 0 ? slot.jurisdictionIds : null,
   );
+  const covers = narrowed ?? model.licences.map((l) => l.jurisdictionId);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [mark, setMark] = useState<Mark>("idle");
   const ids = useRef<readonly string[]>(slot.ids);
