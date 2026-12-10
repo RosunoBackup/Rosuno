@@ -820,7 +820,7 @@ const INTENT_LABELS: Readonly<Record<ReviewIntent, string>> = {
 
 const INTENT_BODIES: Readonly<Record<ReviewIntent, string>> = {
   approve:
-    "Approval records the application's stage only. It is not verification, eligibility, or bookability.",
+    "The attorney can start using their workspace. They appear to clients once they are verified and eligible.",
   request_information:
     "The application goes back to the applicant with your message.",
   suspend:
@@ -885,6 +885,7 @@ export function StageDecision({
           onKeep={() => setOpen(false)}
           pending={pending}
           destructive={intent === "suspend"}
+          affirmative={intent === "approve"}
         >
           <Stack>
             <p>{INTENT_BODIES[intent]}</p>
