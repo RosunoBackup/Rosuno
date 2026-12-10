@@ -6,7 +6,7 @@
 // so it is never lost) and years in practice. The account's name and email
 // come from registration and are shown, not asked again.
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 
 import { savePersonal } from "./actions.ts";
 import { useApply } from "./context.ts";
@@ -51,14 +51,6 @@ export function PersonalStep() {
     });
   };
   const { schedule, now } = useCommit(commit);
-
-  // A name that starts from the account is saved straight away.
-  useEffect(() => {
-    if (model.details.displayName === "" && suggested !== "") {
-      commit();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const missing = showErrors && name.trim() === "";
 

@@ -38,6 +38,7 @@ import {
 } from "./readiness.ts";
 import { answerOf, type Failed, type Saved } from "./result.ts";
 import { CheckMark } from "./ui.tsx";
+import { savePersonal } from "./actions.ts";
 import { Context, type ApplyContext, type Patch } from "./context.ts";
 
 const hrefOf = (step: ApplyStep) => `/attorney/professional?section=${step}`;
@@ -127,6 +128,27 @@ export function ApplicationFlow({
       }),
     [queue, patch],
   );
+
+  // A name that starts from the account is saved straight away, wherever
+  // the application is opened, so it is never missing at the end.
+  useEffect(() => {
+    const first = initial.account.firstName;
+    const last = initial.account.lastName;
+    const suggested = `${first} ${last}`.trim();
+    if (initial.details.displayName === "" && suggested !== "") {
+      void save({
+        key: "personal",
+        group: "personal",
+        run: () =>
+          savePersonal({
+            displayName: suggested,
+            years: initial.details.years,
+          }),
+        apply: (slice) => (m) => ({ ...m, ...slice }),
+      });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // The address names the step, so the browser's Back and a refresh work.
   useEffect(() => {
