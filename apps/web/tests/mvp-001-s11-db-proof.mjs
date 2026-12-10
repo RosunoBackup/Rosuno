@@ -2805,7 +2805,7 @@ async function migrationChecks() {
         "0",
       );
       const constraints = sql(
-        "select string_agg(conrelid::regclass::text || '.' || conname, ',' order by conrelid::regclass::text, conname) from pg_constraint where connamespace = 'public'::regnamespace and (conrelid = 'public.reviews'::regclass or conname in ('legal_holds_reason_v1_check', 'legal_holds_status_v1_check', 'notifications_type_v1_check', 'notifications_type_v2_check', 'notifications_type_v3_check', 'notifications_type_v4_check', 'notifications_type_v5_check', 'notifications_type_v6_check', 'notifications_type_v7_check', 'notifications_type_v8_check') or (conrelid = 'public.complaint_cases'::regclass and conname like '%_v1_check'));",
+        "select string_agg(conrelid::regclass::text || '.' || conname, ',' order by conrelid::regclass::text, conname) from pg_constraint where connamespace = 'public'::regnamespace and (conrelid = 'public.reviews'::regclass or conname in ('legal_holds_reason_v1_check', 'legal_holds_status_v1_check', 'notifications_type_v1_check', 'notifications_type_v2_check', 'notifications_type_v3_check', 'notifications_type_v4_check', 'notifications_type_v5_check', 'notifications_type_v6_check', 'notifications_type_v7_check', 'notifications_type_v8_check', 'notifications_type_v9_check') or (conrelid = 'public.complaint_cases'::regclass and conname like '%_v1_check'));",
       );
       assert.equal(
         constraints,
@@ -7237,8 +7237,10 @@ async function notificationChecks() {
         // and consultation_started. DEV-001 release 6 staging fixes re-pin
         // (P3): the time-change notifications migration (20261224030000)
         // adds time_change_requested, time_change_accepted,
-        // time_change_not_accepted and time_change_withdrawn.
-        ["t", "f", "f", "28"],
+        // time_change_not_accepted and time_change_withdrawn. DEV-001
+        // existing-account notice re-pin: the notice migration
+        // (20261231060000) adds registration_existing_account.
+        ["t", "f", "f", "29"],
       );
       return observed;
     },
