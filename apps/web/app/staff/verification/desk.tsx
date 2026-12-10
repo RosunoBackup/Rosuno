@@ -294,6 +294,7 @@ export function ReviewDesk({
                         {actions.map((action) => (
                           <ReviewForm
                             key={action}
+                            lean
                             membership={review.header.authorisationId}
                             request={
                               action === "suspend" ||

@@ -146,7 +146,9 @@ export function ReviewForm({
   request,
   action,
   subcategories = [],
+  lean = false,
 }: {
+  readonly lean?: boolean;
   readonly membership: string;
   readonly request: string | null;
   readonly action: ReviewAction;
@@ -175,7 +177,10 @@ export function ReviewForm({
     action === "revoke" ||
     action === "reinstate" ||
     action === "approve";
-  const note = action !== "start_review" && action !== "request_information";
+  const note =
+    action !== "start_review" &&
+    action !== "request_information" &&
+    !(lean && action === "approve");
   const destructive =
     action === "deny" || action === "suspend" || action === "revoke";
   const fields = (
@@ -183,21 +188,25 @@ export function ReviewForm({
       <p>{BODIES[action]}</p>
       {action === "approve" ? (
         <>
-          <TextField
-            id={`pa-from-${action}`}
-            name="effective_from"
-            type="date"
-            label="Approved from (optional)"
-            hint="Empty means from now."
-            errors={errorsOf(state, "effective_from")}
-          />
-          <TextField
-            id={`pa-until-${action}`}
-            name="effective_until"
-            type="date"
-            label="Approved until (optional)"
-            errors={errorsOf(state, "effective_until")}
-          />
+          {lean ? null : (
+            <>
+              <TextField
+                id={`pa-from-${action}`}
+                name="effective_from"
+                type="date"
+                label="Approved from (optional)"
+                hint="Empty means from now."
+                errors={errorsOf(state, "effective_from")}
+              />
+              <TextField
+                id={`pa-until-${action}`}
+                name="effective_until"
+                type="date"
+                label="Approved until (optional)"
+                errors={errorsOf(state, "effective_until")}
+              />
+            </>
+          )}
           {subcategories.length === 0 ? null : (
             <FieldGroup
               id="pa-approve-subcategories"
