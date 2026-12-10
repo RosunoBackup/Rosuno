@@ -4023,3 +4023,33 @@
     display: none;
   }
 }
+
+/* DEV-001 (responsive simplification): on a phone the Talk Now card is two
+   short lines: its title and switch, then its state and settings link. */
+@media (max-width: 700px) {
+  .W .w-talk {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 10px;
+    row-gap: 0;
+    padding: 8px 12px;
+  }
+  .W .w-talk .aw-talkrow {
+    display: contents;
+  }
+  .W .w-talk .w-tword {
+    margin: 0;
+  }
+  .W .w-talk .w-tfix {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+  }
+  .W .w-talk .aw-talk-status {
+    grid-column: 1 / -1;
+  }
+  .W .w-talk .w-toff {
+    display: none;
+  }
+}
