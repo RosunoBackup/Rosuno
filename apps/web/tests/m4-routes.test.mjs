@@ -532,6 +532,11 @@ write(
     },
   ),
 );
+write("apply-flow.mjs", "export const ApplicationFlow = () => null;\n");
+write(
+  "apply-read.mjs",
+  'export const readApplication = async () => ({ status: "other" });\n',
+);
 write(
   "attorney-page.mjs",
   relink(transpile(read("app/attorney/professional/page.tsx"), "page.tsx"), {
@@ -556,6 +561,14 @@ write(
     "../../../src/presentation/design-system.tsx": target("design-system.mjs"),
     "../../account/gate.ts": target("attorney-gate.mjs"),
     "./forms.tsx": target("attorney-forms.mjs"),
+    // DEV-001 (the attorney application redesign): an applicant's flow, its
+    // read and its step names. The read answers nothing usable here, so the
+    // page keeps showing the earlier wizard under these fixtures.
+    "./apply/flow.tsx": target("apply-flow.mjs"),
+    "./apply/read.ts": target("apply-read.mjs"),
+    "./apply/readiness.ts": real(
+      "app/attorney/professional/apply/readiness.ts",
+    ),
     // DEV-001 release 6 (pass 18a): the profile studio (About you and the
     // Public profile), the practice-area selector and whether this is
     // Staging or development; the listing and "To finish" reads moved to

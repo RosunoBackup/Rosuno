@@ -822,6 +822,27 @@ const P3003_APP = [
   // reads no request input of its own).
   "app/staff/verification/record.tsx",
 ];
+const P3003_APPLY = [
+  // DEV-001 (the attorney application redesign): the application flow's
+  // server reads and actions and its client modules.
+  "app/attorney/professional/apply/actions.ts",
+  "app/attorney/professional/apply/areas-step.tsx",
+  "app/attorney/professional/apply/context.ts",
+  "app/attorney/professional/apply/credentials-step.tsx",
+  "app/attorney/professional/apply/document-drop.tsx",
+  "app/attorney/professional/apply/flow.tsx",
+  "app/attorney/professional/apply/hooks.ts",
+  "app/attorney/professional/apply/model.ts",
+  "app/attorney/professional/apply/personal-step.tsx",
+  "app/attorney/professional/apply/prepare-file.ts",
+  "app/attorney/professional/apply/queue.ts",
+  "app/attorney/professional/apply/read.ts",
+  "app/attorney/professional/apply/readiness.ts",
+  "app/attorney/professional/apply/result.ts",
+  "app/attorney/professional/apply/steps.tsx",
+  "app/attorney/professional/apply/submit-step.tsx",
+  "app/attorney/professional/apply/ui.tsx",
+];
 const P3003_APPLICATION = [
   "src/application/attorney-professional.ts",
   "src/application/eligibility-assessment.ts",
@@ -1078,7 +1099,7 @@ function withoutProfessionalStepQuery(code) {
 test("M4-I5. the new routes are exactly these files, server-rendered per request, unindexed, and read no request input of their own", () => {
   assert.deepEqual(
     filesIn("app/attorney/professional/"),
-    P3003_APP.slice(0, 6),
+    [...P3003_APP.slice(0, 6), ...P3003_APPLY].sort(),
   );
   assert.deepEqual(
     filesIn("app/staff/"),
@@ -1173,6 +1194,7 @@ test("M4-I6. application modules stay provider-neutral and hard-code no jurisdic
   }
   for (const file of [
     ...P3003_APP,
+    ...P3003_APPLY,
     ...P3003_APPLICATION,
     ...P3003_INFRASTRUCTURE,
     "src/presentation/professional-labels.ts",

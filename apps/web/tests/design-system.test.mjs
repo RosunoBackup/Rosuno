@@ -41,6 +41,9 @@ const partials = Object.freeze([
   // profile's page frame and dialog layer, the tablet rules, the panel's and
   // the Review's static values), last in the entry chain.
   "booking.css",
+  // DEV-001 (the attorney application redesign): the application's own
+  // flow, last in the entry chain.
+  "apply.css",
 ]);
 const stylePaths = Object.freeze([
   globalPath,

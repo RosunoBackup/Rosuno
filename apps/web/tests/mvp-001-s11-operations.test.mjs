@@ -240,6 +240,9 @@ const SIGN_IN_BACK =
 const SINGLE_FACTOR_ACTION_CALLS = Object.freeze({
   "app/attorney/professional/actions.ts":
     'stepUpRefusal("attorney", SINGLE_FACTOR_SCOPE)',
+  // DEV-001 (the attorney application redesign).
+  "app/attorney/professional/apply/actions.ts":
+    'stepUpRefusal("attorney", SINGLE_FACTOR_SCOPE)',
   "app/attorney/practice-areas/actions.ts":
     'stepUpRefusal("attorney", SINGLE_FACTOR_SCOPE)',
   // DEV-001 (application identity): the applicant's own identity step, part

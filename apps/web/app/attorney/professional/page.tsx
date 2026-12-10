@@ -180,6 +180,9 @@ import {
   type ApplicationEvent,
   type ClaimVerification,
 } from "../../../src/application/attorney-professional.ts";
+import { ApplicationFlow } from "./apply/flow.tsx";
+import { readApplication } from "./apply/read.ts";
+import { APPLY_STEPS, type ApplyStep } from "./apply/readiness.ts";
 import {
   APPLICATION_SECTIONS,
   neighboursOf,
@@ -1784,6 +1787,28 @@ export default async function ProfessionalSetupPage({
   const tab: StudioTab =
     STUDIO_TABS.find((value) => value === tabValue) ?? "basics";
   const testEnvironment = isPreProductionEnvironment();
+  if (view.stage === "applicant") {
+    // DEV-001 (the application redesign): the applicant completes the
+    // application in the four-step flow; what it needs is read in parallel.
+    const read = await readApplication();
+    if (read.status === "ready") {
+      const legacy = Array.isArray(section) ? section[0] : section;
+      const wanted = Array.isArray(step) ? step[0] : step;
+      const named = legacy ?? wanted ?? "";
+      const start: ApplyStep | null = (
+        APPLY_STEPS as readonly string[]
+      ).includes(named)
+        ? (named as ApplyStep)
+        : named === "about" || named === "review" || named === "verification"
+          ? "submit"
+          : null;
+      return (
+        <div className="ap-page">
+          <ApplicationFlow initial={read.model} start={start} />
+        </div>
+      );
+    }
+  }
   if (view.stage !== "approved") {
     const [standing, choices, identityView] = await Promise.all([
       resolveAccountStanding(ACCOUNT_STANDING_SOURCES),

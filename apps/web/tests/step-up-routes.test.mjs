@@ -95,6 +95,10 @@ const GATED_PAGES = [
 const SINGLE_FACTOR_ACTIONS = Object.freeze({
   "app/attorney/professional/actions.ts":
     'stepUpRefusal("attorney", SINGLE_FACTOR_SCOPE)',
+  // DEV-001 (the attorney application redesign): the application's own
+  // save actions.
+  "app/attorney/professional/apply/actions.ts":
+    'stepUpRefusal("attorney", SINGLE_FACTOR_SCOPE)',
   "app/attorney/practice-areas/actions.ts":
     'stepUpRefusal("attorney", SINGLE_FACTOR_SCOPE)',
   "app/attorney/offers/actions.ts":
@@ -108,6 +112,7 @@ const SINGLE_FACTOR_ACTIONS = Object.freeze({
 
 const GATED_ACTIONS = {
   "app/attorney/professional/actions.ts": "attorney",
+  "app/attorney/professional/apply/actions.ts": "attorney",
   // DEV-001 (application identity): the applicant's identity step and the
   // staff setting and decision.
   "app/attorney/identity/actions.ts": "attorney",
@@ -566,7 +571,7 @@ test("S2-R4. every attorney and staff server action asks the gate before its use
     if (file in SINGLE_FACTOR_ACTIONS) {
       assert.ok(
         code.includes(
-          'import { SINGLE_FACTOR_SCOPE } from "../../../src/application/session-assurance.ts";',
+          `import { SINGLE_FACTOR_SCOPE } from "${"../".repeat(depth + 1)}src/application/session-assurance.ts";`,
         ),
         file,
       );
@@ -643,6 +648,11 @@ test("S2-R4. every attorney and staff server action asks the gate before its use
       assert.doesNotMatch(code, /return (?!gated|refusal|state)\w/, file);
       continue;
     }
+    if (file === "app/attorney/professional/apply/actions.ts") {
+      // The one gate runs the action's own function; nothing else.
+      assert.ok(after.startsWith("  return run();"), file);
+      continue;
+    }
     assert.ok(after.startsWith("  const state = await operation();"), file);
     // Every exported action goes through the one guarded helper: the six
     // verification changes and (MVP-001 S3) opening an uploaded document.
@@ -701,6 +711,10 @@ test("S2-R4. every attorney and staff server action asks the gate before its use
       // DEV-001 release 5: and the correction of a flagged claim (one
       // more: withdraw or replace).
       "app/attorney/professional/actions.ts": 7, // DEV-001
+      // DEV-001 (the attorney application redesign): the application flow's
+      // thirteen save, upload, preview, refresh and submit actions, each
+      // through the one gate.
+      "app/attorney/professional/apply/actions.ts": 13,
       // DEV-001 release 4 (pass 15a): and the record's one evidence form and
       // its prepared information request (two more), each mapped by its use
       // case onto the existing changes.
