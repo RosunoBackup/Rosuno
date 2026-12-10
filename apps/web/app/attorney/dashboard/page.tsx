@@ -185,7 +185,7 @@ import {
   Text,
 } from "../../../src/presentation/design-system.tsx";
 import { checklistFromReads } from "../../../src/presentation/activation-facts.ts";
-import { ActivationPanel } from "../../../src/presentation/activation-panel.tsx";
+import { GettingStarted } from "../../../src/presentation/getting-started.tsx";
 import {
   availabilityText,
   COMPLIANCE_ALERT_NOTE,
@@ -214,7 +214,7 @@ import {
   LocalTime,
 } from "../../../src/presentation/local-time.tsx";
 import { requireSteppedUp } from "../../account/gate.ts";
-import { GoLiveForm, PauseListingForm } from "../activation-form.tsx";
+import { GoLiveForm } from "../activation-form.tsx";
 import { InlineDecision } from "../requests/[request]/forms.tsx";
 import { TalkNowBlockers } from "../../../src/presentation/talk-now-blockers.tsx";
 import { TalkNowStatus } from "../../../src/presentation/talk-now-status.tsx";
@@ -792,13 +792,11 @@ export default async function AttorneyDashboardPage({
       <LiveRefresh seconds={60} />
       {/* DEV-001 release 6 (pass 18a): the activation panel, first. */}
       {checklist === null ? null : (
-        <ActivationPanel
+        <GettingStarted
           checklist={checklist}
           control={
             checklist.canGoLive ? (
               <GoLiveForm again={checklist.state === "paused"} />
-            ) : checklist.canPause ? (
-              <PauseListingForm />
             ) : null
           }
         />

@@ -453,7 +453,7 @@ test("S11C-1 (MBS section 18.6) the new pages are server pages rendered per requ
       ) {
         assert.ok(
           source.includes(
-            '\nimport { GoLiveForm, PauseListingForm } from "../activation-form.tsx";\n',
+            '\nimport { GoLiveForm } from "../activation-form.tsx";\n',
           ),
           file,
         );

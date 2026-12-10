@@ -378,9 +378,9 @@ test("P16E-2. the Overview's listing card: listed in each jurisdiction the readi
   // never as an action), and the links that said "see what's missing" open
   // the panel.
   const page = codeOf(read("app/attorney/dashboard/page.tsx"));
-  const card = page.indexOf("<ActivationPanel\n");
+  const card = page.indexOf("<GettingStarted\n");
   assert.ok(card > 0 && card < page.indexOf('<div className="w-ov">'));
-  assert.equal(page.match(/<ActivationPanel\b/g).length, 1);
+  assert.equal(page.match(/<GettingStarted\b/g).length, 1);
   assert.equal(page.match(/resolveMarketplaceActivation\(/g).length, 1);
   const checklist = codeOf(read("src/application/activation-checklist.ts"));
   for (const text of [
