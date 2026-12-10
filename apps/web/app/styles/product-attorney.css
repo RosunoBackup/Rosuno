@@ -4163,3 +4163,26 @@
     white-space: nowrap;
   }
 }
+
+/* The ended consultation's facts (the stage shared with the client's room). */
+.aw .aw-done .cux-more {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 20px;
+  margin: 2px 0 0;
+}
+.aw .aw-done .cux-more dt {
+  font-size: 12px;
+  color: var(--subtle);
+}
+.aw .aw-done .cux-more dd {
+  margin: 2px 0 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink);
+}
+@media (max-width: 700px) {
+  .aw .aw-done .cux-more {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

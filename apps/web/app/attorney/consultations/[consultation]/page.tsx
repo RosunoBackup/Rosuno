@@ -777,13 +777,7 @@ export default async function AttorneyConsultationPage({
       {BACK}
       <LiveRefresh seconds={15} active={!ended} />
       {ended && copy !== null ? (
-        <section
-          className="w-box aw-done"
-          aria-labelledby="attorney-consultation-ended"
-        >
-          <h2 className="w-h2" id="attorney-consultation-ended">
-            Consultation ended
-          </h2>
+        <section className="w-box aw-done" aria-label="Consultation ended">
           <ReferenceStage
             copy={copy}
             serverNow={timing?.server_now ?? view.serverNow}

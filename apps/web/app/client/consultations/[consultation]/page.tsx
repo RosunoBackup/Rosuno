@@ -1090,7 +1090,7 @@ export default async function ClientConsultationPage({
             )}
             <div className="row rz-cluster">
               <AppLink
-                className="btn btn-ink btn-sm"
+                className="btn btn-line btn-sm"
                 href="/client/consultations"
               >
                 View consultation history
