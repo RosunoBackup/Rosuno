@@ -190,7 +190,6 @@ function stepWords(event: ApplicationEvent): string {
 // One of the applicant status page's cards, in the workspace.
 function StatusCard({
   id,
-  name,
   title,
   pill,
   wide = false,
@@ -199,7 +198,6 @@ function StatusCard({
   children,
 }: {
   readonly id: string;
-  readonly name: string;
   readonly title: string;
   readonly pill?: ReactNode;
   readonly wide?: boolean;
@@ -218,7 +216,6 @@ function StatusCard({
     >
       <div className="row between rz-ap-track__head">
         <span className="rz-ap-track__name">
-          <span className="xs subtle">{name}</span>
           <h2 className="h4" id={id}>
             {title}
           </h2>
@@ -336,37 +333,7 @@ export default async function AttorneyCompliancePage() {
     >
       <div className="rz aw-crcards">
         <div className="rz-ap-tracks">
-          <StatusCard
-            id="standing-title"
-            name="Overview"
-            title="Where you stand"
-            wide
-            note="Approval, checks, being listed and eligibility are each decided on their own: one doesn’t imply the others."
-          >
-            <RecordRow
-              title="Rosuno review"
-              detail="Rosuno reviews every application before it’s approved."
-              pill={<StatusPill tone={stage.tone}>{stage.label}</StatusPill>}
-            />
-            <RecordRow
-              title="Licence and insurance checks"
-              detail={
-                claims.length === 0
-                  ? "Nothing to check yet."
-                  : `${checked.length} of ${claims.length} checked by Rosuno`
-              }
-              pill={
-                claims.length === 0 ? (
-                  <StatusPill tone="neutral">Not started</StatusPill>
-                ) : attention ? (
-                  <StatusPill tone="error">Needs attention</StatusPill>
-                ) : checked.length === claims.length ? (
-                  <StatusPill tone="success">Checked</StatusPill>
-                ) : (
-                  <StatusPill tone="warning">In progress</StatusPill>
-                )
-              }
-            />
+          <StatusCard id="standing-title" title="Where you’re listed" wide>
             <RecordRow
               title="Shown to clients"
               detail={
@@ -398,28 +365,9 @@ export default async function AttorneyCompliancePage() {
                 )
               }
             />
-            {setup.eligibility.map((entry) => {
-              const result = RESULT_WORDS[entry.result] ?? RESULT_WORDS.other;
-              return (
-                <RecordRow
-                  key={`${entry.jurisdiction}|${entry.context}`}
-                  title={`Eligibility in ${entry.jurisdiction}`}
-                  detail={
-                    <>
-                      {"Decided by Rosuno on "}
-                      <LocalTime at={entry.evaluatedAt} style="date" />
-                    </>
-                  }
-                  pill={
-                    <StatusPill tone={result.tone}>{result.label}</StatusPill>
-                  }
-                />
-              );
-            })}
           </StatusCard>
           <StatusCard
             id="licences-title"
-            name="Verification"
             title="Licences"
             note={
               setup.licenses.some((license) => license.waitlist)
@@ -472,7 +420,6 @@ export default async function AttorneyCompliancePage() {
           </StatusCard>
           <StatusCard
             id="insurance-title"
-            name="Verification"
             title="Insurance"
             note="Rosuno checks each policy against its documents."
             more={
@@ -518,7 +465,6 @@ export default async function AttorneyCompliancePage() {
           </StatusCard>
           <StatusCard
             id="dates-title"
-            name="Dates"
             title="Dates to note"
             pill={
               toNote > 0 ? (
@@ -572,7 +518,6 @@ export default async function AttorneyCompliancePage() {
           </StatusCard>
           <StatusCard
             id="areas-title"
-            name="Practice"
             title="Practice areas"
             note="Rosuno approval lets you offer a practice area on Rosuno in one jurisdiction. It isn’t a licence or a specialist certification."
           >
@@ -600,7 +545,6 @@ export default async function AttorneyCompliancePage() {
           </StatusCard>
           <StatusCard
             id="discipline-title"
-            name="Standing"
             title="Discipline"
             pill={
               findings.length === 0 ? (
@@ -640,12 +584,7 @@ export default async function AttorneyCompliancePage() {
               })
             )}
           </StatusCard>
-          <StatusCard
-            id="history-title"
-            name="Application"
-            title="Application history"
-            wide
-          >
+          <StatusCard id="history-title" title="Application history" wide>
             {history.status !== "ready" ? (
               <RecordRow title="Your application history can’t be shown right now." />
             ) : history.events.length === 0 ? (

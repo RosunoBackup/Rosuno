@@ -2576,22 +2576,21 @@ const profileRow = (w, n, state) => ({
 test("SR-14. DEV-001: the Attorneys list shows the attorney records only to holders of manage_attorney_verification, one profile stage at a time, links a profile's lifecycle page only for the global grant, and refuses everyone else with no record", async () => {
   const { w, a, admin, plain } = world();
   const STAGE_HREFS = [
-    "/staff/attorneys?section=under_review",
     "/staff/attorneys?section=approved",
     "/staff/attorneys?section=suspended",
     "/staff/attorneys?section=removed",
   ];
   // A global holder: the first stage, each row opening its lifecycle page.
-  const global = administration(w, admin, [profileRow(w, 70, "under_review")]);
+  const global = administration(w, admin, [profileRow(w, 70, "approved")]);
   const first = await render(
     "app/staff/attorneys/page.tsx",
     global.sources,
     firstPage,
   );
   assert.deepEqual(first.log, ["connection"]);
-  assert.deepEqual(global.calls, [["under_review", 0]]);
+  assert.deepEqual(global.calls, [["approved", 0]]);
   assert.ok(first.metadata.robots.index === false);
-  assert.ok(first.text.includes("Applications under review"));
+  assert.ok(first.text.includes("Approved profiles"));
   assert.ok(first.text.includes("Synthetic Attorney 70"));
   assert.deepEqual(first.hrefs, [
     ...STAGE_HREFS,
@@ -2599,7 +2598,7 @@ test("SR-14. DEV-001: the Attorneys list shows the attorney records only to hold
   ]);
   assert.ok(
     first.html.includes(
-      'class="w-tb on" href="/staff/attorneys?section=under_review" aria-current="page"',
+      'class="w-tb on" href="/staff/attorneys?section=approved" aria-current="page"',
     ),
   );
   // DEV-001 release 6 (pass 18d) re-pin: one form, the GET search (by
@@ -2612,8 +2611,8 @@ test("SR-14. DEV-001: the Attorneys list shows the attorney records only to hold
   // (the trimmed text is sent, never filtered in the page), the pages carry
   // it, and a search matching nothing says so.
   const searched = administration(w, admin, [
-    profileRow(w, 70, "under_review"),
-    profileRow(w, 74, "under_review"),
+    profileRow(w, 70, "approved"),
+    profileRow(w, 74, "approved"),
   ]);
   const narrowed = await render(
     "app/staff/attorneys/page.tsx",
@@ -2622,7 +2621,7 @@ test("SR-14. DEV-001: the Attorneys list shows the attorney records only to hold
       searchParams: Promise.resolve({ q: "  attorney 74 " }),
     },
   );
-  assert.deepEqual(searched.calls, [["under_review", "attorney 74", 0]]);
+  assert.deepEqual(searched.calls, [["approved", "attorney 74", 0]]);
   assert.ok(narrowed.text.includes("Synthetic Attorney 74"));
   assert.equal(narrowed.text.includes("Synthetic Attorney 70"), false);
   assert.ok(
@@ -2630,15 +2629,15 @@ test("SR-14. DEV-001: the Attorneys list shows the attorney records only to hold
       "Profiles at this stage whose name contains “attorney 74”, across every page.",
     ),
   );
-  assert.ok(narrowed.hrefs.includes("/staff/attorneys?section=under_review"));
-  const paged = administration(w, admin, [profileRow(w, 74, "under_review")]);
+  assert.ok(narrowed.hrefs.includes("/staff/attorneys?section=approved"));
+  const paged = administration(w, admin, [profileRow(w, 74, "approved")]);
   const second = await render("app/staff/attorneys/page.tsx", paged.sources, {
     searchParams: Promise.resolve({ q: "74", page: "2" }),
   });
-  assert.deepEqual(paged.calls, [["under_review", "74", 25]]);
+  assert.deepEqual(paged.calls, [["approved", "74", 25]]);
   assert.ok(
     second.hrefs.includes(
-      "/staff/attorneys?section=under_review&amp;q=74&amp;page=1",
+      "/staff/attorneys?section=approved&amp;q=74&amp;page=1",
     ),
   );
   const nothing = await render(
@@ -2665,7 +2664,7 @@ test("SR-14. DEV-001: the Attorneys list shows the attorney records only to hold
   const fallback = await render("app/staff/attorneys/page.tsx", other.sources, {
     searchParams: Promise.resolve({ section: "waitlist" }),
   });
-  assert.deepEqual(other.calls, [["under_review", 0]]);
+  assert.deepEqual(other.calls, [["approved", 0]]);
   assert.ok(fallback.text.includes("There is nothing in this section."));
   // A jurisdiction-scoped holder reads the records but opens no lifecycle
   // page (it needs the global grant).
@@ -2673,9 +2672,7 @@ test("SR-14. DEV-001: the Attorneys list shows the attorney records only to hold
   grant(w, reviewer.userId, "manage_attorney_verification", {
     jurisdiction_id: a,
   });
-  const scoped = administration(w, reviewer, [
-    profileRow(w, 72, "under_review"),
-  ]);
+  const scoped = administration(w, reviewer, [profileRow(w, 72, "approved")]);
   const scopedView = await render(
     "app/staff/attorneys/page.tsx",
     scoped.sources,
@@ -2689,7 +2686,7 @@ test("SR-14. DEV-001: the Attorneys list shows the attorney records only to hold
   const holds = addStaff(w, 15);
   grant(w, holds.userId, "manage_legal_holds");
   for (const who of [plain, holds]) {
-    const refused = administration(w, who, [profileRow(w, 73, "under_review")]);
+    const refused = administration(w, who, [profileRow(w, 73, "approved")]);
     const view = await render(
       "app/staff/attorneys/page.tsx",
       refused.sources,
@@ -2726,7 +2723,7 @@ test("SR-14. DEV-001: the Attorneys list shows the attorney records only to hold
   const code = codeOf(read("app/staff/attorneys/page.tsx"));
   assert.ok(
     code.includes(
-      "  const { section, page, q } = await searchParams;\n  const workspace = await resolveComplianceWorkspace(\n    ADMINISTRATION_SOURCES,\n    STAGES.some((stage) => stage === section) ? section : undefined,\n    page,\n    q,\n  );",
+      '  const { section, page, q } = await searchParams;\n  const workspace = await resolveComplianceWorkspace(\n    ADMINISTRATION_SOURCES,\n    STAGES.some((stage) => stage === section) ? section : "approved",\n    page,\n    q,\n  );',
     ),
   );
   // DEV-001 release 6 staging fixes (L5) re-pin: and once more where the

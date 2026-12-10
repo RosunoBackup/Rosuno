@@ -1306,7 +1306,7 @@ test("R4-AV-14. an approved attorney's Public profile keeps the live editor firs
   );
   const compliance = codeOf(read("app/attorney/compliance/page.tsx"));
   for (const title of [
-    'title="Where you stand"',
+    'title="Where you’re listed"',
     'title="Licences"',
     'title="Insurance"',
     'title="Dates to note"',

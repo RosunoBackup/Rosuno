@@ -54,6 +54,8 @@ export const metadata: Metadata = {
 
 // The attorney profile stages of the compliance workspace's sections.
 const STAGES = ["under_review", "approved", "suspended", "removed"] as const;
+// The tabs: applications under review are in Applications.
+const TABS = ["approved", "suspended", "removed"] as const;
 
 // A profile stage answers no jurisdiction; its time is the profile's last
 // change.
@@ -74,7 +76,7 @@ export default async function AttorneysPage({
   const { section, page, q } = await searchParams;
   const workspace = await resolveComplianceWorkspace(
     ADMINISTRATION_SOURCES,
-    STAGES.some((stage) => stage === section) ? section : undefined,
+    STAGES.some((stage) => stage === section) ? section : "approved",
     page,
     q,
   );
@@ -105,24 +107,17 @@ export default async function AttorneysPage({
   return (
     <StaffFrame
       title="Attorneys"
-      subtitle="Attorney profiles by stage, in your scope."
-      lead={
-        <p>
-          Each status is separate. A profile stage does not verify credentials,
-          authorize a practice area or make an attorney eligible.
-        </p>
-      }
+      subtitle="Approved attorneys, and the profiles suspended or removed. New applications are under Applications."
       local
     >
       <TabLinks
         label="Attorney profiles by stage"
-        links={STAGES.map((stage) => ({
+        links={TABS.map((stage) => ({
           href: `/staff/attorneys?section=${stage}`,
           label: COMPLIANCE_SECTION_LABELS[stage],
         }))}
         current={stageBase}
       />
-      <p className="st-emd">{COMPLIANCE_SECTION_NOTES[workspace.section]}</p>
       <AppForm
         className="st-pol-filters"
         action="/staff/attorneys"

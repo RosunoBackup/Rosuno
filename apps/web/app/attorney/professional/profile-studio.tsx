@@ -65,7 +65,6 @@ const TAB_LABELS: Readonly<Record<StudioTab, string>> = Object.freeze({
 
 const PREVIEWS = Object.freeze([
   ["profile", "Full profile"],
-  ["home", "Homepage card"],
   ["card", "Directory card"],
 ] as const);
 type Preview = (typeof PREVIEWS)[number][0];
@@ -695,21 +694,6 @@ export function ProfileStudio({
               </button>
             ))}
           </div>
-          {facts.listed && facts.profileHref !== null ? (
-            <button
-              type="button"
-              className="btn btn-quiet btn-sm"
-              onClick={() =>
-                window.open(
-                  facts.profileHref ?? "",
-                  "rosuno-phone-preview",
-                  "popup,width=390,height=844",
-                )
-              }
-            >
-              Open at phone size
-            </button>
-          ) : null}
         </div>
         <div className="rz-pstudio__stage" data-preview={preview}>
           {preview === "profile" ? (
@@ -741,10 +725,6 @@ export function ProfileStudio({
                 booking={null}
                 portrait={portrait}
               />
-            </div>
-          ) : preview === "home" ? (
-            <div className="rz-pstudio__home">
-              <div className="rz-slide">{card}</div>
             </div>
           ) : (
             <div className="rz-pstudio__card">{card}</div>

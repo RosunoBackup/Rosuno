@@ -846,7 +846,7 @@ test("P18A-11. the profile studio: Basics, Practice and Photo; one primary actio
   for (const tab of ["Basics", "Practice", "Photo"]) {
     assert.ok(application.includes(`>${tab}<`), tab);
   }
-  for (const preview of ["Full profile", "Homepage card", "Directory card"]) {
+  for (const preview of ["Full profile", "Directory card"]) {
     assert.ok(application.includes(preview), preview);
   }
   assert.equal(application.includes("Save changes"), false);
