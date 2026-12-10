@@ -4101,3 +4101,17 @@
     white-space: normal;
   }
 }
+
+/* DEV-001 (responsive simplification): the profile studio's preview folds on
+   phones; its fold line shows only there. */
+.rz .rz-pstudio__fold {
+  display: none;
+}
+@media (max-width: 700px) {
+  .rz .rz-pstudio__fold {
+    display: block;
+    cursor: pointer;
+    padding: 12px 14px;
+    font-weight: 600;
+  }
+}

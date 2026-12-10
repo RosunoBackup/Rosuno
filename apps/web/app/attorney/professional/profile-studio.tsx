@@ -194,6 +194,14 @@ export function ProfileStudio({
 }) {
   const [tab, setTab] = useState<StudioTab>(initialTab);
   const [preview, setPreview] = useState<Preview>("profile");
+  // On a phone the preview folds behind one line (open on wider screens,
+  // where it sits beside the editor).
+  const [previewOpen, setPreviewOpen] = useState(true);
+  useEffect(() => {
+    if (window.matchMedia("(max-width: 700px)").matches) {
+      setPreviewOpen(false);
+    }
+  }, []);
   const [name, setName] = useState(displayName);
   const [headline, setHeadline] = useState(savedHeadline);
   const [bio, setBio] = useState(savedBio);
@@ -665,7 +673,13 @@ export function ProfileStudio({
           </p>
         ) : null}
       </section>
-      <section className="rz-pstudio__prev" aria-label="Client preview">
+      <details
+        className="rz-pstudio__prev"
+        aria-label="Client preview"
+        open={previewOpen}
+        onToggle={(event) => setPreviewOpen(event.currentTarget.open)}
+      >
+        <summary className="rz-pstudio__fold">Preview what clients see</summary>
         <div className="rz-pstudio__bar">
           <span className="xs subtle">Preview</span>
           <div className="seg w-segsm" role="group" aria-label="Preview">
@@ -736,7 +750,7 @@ export function ProfileStudio({
             <div className="rz-pstudio__card">{card}</div>
           )}
         </div>
-      </section>
+      </details>
     </div>
   );
 }
