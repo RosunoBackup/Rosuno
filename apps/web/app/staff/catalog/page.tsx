@@ -83,10 +83,7 @@ export default async function CatalogPage({
     0,
   );
   return (
-    <StaffFrame
-      title="Practice areas"
-      subtitle="Practice areas and jurisdictions."
-    >
+    <StaffFrame title="Practice areas">
       <div className="st-ph">
         <p className="st-emd">
           {filtered

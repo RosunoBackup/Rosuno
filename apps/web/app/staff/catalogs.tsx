@@ -1152,11 +1152,19 @@ export function LibraryTable({
             <Cell label="Specializations">
               {area.subcategories === 0
                 ? "None"
-                : `${area.activeSubcategories} on of ${area.subcategories}`}
+                : area.activeSubcategories === area.subcategories
+                  ? `${area.subcategories} active`
+                  : `${area.activeSubcategories} of ${area.subcategories} active`}
             </Cell>
-            <Cell label="Attorneys">{String(area.attorneys)}</Cell>
-            <Cell label="Jurisdictions">{String(area.jurisdictions)}</Cell>
-            <Cell label="Open requests">{String(area.openRequests)}</Cell>
+            <Cell label="Attorneys">
+              {area.attorneys === 0 ? "–" : String(area.attorneys)}
+            </Cell>
+            <Cell label="Jurisdictions">
+              {area.jurisdictions === 0 ? "–" : String(area.jurisdictions)}
+            </Cell>
+            <Cell label="Open requests">
+              {area.openRequests === 0 ? "–" : String(area.openRequests)}
+            </Cell>
           </ListRow>
         ))}
       </ListBox>
