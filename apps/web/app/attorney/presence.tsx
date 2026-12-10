@@ -373,23 +373,22 @@ function TalkSwitch({
         role="switch"
         aria-checked={on}
         aria-disabled={disabled}
-        aria-label="Talk Now — urgent requests"
+        aria-label={
+          blocked === null
+            ? "Talk Now — urgent requests"
+            : `Talk Now — urgent requests. ${blocked}`
+        }
         title={blocked ?? undefined}
         onClick={toggle}
       ></button>
-      {blocked === null && refused === null ? null : (
+      {refused === null &&
+      !(listed === false && !on && approved === true) ? null : (
         <span className="xs subtle aw-talk-why" role="status">
-          {refused ?? blocked}
-          {refused === null && listed === false && !on && approved === true ? (
-            <>
-              {" "}
-              {/* DEV-001 release 5 (pass 16e): what keeps the profile
-                  unlisted is the Overview's listing card. */}
-              <AppLink className="link" href="/attorney/dashboard#activation">
-                See what’s missing
-              </AppLink>
-            </>
-          ) : null}
+          {refused ?? (
+            <AppLink className="link" href="/attorney/dashboard#activation">
+              See what’s missing
+            </AppLink>
+          )}
         </span>
       )}
     </span>
