@@ -288,7 +288,6 @@ export function partiesText(parties: PaymentParties | null): string {
     : (parties.attorneyName ?? NO_NAME_RECORDED);
 }
 
-
 export const REFUND_NOTE =
   "Choose how much of each component to refund (at most what remains of it) and give a reason. Whether a refund is owed is decided by the applicable refund policy, not by this form; the payment's refund policy version is recorded with the request.";
 
