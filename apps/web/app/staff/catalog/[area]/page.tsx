@@ -45,10 +45,7 @@ export default async function PracticeAreaRoute({
     area,
   );
   return (
-    <StaffFrame
-      title="Practice areas"
-      subtitle="Practice areas and jurisdictions."
-    >
+    <StaffFrame title="Practice areas">
       <PracticeAreaPage
         area={view.area}
         jurisdictions={view.jurisdictions}

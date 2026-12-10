@@ -87,11 +87,7 @@ export default async function JurisdictionPage({
     resolveIdentityConfig(STAFF_IDENTITY_SOURCES, jurisdiction),
   ]);
   return (
-    <StaffFrame
-      title="Jurisdictions"
-      subtitle="Practice areas and jurisdictions."
-      local
-    >
+    <StaffFrame title="Jurisdictions" local>
       <JurisdictionManagementPage
         management={view.management}
         references={view.references}

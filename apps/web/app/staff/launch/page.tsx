@@ -44,7 +44,6 @@ export default async function LaunchPage({
   return (
     <StaffFrame
       title="Jurisdictions"
-      subtitle="Practice areas and jurisdictions."
       lead={
         <p>
           A jurisdiction becomes live only when every required launch

@@ -100,10 +100,7 @@ export default async function JurisdictionsPage({
   const options = await resolveCredentialOptions(STAFF_CONFIGURATION_SOURCES);
   const adding = add === "jurisdiction";
   return (
-    <StaffFrame
-      title="Jurisdictions"
-      subtitle="Practice areas and jurisdictions."
-    >
+    <StaffFrame title="Jurisdictions">
       <div className="st-ph">
         <p className="st-emd">
           {filtered
