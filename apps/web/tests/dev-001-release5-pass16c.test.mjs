@@ -1381,7 +1381,10 @@ test("P16C-16. the public For attorneys, How it works and Help pages exist with 
   for (const literal of chrome.matchAll(/href="(\/[^"]*)"/g)) {
     hrefs.add(literal[1]);
   }
-  assert.ok(hrefs.size >= 20);
+  // DEV-001 hosted defects re-pin: the signed-in footer no longer offers the
+  // "/workspace" link (owner direction), so the sanity floor is one lower;
+  // the loop below still requires every listed link to resolve.
+  assert.ok(hrefs.size >= 19);
   // DEV-001 release 6 (pass 17b2) re-pin: the public pages live in the
   // app/(public) route group, which adds nothing to their addresses, so a
   // link resolves to a page or route at its path in the app or in the group.

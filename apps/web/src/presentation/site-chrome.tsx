@@ -102,9 +102,10 @@ export function siteFooterLinkFor(
     return null;
   }
   if (link.href === "/sign-in") {
-    return session === "staff"
-      ? { href: "/staff", label: "Admin" }
-      : { href: "/workspace", label: "Your workspace" };
+    // DEV-001 hosted defects (owner direction): a signed-in client or attorney
+    // is not offered "Your workspace" in the footer either; the header's
+    // account menu is their way home. A staff member keeps "Admin".
+    return session === "staff" ? { href: "/staff", label: "Admin" } : null;
   }
   return link;
 }

@@ -217,22 +217,25 @@ test("S5-P0b. signed in, the footer offers the workspace in place of account con
     ].map((m) => m[1]);
   const signedOut = hrefs("anonymous");
   assert.deepEqual(signedOut, CHROME_FOOTER_HREFS);
-  for (const [session, workspace] of [
-    ["authenticated", "/workspace"],
-    ["staff", "/staff"],
-  ]) {
-    assert.deepEqual(
-      hrefs(session),
-      signedOut
-        .filter((href) => href !== "/auth/confirm")
-        .map((href) => (href === "/sign-in" ? workspace : href)),
-      session,
-    );
-  }
+  // DEV-001 hosted defects re-pin (owner direction): a signed-in client or
+  // attorney gets neither "Sign in" nor "Your workspace" in the footer; a
+  // staff member's "Sign in" becomes "Admin".
+  assert.deepEqual(
+    hrefs("authenticated"),
+    signedOut.filter((href) => href !== "/auth/confirm" && href !== "/sign-in"),
+    "authenticated",
+  );
+  assert.deepEqual(
+    hrefs("staff"),
+    signedOut
+      .filter((href) => href !== "/auth/confirm")
+      .map((href) => (href === "/sign-in" ? "/staff" : href)),
+    "staff",
+  );
   const text = renderToStaticMarkup(
     module.SiteFooter({ session: "authenticated" }),
   );
-  assert.ok(text.includes(">Your workspace<"));
+  assert.equal(text.includes("Your workspace"), false);
   assert.equal(text.includes("Finish account confirmation"), false);
   assert.equal(text.includes(">Sign in<"), false);
   assert.ok(
