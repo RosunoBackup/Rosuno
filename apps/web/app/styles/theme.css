@@ -835,6 +835,12 @@
   left: 10px;
   top: 10px;
   bottom: auto;
+  max-width: calc(100% - 64px);
+  overflow: hidden;
+}
+.acard .status .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .rz .status .t {
   font-weight: 500;
