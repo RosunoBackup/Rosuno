@@ -427,7 +427,9 @@ export function ProfileStudio({
           role="tablist"
           aria-label="Profile"
         >
-          {STUDIO_TABS.map((value) => (
+          {STUDIO_TABS.filter(
+            (value) => value !== "photo" || photoState2 !== "Not offered",
+          ).map((value) => (
             <button
               type="button"
               role="tab"
