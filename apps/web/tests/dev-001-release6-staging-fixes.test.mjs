@@ -1400,8 +1400,11 @@ test("L1. a profile opened with no jurisdiction for an attorney listed in severa
   assert.ok(profile.includes("{PROFILE_STATE_CHOICE_TITLE}"));
   assert.match(
     profile,
-    /preview \|\| !booking\.jurisdictionKnown \? null : \(\s*<span className="pill muted">\s*Not taking requests right now/,
+    /preview \|\|\s*!booking\.jurisdictionKnown \? null : content\.availabilityUnread[\s\S]*?: \(\s*<span className="pill muted">\s*Not taking requests right now/,
   );
+  // DEV-001 hosted defects: an availability read that failed is never
+  // presented as "not taking requests".
+  assert.ok(profile.includes("Availability couldn’t be checked"));
 });
 
 // --- L2 ----------------------------------------------------------------------

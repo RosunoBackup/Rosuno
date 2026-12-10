@@ -913,19 +913,21 @@ function refinementsOffered(
   );
 }
 
-export async function cardDetailsOf(
+// DEV-001 hosted defects: the read with its failure kept apart. null is "the
+// read failed or was not understood" (never an empty answer), so a caller can
+// say the availability could not be checked instead of saying there is none.
+export async function cardDetailsReadOf(
   reads: DiscoveryReads,
   jurisdictionId: string,
   attorneyIds: readonly string[],
-): Promise<ReadonlyMap<string, CardDetails>> {
-  const none = new Map<string, CardDetails>();
+): Promise<ReadonlyMap<string, CardDetails> | null> {
   const read = reads.cardDetails;
   if (read === undefined || attorneyIds.length === 0) {
-    return none;
+    return null;
   }
   const rows = rowsOf(await attempt(() => read(jurisdictionId, attorneyIds)));
   if (rows === null || rows.length > attorneyIds.length) {
-    return none;
+    return null;
   }
   const details = readRows(rows, readCardDetails);
   if (
@@ -933,7 +935,7 @@ export async function cardDetailsOf(
     details.some((d) => !attorneyIds.includes(d.attorneyId)) ||
     new Set(details.map((d) => d.attorneyId)).size !== details.length
   ) {
-    return none;
+    return null;
   }
   return new Map(
     details.map((d) => [
@@ -945,6 +947,17 @@ export async function cardDetailsOf(
         schedulingZone: d.schedulingZone,
       }),
     ]),
+  );
+}
+
+export async function cardDetailsOf(
+  reads: DiscoveryReads,
+  jurisdictionId: string,
+  attorneyIds: readonly string[],
+): Promise<ReadonlyMap<string, CardDetails>> {
+  return (
+    (await cardDetailsReadOf(reads, jurisdictionId, attorneyIds)) ??
+    new Map<string, CardDetails>()
   );
 }
 
@@ -1307,7 +1320,10 @@ export async function resolveDirectory(
     if (reads === null) {
       return UNAVAILABLE_VIEW;
     }
-    const catalog = await filtersOf(reads);
+    // DEV-001 hosted defects: the public reads are idempotent, so a read
+    // that failed (a slow moment of the database, not a refusal) is asked
+    // once more before the whole view is given up.
+    const catalog = (await filtersOf(reads)) ?? (await filtersOf(reads));
     if (catalog === null) {
       return UNAVAILABLE_VIEW;
     }
@@ -1360,7 +1376,26 @@ export async function resolveDirectory(
     // that is not one of them (or a price that is not one of the currency's
     // presets) is not a listed choice and shows no result, never a broader
     // one.
-    const options = await offerOptionsOf(reads, jurisdictionId);
+    const pageInput = {
+      jurisdictionId,
+      practiceAreaId: query.practiceAreaId,
+      availability: query.availability,
+      page: query.page,
+      refinements: query.refinements,
+    } as const;
+    // DEV-001 hosted defects: with no refinement there is nothing to check
+    // against the options, so the options and the page are asked together.
+    // With one, the page is asked only after the check (an unoffered
+    // refinement reads no page at all).
+    const unrefined = Object.values(query.refinements ?? {}).every(
+      (value) => value === null || value === undefined,
+    );
+    const [options, firstPage] = unrefined
+      ? await Promise.all([
+          offerOptionsOf(reads, jurisdictionId),
+          directoryPage(reads, pageInput),
+        ])
+      : [await offerOptionsOf(reads, jurisdictionId), undefined];
     if (!refinementsOffered(query.refinements, options)) {
       return Object.freeze({
         ...base,
@@ -1370,13 +1405,11 @@ export async function resolveDirectory(
         results: null,
       });
     }
-    const page = await directoryPage(reads, {
-      jurisdictionId,
-      practiceAreaId: query.practiceAreaId,
-      availability: query.availability,
-      page: query.page,
-      refinements: query.refinements,
-    });
+    const page =
+      firstPage === undefined
+        ? ((await directoryPage(reads, pageInput)) ??
+          (await directoryPage(reads, pageInput)))
+        : (firstPage ?? (await directoryPage(reads, pageInput)));
     if (page === null) {
       return UNAVAILABLE_VIEW;
     }
@@ -1409,6 +1442,22 @@ export async function resolveDirectory(
                 scheduled.entries.every((entry) => entry.moreAfter),
             });
     }
+    // The card facts and the ratings depend only on the entries: asked
+    // together, each failing alone to an empty answer as before.
+    const attorneyIds = entries.map((entry) => entry.attorneyId);
+    const [cardDetails, ratings] = await Promise.all([
+      cardDetailsOf(reads, jurisdictionId, attorneyIds),
+      cardRatingsOf(reads, jurisdictionId, attorneyIds),
+    ]);
+    const cardFacts = {
+      details: await withTalkLengths(
+        reads,
+        jurisdictionId,
+        entries,
+        cardDetails,
+      ),
+      ratings,
+    };
     return Object.freeze({
       ...base,
       prompt: null,
@@ -1419,21 +1468,8 @@ export async function resolveDirectory(
         nextPage: more ? query.page + 1 : null,
       }),
       options,
-      details: await withTalkLengths(
-        reads,
-        jurisdictionId,
-        entries,
-        await cardDetailsOf(
-          reads,
-          jurisdictionId,
-          entries.map((entry) => entry.attorneyId),
-        ),
-      ),
-      ratings: await cardRatingsOf(
-        reads,
-        jurisdictionId,
-        entries.map((entry) => entry.attorneyId),
-      ),
+      details: cardFacts.details,
+      ratings: cardFacts.ratings,
       scheduledAlternative,
     });
   } catch {
@@ -1500,6 +1536,7 @@ export type ProfileView =
       // read, so the panel never offers to schedule then).
       readonly options: OfferOptions | null;
       readonly nextStart: string | null;
+      readonly availabilityRead: boolean;
       // DEV-001 release 6 staging fixes (P4): for a chosen jurisdiction, the
       // Talk Now lengths and the hold period (null when not readable: the
       // panel then shows today's choices and an honest "per policy" line).
@@ -1739,7 +1776,7 @@ async function profileTailOf(
         ? Promise.resolve(null)
         : Promise.all([
             offerOptionsOf(reads, jurisdictionId),
-            cardDetailsOf(reads, jurisdictionId, [attorneyId]),
+            cardDetailsReadOf(reads, jurisdictionId, [attorneyId]),
             talkLengthsOf(reads, attorneyId, jurisdictionId),
             holdPeriodOf(reads, jurisdictionId),
           ]),
@@ -1769,8 +1806,11 @@ async function profileTailOf(
     // DEV-001 release 6 (pass 17b): the jurisdiction's lengths and types and
     // the attorney's first bookable start there (the card's own read).
     const options: OfferOptions | null = jurisdictionReads?.[0] ?? null;
+    // The card read's failure is "not checked", never "no opening".
+    const cardRead = jurisdictionReads?.[1] ?? null;
+    const availabilityRead = jurisdictionId === null || cardRead !== null;
     const nextStart: string | null =
-      jurisdictionReads?.[1].get(attorneyId)?.nextWindowStart ?? null;
+      cardRead?.get(attorneyId)?.nextWindowStart ?? null;
     const talkLengths: readonly TalkLength[] | null =
       jurisdictionReads?.[2] ?? null;
     const holdPeriod: HoldPeriod | null = jurisdictionReads?.[3] ?? null;
@@ -1782,6 +1822,7 @@ async function profileTailOf(
       areaDetails,
       options,
       nextStart,
+      availabilityRead,
       talkLengths,
       holdPeriod,
     });

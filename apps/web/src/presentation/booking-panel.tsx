@@ -470,6 +470,7 @@ export function BookingPanel({
   types,
   talkNow,
   schedule,
+  availabilityUnread = false,
   nextOpening,
   initial,
   continuation,
@@ -495,6 +496,7 @@ export function BookingPanel({
   // bookable in the horizon (the first bookable start: nextOpening).
   readonly talkNow: boolean;
   readonly schedule: boolean;
+  readonly availabilityUnread?: boolean;
   readonly nextOpening: string | null;
   readonly initial: PanelInitial;
   readonly continuation: PanelContinuation;
@@ -976,7 +978,9 @@ export function BookingPanel({
     : tab === ""
       ? talkNow || schedule
         ? "Choose how you’d like to talk"
-        : "Not taking requests right now"
+        : availabilityUnread
+          ? "Availability couldn’t be checked"
+          : "Not taking requests right now"
       : length === null && typeName === null
         ? "Choose a length and type"
         : [
@@ -1257,10 +1261,16 @@ export function BookingPanel({
                 </div>
               </>
             ) : (
-              <div className="well l-p16-18-r12">
-                <p className="sm l-fw600">Not taking requests right now</p>
+              <div className="well l-p16-18-r12" role="status">
+                <p className="sm l-fw600">
+                  {availabilityUnread
+                    ? "Availability couldn’t be checked"
+                    : "Not taking requests right now"}
+                </p>
                 <p className="xs subtle l-mt4">
-                  {`${name} has no open times and isn’t available to talk now. You can save this profile or browse other attorneys.`}
+                  {availabilityUnread
+                    ? `We couldn’t load ${name}’s open times just now. Reload this page to try again.`
+                    : `${name} has no open times and isn’t available to talk now. You can save this profile or browse other attorneys.`}
                 </p>
               </div>
             )}

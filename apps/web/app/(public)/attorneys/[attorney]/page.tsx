@@ -111,13 +111,15 @@ export default async function AttorneyProfilePage({
   await connection();
   const { attorney } = await params;
   const query = await searchParams;
+  // DEV-001 hosted defects: started before the session reads it does not need.
+  const profileRead = readProfileForLink(attorney, query.jurisdiction);
   const shell = await getShellView(SUPABASE_SERVER_SESSION_SOURCE);
   // DEV-001 pass 15c: a staff member's header offers the staff workspace.
   const session = await siteSessionFor(shell);
   const bookmarks = await bookmarksFor(shell);
   // DEV-001: factual structured data from the same single profile read the
   // metadata and the screen draw from (production only).
-  const read = await readProfileForLink(attorney, query.jurisdiction);
+  const read = await profileRead;
   const structured =
     read.status === "ready"
       ? attorneyProfileData(structuredDataContext(), {

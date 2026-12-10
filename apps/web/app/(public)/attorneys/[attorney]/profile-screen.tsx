@@ -136,6 +136,13 @@ export async function ProfileScreen({
   const { jurisdiction, ...seen } = query;
   // DEV-001 release 6 staging fixes (L1): a direct link resolves to the
   // attorney's one listed jurisdiction.
+  // DEV-001 hosted defects: the reviews and the photo do not depend on the
+  // profile read (only on the attorney's id), so they are started with it
+  // rather than after it. They resolve to empty answers, never throw.
+  const extras = Promise.all([
+    resolvePublicReviews(PUBLIC_REVIEW_SOURCES, attorney),
+    resolvePublicPhotoPaths(ATTORNEY_PHOTO_SOURCES, [attorney]),
+  ]);
   const view = await readProfileForLink(attorney, jurisdiction);
   if (view.status === "not-found") {
     notFound();
@@ -148,10 +155,7 @@ export async function ProfileScreen({
     return <>{unavailable}</>;
   }
   const { profile, jurisdictionId, offers } = view;
-  const [reviews, photos] = await Promise.all([
-    resolvePublicReviews(PUBLIC_REVIEW_SOURCES, attorney),
-    resolvePublicPhotoPaths(ATTORNEY_PHOTO_SOURCES, [attorney]),
-  ]);
+  const [reviews, photos] = await extras;
   // DEV-001 pass 15c: the attorney's display name as recorded, never its
   // first word.
   const name = profile.displayName;
@@ -189,6 +193,7 @@ export async function ProfileScreen({
         types={panelTypesOf(view.options?.modalities ?? null, offers)}
         talkNow={talkNow}
         schedule={schedule}
+        availabilityUnread={!view.availabilityRead}
         nextOpening={view.nextStart}
         talkLengths={view.talkLengths}
         attorneyZone={profile.schedulingZone}
@@ -267,6 +272,7 @@ export async function ProfileScreen({
           licensedIn: profile.jurisdictions.map((j) => j.name),
           availableNow: profile.availableNow,
           nextOpening: view.nextStart,
+          availabilityUnread: !view.availabilityRead,
           schedulingZone: profile.schedulingZone,
           offers,
           photoUrl: photos.get(attorney) ?? null,

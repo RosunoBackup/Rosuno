@@ -88,10 +88,8 @@ test("SD-3. the JSON text cannot end its script element", () => {
 test("SD-4. the pages draw it, the profile from its single read", () => {
   const profile = read("app/(public)/attorneys/[attorney]/page.tsx");
   assert.match(profile, /<StructuredData data=\{structured\} \/>/);
-  assert.match(
-    profile,
-    /await readProfileForLink\(attorney, query\.jurisdiction\)/,
-  );
+  assert.match(profile, /readProfileForLink\(attorney, query\.jurisdiction\)/);
+  assert.match(profile, /const read = await profileRead;/);
   assert.match(
     read("app/(public)/page.tsx"),
     /<StructuredData data=\{websiteData\(/,

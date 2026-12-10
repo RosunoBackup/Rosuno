@@ -98,6 +98,8 @@ export type AttorneyProfileContent = {
   readonly availableNow: boolean;
   // DEV-001 release 6 (pass 17b): the first bookable start, or null.
   readonly nextOpening: string | null;
+  // The availability read failed: say so, never "not taking requests".
+  readonly availabilityUnread?: boolean;
   // DEV-001 release 6 staging fixes (owner direction 2026-12-07): the
   // attorney's scheduling zone (the next opening also in the attorney's time
   // when it differs from the viewer's); null or absent: the viewer's time
@@ -317,7 +319,13 @@ export function AttorneyProfile({
                 <span className="pill muted">
                   <span>Next opening · {nextOpening}</span>
                 </span>
-              ) : preview || !booking.jurisdictionKnown ? null : (
+              ) : preview ||
+                !booking.jurisdictionKnown ? null : content.availabilityUnread ===
+                true ? (
+                <span className="pill muted">
+                  Availability couldn’t be checked
+                </span>
+              ) : (
                 <span className="pill muted">
                   Not taking requests right now
                 </span>
@@ -551,6 +559,15 @@ export function AttorneyProfile({
                   >
                     Choose a state in the directory
                   </AppLink>
+                </div>
+              ) : !talkNow &&
+                !schedule &&
+                content.availabilityUnread === true ? (
+                <div className="well l-p16-18-r12" role="status">
+                  <p className="sm l-fw600">Availability couldn’t be checked</p>
+                  <p className="xs subtle l-mt4">
+                    {`We couldn’t load ${name}’s open times just now. Reload this page to try again.`}
+                  </p>
                 </div>
               ) : !talkNow && !schedule ? (
                 <div className="well l-p16-18-r12">

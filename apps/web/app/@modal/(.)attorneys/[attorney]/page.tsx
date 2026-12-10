@@ -18,6 +18,7 @@ import { bookmarksFor } from "../../../saved-bookmarks.tsx";
 import { getShellView } from "../../../../src/application/shell.ts";
 import { SUPABASE_SERVER_SESSION_SOURCE } from "../../../../src/infrastructure/identity/server-session-source.ts";
 
+import { readProfileForLink } from "../../../(public)/attorneys/[attorney]/profile-read.ts";
 import {
   ProfileScreen,
   ProfileUnavailable,
@@ -38,6 +39,9 @@ export default async function AttorneyProfileDialog({
   await connection();
   const { attorney } = await params;
   const query = await searchParams;
+  // DEV-001 hosted defects: the profile read (memoized for this request) is
+  // started before the session and bookmark reads, which it does not need.
+  void readProfileForLink(attorney, query.jurisdiction);
   const bookmarks = await bookmarksFor(
     await getShellView(SUPABASE_SERVER_SESSION_SOURCE),
   );
