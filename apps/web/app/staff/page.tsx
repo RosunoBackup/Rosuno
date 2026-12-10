@@ -160,7 +160,7 @@ export default async function StaffHomePage() {
                 ? { href: "/staff/referrals", label: "Open referrals" }
                 : undefined
             }
-            place="s7"
+            place={upcoming.length > 0 ? "s7" : "s12"}
           >
             {schedule !== null && schedule.kind === "unavailable" ? (
               <NotAvailable />
@@ -184,7 +184,9 @@ export default async function StaffHomePage() {
             )}
           </Panel>
         ) : null}
-        {surfaces.includes("consultations") ? (
+        {surfaces.includes("consultations") &&
+        (upcoming.length > 0 ||
+          (schedule !== null && schedule.kind === "unavailable")) ? (
           <Panel
             id="st-up-h"
             title="Upcoming consultations"
@@ -209,7 +211,8 @@ export default async function StaffHomePage() {
             )}
           </Panel>
         ) : null}
-        {schedule === null ? null : (
+        {schedule === null ||
+        (schedule.kind === "ready" && ribbon.length === 0) ? null : (
           <Panel
             id="st-cal-h"
             title="Next 14 days"
