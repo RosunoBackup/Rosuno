@@ -61,6 +61,7 @@ import {
   StaffHeader,
 } from "../../../../src/presentation/staff-workspace.tsx";
 import { requireSteppedUp } from "../../../account/gate.ts";
+import { ReviewDesk } from "../desk.tsx";
 import { ApplicationRecord, applicationRecordData } from "../record.tsx";
 
 export const metadata: Metadata = {
@@ -74,8 +75,12 @@ const BACK = { href: "/staff/verification", label: "Back to the queue" };
 
 export default async function StaffReviewPage({
   params,
+  searchParams,
 }: {
   readonly params: Promise<{ readonly attorney: string }>;
+  readonly searchParams: Promise<{
+    readonly [key: string]: string | string[] | undefined;
+  }>;
 }) {
   // Access belongs to each request on the server; never prerender or cache it.
   await connection();
@@ -149,12 +154,26 @@ export default async function StaffReviewPage({
       </>
     );
   }
+  const data = await applicationRecordData(view);
+  const { view: shown } = await searchParams;
+  // DEV-001 (platform design standard): the review desk is the page; the
+  // full record, with its histories and advanced controls, is one link away.
+  if (shown === "full") {
+    return (
+      <ApplicationRecord
+        view={view}
+        data={data}
+        frame="page"
+        closeHref={BACK.href}
+      />
+    );
+  }
   return (
-    <ApplicationRecord
+    <ReviewDesk
       view={view}
-      data={await applicationRecordData(view)}
-      frame="page"
-      closeHref={BACK.href}
+      data={data}
+      fullHref={`/staff/verification/${encodeURIComponent(attorney)}?view=full`}
+      backHref={BACK.href}
     />
   );
 }
