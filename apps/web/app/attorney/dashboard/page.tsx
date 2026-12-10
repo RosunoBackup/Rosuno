@@ -997,38 +997,43 @@ export default async function AttorneyDashboardPage({
             <Unavailable />
           ) : (
             <ul className="w-feed">
-              <li>
-                <span
-                  className={
-                    alerts.unacknowledged === 0 ? "w-fd ok" : "w-fd hold"
-                  }
-                  aria-hidden="true"
-                ></span>
-                <span className="col grow l-g0-minw0">
-                  <span className="sm">
-                    {unacknowledgedText(alerts.unacknowledged)}
+              {/* Only what needs attention: "all clear" rows are left out. */}
+              {alerts.unacknowledged === 0 ? null : (
+                <li>
+                  <span
+                    className={
+                      alerts.unacknowledged === 0 ? "w-fd ok" : "w-fd hold"
+                    }
+                    aria-hidden="true"
+                  ></span>
+                  <span className="col grow l-g0-minw0">
+                    <span className="sm">
+                      {unacknowledgedText(alerts.unacknowledged)}
+                    </span>
                   </span>
-                </span>
-                <AppLink className="link xs" href="/attorney/notifications">
-                  Notifications
-                </AppLink>
-              </li>
-              <li>
-                <span
-                  className={
-                    alerts.openComplaints === 0 ? "w-fd ok" : "w-fd hold"
-                  }
-                  aria-hidden="true"
-                ></span>
-                <span className="col grow l-g0-minw0">
-                  <span className="sm">
-                    {openComplaintsText(alerts.openComplaints)}
+                  <AppLink className="link xs" href="/attorney/notifications">
+                    Notifications
+                  </AppLink>
+                </li>
+              )}
+              {alerts.openComplaints === 0 ? null : (
+                <li>
+                  <span
+                    className={
+                      alerts.openComplaints === 0 ? "w-fd ok" : "w-fd hold"
+                    }
+                    aria-hidden="true"
+                  ></span>
+                  <span className="col grow l-g0-minw0">
+                    <span className="sm">
+                      {openComplaintsText(alerts.openComplaints)}
+                    </span>
                   </span>
-                </span>
-                <AppLink className="link xs" href="/attorney/complaints">
-                  Reported problems
-                </AppLink>
-              </li>
+                  <AppLink className="link xs" href="/attorney/complaints">
+                    Reported problems
+                  </AppLink>
+                </li>
+              )}
               {alerts.compliance === null ? (
                 <li>
                   <span className="w-fd" aria-hidden="true"></span>
