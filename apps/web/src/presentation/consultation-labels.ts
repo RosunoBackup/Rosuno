@@ -125,8 +125,7 @@ export const WINDOW_PASSED_NOTE =
   "The time for this consultation has passed. The room is no longer open.";
 export const ENDED_NOTE = "This consultation has ended.";
 export const NO_CONSULTATIONS = "You have no upcoming or current consultation.";
-export const LIST_INTRO =
-  "Your scheduled, ready and current consultations.";
+export const LIST_INTRO = "Your scheduled, ready and current consultations.";
 export const EVIDENCE_NOTE =
   "Attendance is recorded from the consultation room and does not change the consultation by itself.";
 
