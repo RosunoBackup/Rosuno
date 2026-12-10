@@ -545,9 +545,8 @@
 }
 
 .ap-panel {
-  background: #fff;
-  border: 1px solid var(--ap-line);
-  border-left: 3px solid var(--ap-accent);
+  background: linear-gradient(#fff, #fff) padding-box;
+  border: 1px solid color-mix(in srgb, var(--ap-accent) 28%, var(--ap-line));
   border-radius: 14px;
   padding: 18px 20px;
   display: grid;
