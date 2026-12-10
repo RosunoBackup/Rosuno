@@ -38,7 +38,6 @@ import {
 import { SitePage } from "../../../src/presentation/site-chrome.tsx";
 import {
   moneyText,
-  NO_PAYMENTS,
   PAYMENTS_INTRO,
   refundText,
   TIMES_NOTE,
@@ -135,7 +134,6 @@ export default async function ClientPaymentsPage({
             <h2 className="h4" id="py-empty-h">
               No payments yet
             </h2>
-            <p className="sm muted l-mt4-mw460">{NO_PAYMENTS}</p>
             <AppLink
               className="btn btn-ink btn-sm l-mt16"
               href="/find-an-attorney"
@@ -211,7 +209,9 @@ export default async function ClientPaymentsPage({
             </ul>
           </>
         )}
-        <p className="xs subtle l-mt14">{PAYMENT_STATUS_NOTE}</p>
+        {count === 0 && view.pager.page === 1 ? null : (
+          <p className="xs subtle l-mt14">{PAYMENT_STATUS_NOTE}</p>
+        )}
         {paged ? (
           <div className="row l-g8 l-mt14">
             {view.pager.page > 1 ? (

@@ -129,7 +129,6 @@ export const FIND_ATTORNEY_LABEL = "Find an attorney";
 
 export const PAYMENTS_INTRO =
   "Every payment attempt, newest first. Open one for its receipt and any refund.";
-export const NO_PAYMENTS = "You have no payments yet.";
 
 export function refundText(
   state: string,
