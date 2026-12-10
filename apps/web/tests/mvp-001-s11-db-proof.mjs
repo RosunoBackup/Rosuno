@@ -2688,6 +2688,9 @@ const EXPECTED_TRIGGERS = [
   // DEV-001 release 6 staging fixes, P2 (20261222020000): the Talk Now
   // reference row frozen at ready.
   "consultations.consultations_a_timing_create",
+  // DEV-001 modernization (20261231030000): the scheduled timing terms recorded
+  // at acceptance.
+  "consultations.consultations_a_timing_terms",
   "consultations.consultations_change_guard",
   "consultations.consultations_media_lifecycle",
   "consultations.consultations_no_truncate",
@@ -5074,7 +5077,11 @@ async function reviewChecks() {
         truncate: refused("truncate public.reviews;"),
       };
       for (const [name, code] of Object.entries(changes)) {
-        assert.equal(code, "55000", name);
+        // A truncate is refused either by the record guard (55000) or, since
+        // review_reports (20261229050000) references reviews, by the foreign
+        // key itself (0A000) before any trigger fires; both are refusals.
+        const expected = name === "truncate" ? ["55000", "0A000"] : ["55000"];
+        assert.ok(expected.includes(code), `${name}: ${code}`);
       }
       // The permitted walk passes every rule (rolled back).
       acceptedThenRolledBack(
