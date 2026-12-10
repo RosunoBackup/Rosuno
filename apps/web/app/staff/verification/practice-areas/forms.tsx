@@ -177,10 +177,7 @@ export function ReviewForm({
     action === "revoke" ||
     action === "reinstate" ||
     action === "approve";
-  const note =
-    action !== "start_review" &&
-    action !== "request_information" &&
-    !(lean && action === "approve");
+  const note = action !== "start_review" && action !== "request_information";
   const destructive =
     action === "deny" || action === "suspend" || action === "revoke";
   const fields = (
@@ -281,6 +278,7 @@ export function ReviewForm({
           onKeep={() => setOpen(false)}
           pending={pending}
           destructive={destructive}
+          affirmative={lean && action === "approve"}
         >
           {fields}
         </ConfirmDialog>

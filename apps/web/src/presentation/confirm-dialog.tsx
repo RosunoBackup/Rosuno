@@ -22,6 +22,7 @@ export function ConfirmDialog({
   onKeep,
   pending = false,
   destructive = false,
+  affirmative = false,
 }: {
   // The title's id (the dialog is labelled by it).
   readonly id: string;
@@ -33,6 +34,8 @@ export function ConfirmDialog({
   readonly onKeep: () => void;
   readonly pending?: boolean;
   readonly destructive?: boolean;
+  // A routine, reversible confirmation: the confirming button leads.
+  readonly affirmative?: boolean;
 }) {
   const keep = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
@@ -60,7 +63,7 @@ export function ConfirmDialog({
         <div className="row rz-dlg__acts">
           <button
             ref={keep}
-            className="btn btn-ink"
+            className={affirmative ? "btn btn-line" : "btn btn-ink"}
             type="button"
             disabled={pending}
             onClick={onKeep}
@@ -69,7 +72,11 @@ export function ConfirmDialog({
           </button>
           <FormSubmit
             className={
-              destructive ? "btn btn-line rz-dlg__end" : "btn btn-line"
+              destructive
+                ? "btn btn-line rz-dlg__end"
+                : affirmative
+                  ? "btn btn-ink"
+                  : "btn btn-line"
             }
             disabled={pending}
           >
