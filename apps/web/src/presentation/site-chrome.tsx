@@ -174,15 +174,15 @@ export function SiteHeader({
             controls
           ) : (
             <>
+              {/* DEV-001 hosted defects (owner direction): the signed-in
+                  header no longer offers "Your workspace"; the account menu
+                  already reaches every destination. A staff member keeps
+                  "Admin". */}
               {session === "staff" ? (
                 <AppLink className="btn btn-quiet btn-sm" href="/staff">
                   Admin
                 </AppLink>
-              ) : (
-                <AppLink className="btn btn-quiet btn-sm" href="/workspace">
-                  Your workspace
-                </AppLink>
-              )}
+              ) : null}
               {account !== null ? (
                 <span className="row l-g4 rz-hdr-acct">
                   {bell}

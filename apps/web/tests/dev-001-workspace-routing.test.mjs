@@ -1715,7 +1715,7 @@ test("DWR-14. the signed-in site header names no one role's pages, and the appli
   // attorney page.
   assert.deepEqual(
     [...authenticated.matchAll(/href="([^"]+)"/g)].map((m) => m[1]),
-    ["/staff", "/workspace", "/account"],
+    ["/staff", "/account"],
   );
   // DEV-001 release 6 (pass 17a) re-pin: the same fixed links, now the
   // interface's first-party link.
@@ -1723,7 +1723,7 @@ test("DWR-14. the signed-in site header names no one role's pages, and the appli
     authenticated
       .replace(/\s+/g, " ")
       .includes(
-        '{session === "staff" ? ( <AppLink className="btn btn-quiet btn-sm" href="/staff"> Admin </AppLink> ) : ( <AppLink className="btn btn-quiet btn-sm" href="/workspace"> Your workspace </AppLink> )}',
+        '{session === "staff" ? ( <AppLink className="btn btn-quiet btn-sm" href="/staff"> Admin </AppLink> ) : null}',
       ),
   );
   assert.match(authenticated, /<form action=\{signOut\}>/);

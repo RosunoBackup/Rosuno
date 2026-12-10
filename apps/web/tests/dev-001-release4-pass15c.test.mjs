@@ -355,7 +355,7 @@ test("15C-3. the sign-in card is role-neutral; a staff member's step-up and setu
   assert.ok(header("staff").includes('href="/staff"'));
   assert.ok(header("staff").includes(">Admin<"));
   assert.equal(header("staff").includes("Your workspace"), false);
-  assert.ok(header("authenticated").includes('href="/workspace"'));
+  assert.equal(header("authenticated").includes('href="/workspace"'), false);
   assert.equal(header("authenticated").includes('href="/staff"'), false);
 });
 

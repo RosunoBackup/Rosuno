@@ -771,7 +771,7 @@ test("17B2-10. the client workspace header (Main.dc.html, CX-01): for the admitt
     other.indexOf("<header"),
     other.indexOf("</header>"),
   );
-  assert.ok(otherHeader.includes(">Your workspace</a>"));
+  assert.doesNotMatch(otherHeader, /Your workspace/);
   assert.doesNotMatch(otherHeader, /My consultations|rz-hdr-ini/);
   // The layout: no strip; the standing read only for the admitted client.
   const layout = flat(read("app/client/layout.tsx"));
