@@ -123,7 +123,7 @@ export function PersonalStep() {
               type="text"
               inputMode="numeric"
               maxLength={2}
-              placeholder="0"
+              placeholder="For example, 8"
               value={years}
               aria-invalid={invalid}
               aria-describedby={describedBy}

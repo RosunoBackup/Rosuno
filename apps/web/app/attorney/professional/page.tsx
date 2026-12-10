@@ -1787,7 +1787,14 @@ export default async function ProfessionalSetupPage({
   const tab: StudioTab =
     STUDIO_TABS.find((value) => value === tabValue) ?? "basics";
   const testEnvironment = isPreProductionEnvironment();
-  if (view.stage === "applicant") {
+  // An applicant Rosuno sent back (an information request, or a claim flagged
+  // for correction) keeps the earlier wizard, which carries the corrections.
+  const sentBack =
+    view.informationRequests.length > 0 ||
+    [...view.licenses, ...view.insurance].some(
+      (claim) => claim.correctable === true,
+    );
+  if (view.stage === "applicant" && !sentBack) {
     // DEV-001 (the application redesign): the applicant completes the
     // application in the four-step flow; what it needs is read in parallel.
     const read = await readApplication();
