@@ -330,6 +330,14 @@ export function requestMessage(state: RequestActionState): {
         tone: "warning",
         title: "Already requested",
         body: ALREADY_REQUESTED,
+        ...(state.requestId === undefined
+          ? {}
+          : {
+              link: {
+                href: `/client/requests/${state.requestId}`,
+                label: "Open that request",
+              },
+            }),
       };
     case "slot-unavailable":
       return {

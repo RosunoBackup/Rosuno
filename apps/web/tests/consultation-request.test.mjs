@@ -1698,7 +1698,7 @@ test("S6-12. PS-A3: an optional message is read as the client typed it (CRLF as 
   );
   assert.equal(
     blank.calls.some((c) => c[0] === "review"),
-    false,
+    true, // DEV-001: the review is always read, so an existing request is reported, not retried
   );
   assert.equal(blank.calls.at(-1)[1].message, null);
   // Within the maximum: the review is read first, then (DEV-001 release 6,

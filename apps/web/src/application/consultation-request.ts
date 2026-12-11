@@ -1399,7 +1399,7 @@ export type RequestActionState =
   | { readonly status: "invalid" }
   | { readonly status: "not-found" }
   | { readonly status: "intake-not-ready" }
-  | { readonly status: "already-requested" }
+  | { readonly status: "already-requested"; readonly requestId?: string }
   | { readonly status: "slot-unavailable" }
   // DEV-001 release 6 staging fixes (P4): the Talk Now length chosen no
   // longer fits before the attorney's next commitment; nothing was sent.
@@ -1572,7 +1572,7 @@ export async function createConsultationRequest(
     if (reads === null || writes === null) {
       return STATE("unavailable");
     }
-    if (message !== null) {
+    {
       const reviewRows = rowsOf(await attempt(() => reads.review(referralId)));
       if (reviewRows === null || reviewRows.length > 1) {
         return STATE("unavailable");
@@ -1584,11 +1584,22 @@ export async function createConsultationRequest(
       if (review === null) {
         return STATE("unavailable");
       }
-      if (review.messageMaximum === null) {
-        return STATE("message-not-permitted");
+      // A request already exists for this selection (a second Send, or a
+      // retry after leaving the payment page): point to it instead of
+      // failing generically. Nothing is created twice.
+      if (review.requestId !== null) {
+        return Object.freeze({
+          status: "already-requested",
+          requestId: review.requestId,
+        });
       }
-      if (messageLength(message) > review.messageMaximum) {
-        return STATE("message-too-long");
+      if (message !== null) {
+        if (review.messageMaximum === null) {
+          return STATE("message-not-permitted");
+        }
+        if (messageLength(message) > review.messageMaximum) {
+          return STATE("message-too-long");
+        }
       }
     }
     // DEV-001 release 6 (pass 17b; decision register row 39): exactly the
@@ -1679,7 +1690,12 @@ export async function createConsultationRequest(
       case "intake_not_ready":
         return STATE("intake-not-ready");
       case "already_requested":
-        return STATE("already-requested");
+        return isUuid(answer.requestId)
+          ? Object.freeze({
+              status: "already-requested",
+              requestId: answer.requestId,
+            })
+          : STATE("already-requested");
       case "not_available":
         if (answer.problem === LENGTH_FIT_PROBLEM && path === "instant") {
           return Object.freeze({
