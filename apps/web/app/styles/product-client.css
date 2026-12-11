@@ -661,10 +661,10 @@
 }
 
 /* The attorney's side of the room: the workspace navigation steps aside and the page uses the full width. */
-.rz .ws:has(.rz-room-marker) {
+.W .w-app:has(.rz-room-marker) {
   grid-template-columns: minmax(0, 1fr);
 }
-.rz .ws:has(.rz-room-marker) .ws-side {
+.W .w-app:has(.rz-room-marker) > .w-side {
   display: none;
 }
 .rz .rz-room-marker {
