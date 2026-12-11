@@ -215,6 +215,7 @@ export default async function ClientNotificationsPage() {
   const consultations = view.entries.some(
     (entry) =>
       entry.type === "consultation_joinable" ||
+      entry.type === "consultation_ready" ||
       entry.type === "consultation_started",
   )
     ? await resolveClientConsultations(CLIENT_OUTCOME_SOURCES)

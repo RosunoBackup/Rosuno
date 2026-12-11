@@ -390,6 +390,9 @@ export function notificationLabelFor(
       ? `${attorney ?? "Your attorney"} accepted your request.`
       : "A joining window was open for this consultation.";
   }
+  if (!open && type === "consultation_ready") {
+    return "Your consultation room was ready.";
+  }
   if (!open && type === "consultation_started") {
     return "Your consultation started.";
   }
