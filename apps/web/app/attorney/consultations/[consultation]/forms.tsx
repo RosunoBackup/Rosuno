@@ -316,7 +316,20 @@ export function RoomCommandPanel({
             </MediaFrame>
           </RoomShell>
         ) : null}
-        {!inRoom && joinable ? <PreCallCheck /> : null}
+        {!inRoom && joinable ? (
+          <PreCallCheck>
+            <form action={join}>
+              <input type="hidden" name="consultation" value={consultationId} />
+              <SubmitButton variant="primary" disabled={pending}>
+                {state.status === "granted"
+                  ? REJOIN_LABEL
+                  : reference === null
+                    ? JOIN_LABEL
+                    : REFERENCE_JOIN_LABEL}
+              </SubmitButton>
+            </form>
+          </PreCallCheck>
+        ) : null}
         {!inRoom && (startable || endable || joinable) ? (
           <Cluster>
             {startable ? (
@@ -328,22 +341,6 @@ export function RoomCommandPanel({
                 />
                 <SubmitButton variant="primary" disabled={pending}>
                   {START_LABEL}
-                </SubmitButton>
-              </form>
-            ) : null}
-            {joinable ? (
-              <form action={join}>
-                <input
-                  type="hidden"
-                  name="consultation"
-                  value={consultationId}
-                />
-                <SubmitButton variant="secondary" disabled={pending}>
-                  {state.status === "granted"
-                    ? REJOIN_LABEL
-                    : reference === null
-                      ? JOIN_LABEL
-                      : REFERENCE_JOIN_LABEL}
                 </SubmitButton>
               </form>
             ) : null}

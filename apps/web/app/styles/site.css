@@ -523,3 +523,74 @@
     flex-wrap: wrap;
   }
 }
+
+/* DEV-001: the pre-call device check (design: Room.dc.html "Ready to join?"). */
+.rz-precall {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 32px;
+  align-items: start;
+}
+.rz-precall__stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rz-precall .rz-media__content {
+  position: relative;
+  display: grid;
+  place-items: center;
+  background: var(--ink);
+  border-radius: 12px;
+  overflow: hidden;
+  aspect-ratio: 16 / 10;
+}
+.rz-precall video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.rz-precall__off {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: rgba(255, 255, 255, 0.75);
+}
+.rz-precall__switches {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.rz-precall__side,
+.rz-precall__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rz-precall__bars {
+  display: flex;
+  gap: 3px;
+  margin-top: 6px;
+}
+.rz-precall__bars i {
+  flex: 1;
+  height: 6px;
+  border-radius: 2px;
+  background: var(--line-2, #ddd);
+  display: block;
+}
+.rz-precall__bars i[data-lit="1"] {
+  background: var(--ok, #1a7f4b);
+}
+.rz-precall__join .btn {
+  width: 100%;
+  height: 48px;
+}
+@media (max-width: 760px) {
+  .rz-precall {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -216,21 +216,26 @@ export function JoinPanel({
             </MediaFrame>
           </RoomShell>
         ) : null}
-        {(joinable || deviceCheck) && !inRoom ? <PreCallCheck /> : null}
-        {joinable && !inRoom ? (
-          <Cluster>
-            <form action={action} id="join">
-              <input type="hidden" name="consultation" value={consultationId} />
-              <FormSubmit
-                ref={button}
-                className="btn btn-ink"
-                data-variant="primary"
-                disabled={pending}
-              >
-                {state.status === "granted" ? REJOIN_LABEL : JOIN_LABEL}
-              </FormSubmit>
-            </form>
-          </Cluster>
+        {(joinable || deviceCheck) && !inRoom ? (
+          <PreCallCheck>
+            {joinable ? (
+              <form action={action} id="join">
+                <input
+                  type="hidden"
+                  name="consultation"
+                  value={consultationId}
+                />
+                <FormSubmit
+                  ref={button}
+                  className="btn btn-ink"
+                  data-variant="primary"
+                  disabled={pending}
+                >
+                  {state.status === "granted" ? REJOIN_LABEL : JOIN_LABEL}
+                </FormSubmit>
+              </form>
+            ) : null}
+          </PreCallCheck>
         ) : null}
       </Stack>
     </div>
