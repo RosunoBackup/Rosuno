@@ -94,20 +94,14 @@ export function railBefore(): ApplicationRail {
   return Object.freeze({
     quiet: true,
     sections: Object.freeze(
-      (
-        [
-          "personal",
-          "credentials",
-          "practice-areas",
-          "review",
-        ] as const
-      ).map((section) =>
-        Object.freeze({
-          section,
-          state: "todo" as const,
-          current: false,
-          href: null,
-        }),
+      (["personal", "credentials", "practice-areas", "review"] as const).map(
+        (section) =>
+          Object.freeze({
+            section,
+            state: "todo" as const,
+            current: false,
+            href: null,
+          }),
       ),
     ),
   });
