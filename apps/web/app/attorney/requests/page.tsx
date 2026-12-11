@@ -47,7 +47,6 @@ import {
   MORE_RESOLVED_NOTE,
   moneyText,
   NO_REQUESTS,
-  QUEUE_INTRO,
   RESOLVED_OUTCOME_LABELS,
   RESOLVED_UNAVAILABLE_NOTE,
   respondByOf,
@@ -494,7 +493,6 @@ export default async function AttorneyRequestsPage() {
             )}
           </div>
           <div className="w-rqd aw-rqnotes">
-            <Text tone="muted">{QUEUE_INTRO}</Text>
             <Text size="small" tone="muted">
               {DECIDE_BY_NOTE}
             </Text>

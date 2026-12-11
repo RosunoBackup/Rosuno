@@ -91,9 +91,6 @@ export const CONSULTATION_STATE_LABELS: Readonly<
   technical_failure: "Could not take place",
 });
 
-export const QUEUE_INTRO =
-  "Requests waiting for your decision. Each shows only the consultation asked for and its timing; nothing about the client is shown before you accept.";
-
 export const NO_REQUESTS = "No request is waiting for your decision.";
 
 export const DETAIL_NOTE =
