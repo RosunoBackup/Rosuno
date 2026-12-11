@@ -139,7 +139,7 @@ export function waitingForTitle(name: string | null): string {
   return `Waiting for ${name ?? "your attorney"} to join`;
 }
 export function talkNowWaitingSub(first: string | null): string {
-  return `${first ?? "Your attorney"} accepted. You can join as soon as they start.`;
+  return `${first ?? "Your attorney"} accepted your request and is joining now.`;
 }
 // The name to use in a sentence about the attorney ("… until Maya Chen
 // accepts"), or null. DEV-001 release 4 (pass 15c): a display name has no

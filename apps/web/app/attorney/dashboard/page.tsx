@@ -98,6 +98,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
+import { Countdown } from "../../../src/presentation/countdown.tsx";
 
 import { resolveOwnPhoto } from "../../../src/application/attorney-photo.ts";
 import {
@@ -362,11 +363,21 @@ function QueueRow({
       ? NaN
       : Date.parse(entry.decideBy) - now;
   const minutes = Math.max(Math.ceil(remaining / 60000), 0);
+  const minutesFallback = minutes < 1 ? "<1m" : `${minutes}m`;
   return (
     <div className={instant ? "w-qr u" : "w-qr"}>
       {instant && Number.isFinite(remaining) ? (
         <CountdownRing step={ringStepOf(remaining, window)}>
-          {minutes < 1 ? "<1m" : `${minutes}m`}
+          {entry.decideBy === null ? (
+            minutesFallback
+          ) : (
+            <Countdown
+              until={entry.decideBy}
+              fallback={minutesFallback}
+              ended="0:00"
+              serverNow={now ?? undefined}
+            />
+          )}
         </CountdownRing>
       ) : entry.slotStart !== null ? (
         <LocalDateBadge timestamp={entry.slotStart} />

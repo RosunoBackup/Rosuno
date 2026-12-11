@@ -615,7 +615,7 @@ function TalkAlert({
                 ? "Declined · Talk Now"
                 : ended !== null
                   ? "No longer waiting · Talk Now"
-                  : "Talk Now request"}
+                  : "Incoming · Talk Now · urgent"}
           </span>
           <b className="md ell">{title}</b>
           {entry.decideBy === null || closed ? null : (
