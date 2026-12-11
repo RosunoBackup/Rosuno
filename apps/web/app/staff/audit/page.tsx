@@ -50,7 +50,6 @@ import { LocalTime } from "../../../src/presentation/local-time.tsx";
 import {
   AUDIT_ACTOR_LABELS,
   AUDIT_FILTERS_INVALID,
-  AUDIT_INTRO,
   AUDIT_RESOURCE_TYPE_LABELS,
   auditActorLabelOf,
   auditResourceTypeLabelOf,
@@ -126,9 +125,8 @@ export default async function AuditEventsPage({
   const { values } = view;
   return (
     <StaffFrame
-      title="Staff"
-      subtitle="Activity log: the audit record and the security events, read-only."
-      lead={<p>{AUDIT_INTRO}</p>}
+      title="Activity log"
+      subtitle="Read-only, newest first. Opening this page is itself recorded."
       local
     >
       <Panel id="audit-filters-title" title="Filters">
