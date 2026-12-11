@@ -1071,27 +1071,11 @@ test("R4-AV-10. no new page or form writes an inline style or raw HTML; the mont
 // the placeholder; it shows the attorney's own response hours and booking
 // settings, each a choice among the options Rosuno's scheduling policy offers
 // (no value or default of its own), with Rosuno's value where none is offered.
-test("R4-AV-11. Response hours shows the attorney's own response hours and booking settings, read from the database with no value or default of its own; Offerings & fees never shows a client fee or total (A8)", () => {
+test("R4-AV-11. Booking rules are the page's only settings besides the hours, read from the database with no value or default of its own; Offerings & fees never shows a client fee or total (A8)", () => {
   const page = codeOf(read("app/attorney/schedule/page.tsx"));
-  const response = page.slice(
-    page.indexOf('section === "response" ? ('),
-    page.indexOf(') : section === "preview" ? ('),
-  );
-  assert.ok(response.includes("<ResponseSection page={settingsPage} />"));
-  assert.ok(
-    page.includes(
-      "? await resolveSchedulingSettings(ATTORNEY_SCHEDULE_SOURCES)",
-    ),
-  );
-  const section = page.slice(
-    page.indexOf("function ResponseSection("),
-    page.indexOf("export default async function AttorneySchedulePage("),
-  );
-  assert.ok(section.includes("<ResponseHoursForm"));
-  assert.ok(section.includes("<BookingSettingsForm"));
-  assert.doesNotMatch(section, /per scheduling policy|<NotAvailableYet/);
-  assert.doesNotMatch(section, /<select|<input/);
-  assert.doesNotMatch(section, /\b(300|600|900|1800|3600|86400)\b/);
+  assert.ok(page.includes("<BookingSettingsForm"));
+  assert.ok(page.includes("await resolveSchedulingSettings("));
+  assert.doesNotMatch(page, /<ResponseHoursForm|<select|<input/);
   for (const file of [
     "app/attorney/offers/page.tsx",
     "app/attorney/offers/forms.tsx",
@@ -1107,19 +1091,7 @@ test("R4-AV-11. Response hours shows the attorney's own response hours and booki
 // DEV-001 release 6 (pass 17b) re-pin: the profile's booking panel is the
 // reference's client state machine (BookingPanel) with the database's own
 // bookable start times; the Client preview is that same panel, inert.
-test("R4-AV-12. the Client preview is the public profile's own booking panel (Schedule) with the attorney's public offers and open times, inert (no form, no field, Continue shown but not a button); the panel itself posts the choice for clients", async () => {
-  const page = codeOf(read("app/attorney/schedule/page.tsx"));
-  assert.ok(page.includes("<BookingPanel"));
-  const chooser = page.slice(
-    page.indexOf("function ClientChooser("),
-    page.indexOf("function cellClass("),
-  );
-  assert.ok(chooser.includes('continuation={{ kind: "preview" }}'));
-  assert.ok(chooser.includes("talkNow={false}"));
-  assert.ok(chooser.includes("syncAddress={false}"));
-  assert.ok(chooser.includes("offers={offers}"));
-  assert.ok(chooser.includes("nextOpening={view.nextStart}"));
-  assert.ok(chooser.includes('tab: "scheduled",'));
+test("R4-AV-12. the booking panel (Schedule) stays inert for a preview: no form, no field, Continue shown but not a button; the panel itself posts the choice for clients", async () => {
   // Rendered: no form, no hidden field, no submit button.
   const directory = mkdtempSync(join(tmpdir(), "rosuno-r4-av-"));
   after(() => rmSync(directory, { recursive: true, force: true }));

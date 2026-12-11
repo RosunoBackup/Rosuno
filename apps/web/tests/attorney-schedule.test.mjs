@@ -831,12 +831,7 @@ test("S4-A11. the page is server-rendered per request behind the step-up gate, n
   );
   assert.deepEqual(
     [...new Set([...pageCode.matchAll(/\basked\.([a-z]+)/g)].map((m) => m[1]))],
-    ["section", "date", "month"],
-  );
-  assert.ok(
-    pageCode.includes(
-      'return value === "response" || value === "preview" ? value : "hours";',
-    ),
+    ["date", "month"],
   );
   assert.ok(
     pageCode.includes(

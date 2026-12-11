@@ -45,6 +45,7 @@ import {
   attentionRows,
   dashboardTasks,
   dashboardTiles,
+  upcomingConsultations,
   UPCOMING_HREF,
 } from "../../src/presentation/staff-dashboard-view.ts";
 import {
@@ -105,7 +106,7 @@ export default async function StaffHomePage() {
   const attention = attentionRows(dashboard, surfaces);
   const upcoming =
     schedule !== null && schedule.kind === "ready"
-      ? schedule.value.items.filter((item) => item.kind === "consultation")
+      ? upcomingConsultations(schedule.value.items, now)
       : [];
   const ribbon =
     schedule !== null && schedule.kind === "ready"

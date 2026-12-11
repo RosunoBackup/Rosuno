@@ -184,11 +184,8 @@ export const CONSULTATION_PAGES: readonly AttorneyPageLink[] = Object.freeze([
 // Hours · Response hours · Offerings & fees · Client preview, and the
 // Calendar beside them.
 export const AVAILABILITY_PAGES: readonly AttorneyPageLink[] = Object.freeze([
-  { href: "/attorney/schedule", label: "Hours" },
-  { href: "/attorney/schedule?section=response", label: "Response hours" },
-  { href: "/attorney/offers", label: "Offerings & fees" },
-  { href: "/attorney/schedule?section=preview", label: "Client preview" },
-  { href: "/attorney/schedule/week", label: "Calendar" },
+  { href: "/attorney/schedule", label: "Availability" },
+  { href: "/attorney/offers", label: "Pricing" },
 ]);
 
 // DEV-001 pass 5: and the attorney's practice areas and specializations.

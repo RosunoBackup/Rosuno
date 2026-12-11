@@ -485,26 +485,14 @@ test("P11-4. schedule (DEV-001 release 4, pass 14b): weekly hours are added from
   assert.equal(datePost.input.date, "2026-12-04");
 });
 
-test("P11-5. schedule: 'Times a client can pick' (DEV-001 release 4, pass 14b: on the Client preview) shows the open times the public profile shows (upcoming_windows of the public read, per listed jurisdiction, after the schedule), in the viewer's zone; nothing is computed from the attorney's own rules", () => {
+test("P11-5. schedule: the Response hours and Client preview sections left the page (DEV-001 continued refinement); the page keeps one read order and shows no second schedule", () => {
   const page = codeOf(read("app/attorney/schedule/page.tsx"));
   const order = [
     "await resolveAttorneySchedule(ATTORNEY_SCHEDULE_SOURCES);",
-    "await resolveOwnListings(",
   ].map((step) => page.indexOf(step));
-  assert.ok(order[0] > 0 && order[1] > order[0], String(order));
-  const times = page.slice(
-    page.indexOf("function ClientTimes("),
-    page.indexOf("function ClientChooser("),
-  );
-  assert.ok(times.includes("listing.profile.profile.windows"));
-  assert.ok(
-    times.includes('<LocalTime at={window.startsAt} style="day-time" />'),
-  );
-  assert.doesNotMatch(times, /view\.|rules|calendar/);
-  assert.ok(page.includes('<h2 className="w-h2" id="client-times-title">'));
-  assert.ok(
-    page.includes("<ClientTimes listings={listings as OwnListingsView} />"),
-  );
+  assert.ok(order[0] > 0, String(order));
+  assert.doesNotMatch(page, /ClientTimes|ClientChooser|ResponseSection/);
+  assert.doesNotMatch(page, /<ResponseHoursForm/);
 });
 
 test("P11-6. staff times in the viewer's zone (PASS3 N-S2): the lists and records whose tables or headers said '(UTC)' show each time as a LocalTime and say the viewer's zone; the audit trail, break-glass access, configuration inputs and the finance period keep their exact UTC", () => {

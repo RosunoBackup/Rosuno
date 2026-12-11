@@ -36,13 +36,9 @@ import type { Metadata } from "next";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 
-import {
-  resolveOwnListings,
-  type OwnListingsView,
-} from "../../../src/application/attorney-listing.ts";
+import {} from "../../../src/application/attorney-listing.ts";
 import {
   addDays,
-  isoWeekdayOf,
   knownTimeZones,
   localToday,
   resolveAttorneySchedule,
@@ -51,17 +47,12 @@ import {
   settingChoiceOf,
   type CalendarEntry,
   type InstantView,
-  type RuleView,
   type SchedulingSettingsPage,
 } from "../../../src/application/attorney-schedule.ts";
 import { isDate } from "../../../src/application/professional-records.ts";
-import {
-  zonedClockText,
-  zonedDateOf,
-  zonedWallOf,
-} from "../../../src/application/zone-clock.ts";
-import { DISCOVERY_SOURCES } from "../../../src/infrastructure/discovery/discovery-adapter.ts";
-import { ATTORNEY_PROFESSIONAL_SOURCES } from "../../../src/infrastructure/professional/attorney-professional-adapter.ts";
+import { zonedClockText } from "../../../src/application/zone-clock.ts";
+import {} from "../../../src/infrastructure/discovery/discovery-adapter.ts";
+import {} from "../../../src/infrastructure/professional/attorney-professional-adapter.ts";
 import { ATTORNEY_SCHEDULE_SOURCES } from "../../../src/infrastructure/scheduling/attorney-schedule-adapter.ts";
 import {
   AttorneyGate,
@@ -71,48 +62,31 @@ import {
   Pill,
 } from "../../../src/presentation/attorney-workspace.tsx";
 import {
-  dayPlanOf,
-  dayShortOf,
-  dayTitleOf,
   isMonth,
   monthGridOf,
   monthOf,
-  monthTitleOf,
   shiftMonth,
-  spansText,
-  totalMinutesOf,
-  unionOf,
-  type DayPlan,
 } from "../../../src/presentation/availability-plan.ts";
 import {
   Alert,
-  AppLink,
   ButtonLink,
   Cluster,
+  Disclosure,
   Text,
 } from "../../../src/presentation/design-system.tsx";
-import { LocalTime } from "../../../src/presentation/local-time.tsx";
-import {
-  panelLengthsOf,
-  panelTypesOf,
-} from "../../../src/presentation/booking-options.ts";
-import { BookingPanel } from "../../../src/presentation/booking-panel.tsx";
-import {
-  clockLabelOf,
-  talkNowPausedText,
-  WEEKDAY_LABELS,
-} from "../../../src/presentation/schedule-labels.ts";
+import {} from "../../../src/presentation/local-time.tsx";
+import {} from "../../../src/presentation/booking-panel.tsx";
+import { talkNowPausedText } from "../../../src/presentation/schedule-labels.ts";
 import { TalkNowDesktopAlerts } from "../../../src/presentation/talk-now-alerts.ts";
 import { requireSteppedUp } from "../../account/gate.ts";
 import {
   BookingSettingsForm,
-  ResponseHoursForm,
   ZoneClock,
   ZonePicker,
   ZoneProvider,
 } from "./forms.tsx";
 import { HoursSection } from "./hours.tsx";
-import { StrokeIcon } from "../../../src/presentation/stroke-icon.tsx";
+import {} from "../../../src/presentation/stroke-icon.tsx";
 
 export const metadata: Metadata = {
   title: "Availability & pricing",
@@ -134,24 +108,12 @@ function GateFrame({
 }
 
 // The page's own query values, each read strictly.
-type Section = "hours" | "response" | "preview";
-
-function sectionOf(value: unknown): Section {
-  return value === "response" || value === "preview" ? value : "hours";
-}
-
 function oneValue(value: string | string[] | undefined): string | null {
   return typeof value === "string" ? value : null;
 }
 
 // How far ahead the month calendar goes (months after the current one).
 const MONTHS_AHEAD = 12;
-
-const SECTION_HREF: Readonly<Record<Section, string>> = Object.freeze({
-  hours: "/attorney/schedule",
-  response: "/attorney/schedule?section=response",
-  preview: "/attorney/schedule?section=preview",
-});
 
 // ---------------------------------------------------------------------------
 // Talk Now (the sidebar's switch; this card holds its settings)
@@ -233,170 +195,23 @@ function TalkNowCard({
   );
 }
 
-// DEV-001 pass 11 (A-AVL-2): the open times the public profile shows, per
-// jurisdiction where it is listed.
-function ClientTimes({ listings }: { readonly listings: OwnListingsView }) {
-  if (listings.status !== "ready") {
-    return <Text tone="muted">This could not be checked right now.</Text>;
-  }
-  const listed = listings.listings.flatMap((listing) =>
-    listing.profile !== null && listing.profile.status === "ready"
-      ? [{ listing, windows: listing.profile.profile.windows }]
-      : [],
-  );
-  if (listed.length === 0) {
-    return (
-      <Text tone="muted">
-        Your public profile is not listed yet, so clients can&rsquo;t pick a
-        time.
-      </Text>
-    );
-  }
-  return (
-    <>
-      {listed.map(({ listing, windows }) => (
-        <div key={listing.jurisdictionId}>
-          {listed.length > 1 ? (
-            <p className="lbl aw-perf-ledger">{listing.jurisdiction}</p>
-          ) : null}
-          <div className="w-cvl">
-            {windows.length === 0 ? (
-              <div className="w-cvr none">
-                <span className="sm b">No open times</span>
-                {/* DEV-001 release 6 staging fixes (CORRECTIONS-SPEC item
-                    13): the booking horizon, configured per jurisdiction. */}
-                <span className="sm">Within the booking period</span>
-              </div>
-            ) : (
-              windows.map((window) => (
-                <div className="w-cvr" key={window.startsAt}>
-                  <span className="sm b">
-                    <LocalTime at={window.startsAt} style="day-time" />
-                  </span>
-                  <span className="sm">
-                    {"until "}
-                    <LocalTime at={window.endsAt} style="time" />
-                  </span>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      ))}
-    </>
-  );
-}
-
-// The Client preview: the public profile's own booking panel (Schedule), as
-// a client in the first listed jurisdiction sees it, inert.
-function ClientChooser({ listings }: { readonly listings: OwnListingsView }) {
-  const listed =
-    listings.status === "ready"
-      ? listings.listings.flatMap((listing) =>
-          listing.profile !== null && listing.profile.status === "ready"
-            ? [{ listing, view: listing.profile }]
-            : [],
-        )
-      : [];
-  const shown = listed[0];
-  if (shown === undefined) {
-    return (
-      <div className="w-box w-card2">
-        <p className="sm b">Clients can’t see your booking panel yet</p>
-        <p className="xs muted">
-          {listings.status === "ready"
-            ? "Your public profile isn’t listed in any jurisdiction yet. Once it is, this shows exactly what clients can choose."
-            : "This could not be checked right now."}
-        </p>
-      </div>
-    );
-  }
-  const { listing, view } = shown;
-  // DEV-001 pass 15c: the attorney's display name as recorded, never its
-  // first word. DEV-001 release 6 (pass 17b): the public booking panel
-  // itself (BookingPanel), inert, with the real open times clients see.
-  const name = view.profile.displayName;
-  const offers = view.offers;
-  return (
-    <div className="rz w-box aw-chooser">
-      <aside
-        className="pm2-r aw-chooser-panel"
-        aria-label="Your booking panel, as clients see it"
-      >
-        <BookingPanel
-          name={name}
-          attorneyId={view.profile.attorneyId}
-          jurisdictionId={listing.jurisdictionId}
-          offers={offers}
-          lengths={panelLengthsOf(view.options?.durations ?? null, offers)}
-          types={panelTypesOf(view.options?.modalities ?? null, offers)}
-          talkNow={false}
-          schedule={view.nextStart !== null && offers.length > 0}
-          nextOpening={view.nextStart}
-          initial={{
-            tab: "scheduled",
-            length: null,
-            type: null,
-            date: null,
-            slot: null,
-          }}
-          continuation={{ kind: "preview" }}
-          syncAddress={false}
-          footerNote={
-            <p className="xs subtle rz-bp-preview">
-              {`As clients in ${listing.jurisdiction} see it · preview only`}
-            </p>
-          }
-        />
-      </aside>
-      {listed.length > 1 ? (
-        <p className="xs subtle aw-chooser-more">
-          {`Also listed in ${listed
-            .slice(1)
-            .map((entry) => entry.listing.jurisdiction)
-            .join(", ")}.`}
-        </p>
-      ) : null}
-    </div>
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Hours: the month calendar, weekly hours and the dates list
 // ---------------------------------------------------------------------------
 
-// DEV-001 release 6 staging fixes (P4; Attorney.dc.html Response hours): the
-// attorney's own response hours (with their confirmed state) and booking
-// settings, each a choice among the options Rosuno's scheduling policy offers
-// in every place the attorney is licensed; without options, Rosuno's value is
-// shown as it applies.
-function ResponseSection({
+// Booking rules: preparation, recovery and minimum notice, each a choice
+// among the options Rosuno's scheduling policy offers where the attorney is
+// licensed (Rosuno's own value applies until one is chosen). Response
+// deadlines are managed by Rosuno's timing policy: attorneys keep no second
+// schedule for them.
+function BookingRules({
   page,
 }: {
   readonly page: SchedulingSettingsPage | null;
 }) {
   if (page === null || page.status !== "ready") {
-    return (
-      <div className="w-wrap-s aw-rsp">
-        <section className="w-box w-card2" aria-labelledby="h-rsp">
-          <div className="w-ch">
-            <h2 className="w-h2" id="h-rsp">
-              Response hours
-            </h2>
-          </div>
-          <Alert tone="error" title="Couldn’t be read" role="alert">
-            Your response hours and booking settings couldn&rsquo;t be read
-            right now. Please try again later.
-          </Alert>
-        </section>
-      </div>
-    );
+    return null;
   }
-  const applying = page.jurisdictions.filter((j) => j.selected && j.hoursApply);
-  const suggestion =
-    applying.find((j) => j.suggestedHours !== null)?.suggestedHours ?? null;
-  const confirmed = page.settings.confirmedAt !== null;
-  const receiving = applying.some((j) => j.receiving === true);
   const horizons = [
     ...new Set(
       page.jurisdictions
@@ -405,53 +220,8 @@ function ResponseSection({
     ),
   ];
   return (
-    <div className="w-wrap-s aw-rsp">
-      <section className="w-box w-card2" aria-labelledby="h-rsp">
-        <div className="w-ch">
-          <h2 className="w-h2" id="h-rsp">
-            Response hours
-          </h2>
-        </div>
-        <p className="xs muted">
-          When you&rsquo;ll answer scheduled requests. Clients can only request
-          times you can answer in time.
-        </p>
-        {applying.length === 0 ? (
-          <p className="xs muted" role="status">
-            Rosuno gives you a fixed time to answer each scheduled request where
-            you&rsquo;re licensed, so your response hours don&rsquo;t limit
-            which times clients can request yet.
-          </p>
-        ) : confirmed && receiving ? (
-          <p className="sm b aw-rsp-state" role="status">
-            Confirmed · you&rsquo;re receiving scheduled requests
-          </p>
-        ) : (
-          <Alert tone="warning" title="Review and confirm" role="status">
-            {confirmed
-              ? "With no response hours, you won’t receive scheduled requests. Talk Now isn’t affected."
-              : "Confirm your response hours to start receiving scheduled requests."}
-          </Alert>
-        )}
-        {!confirmed && suggestion !== null ? (
-          <p className="xs muted">
-            We’ve suggested these hours. Change them to fit your week.
-          </p>
-        ) : null}
-        <ResponseHoursForm
-          initial={confirmed ? page.settings.responseHours : suggestion}
-          confirmed={confirmed}
-        />
-        {page.settings.zone === null ? null : (
-          <p className="xs subtle">
-            {`In your time zone (${page.settings.zone.replaceAll("_", " ")}).`}
-          </p>
-        )}
-      </section>
-      <section
-        className="w-box w-card2 aw-rsp-set"
-        aria-label="Booking settings"
-      >
+    <section className="w-box w-card2 aw-rsp-set" aria-label="Booking rules">
+      <Disclosure summary="Booking rules">
         <BookingSettingsForm
           choices={{
             preparation: settingChoiceOf(page, "preparation"),
@@ -462,8 +232,8 @@ function ResponseSection({
             .map((days) => `${days} ${days === 1 ? "day" : "days"}`)
             .join(" or ")}
         />
-      </section>
-    </div>
+      </Disclosure>
+    </section>
   );
 }
 
@@ -531,7 +301,6 @@ export default async function AttorneySchedulePage({
       </GateFrame>
     );
   }
-  const section = sectionOf(oneValue(asked.section));
   // DEV-001 release 6 staging fixes (F6): the page edits hours in the zone
   // they are kept in (the latest rule's own zone); without hours, in the
   // attorney's preferred time zone (else the browser's, chosen in the page).
@@ -556,32 +325,10 @@ export default async function AttorneySchedulePage({
       : month === thisMonth
         ? today
         : `${month}-01`;
-  // DEV-001 pass 11 (A-AVL-2): what the public profile offers clients, read
-  // after the schedule (each deciding access again); the Client preview only.
-  // DEV-001 release 6 staging fixes (P4): the attorney's own response hours
-  // and booking settings, read for their section only.
-  // The hours section also reads them, only to say plainly whether the
-  // attorney is receiving scheduled requests yet.
-  const settingsPage =
-    section === "response" || section === "hours"
-      ? await resolveSchedulingSettings(ATTORNEY_SCHEDULE_SOURCES)
-      : null;
-  const notReceiving =
-    section === "hours" &&
-    view.stage === "approved" &&
-    settingsPage !== null &&
-    settingsPage.status === "ready" &&
-    !settingsPage.jurisdictions.some(
-      (j) => j.selected && j.receiving === true,
-    ) &&
-    settingsPage.jurisdictions.some((j) => j.selected && j.hoursApply);
-  const listings =
-    section === "preview"
-      ? await resolveOwnListings(
-          ATTORNEY_PROFESSIONAL_SOURCES,
-          DISCOVERY_SOURCES,
-        )
-      : null;
+  // Booking rules (preparation, recovery, notice), beside the hours.
+  const settingsPage = await resolveSchedulingSettings(
+    ATTORNEY_SCHEDULE_SOURCES,
+  );
   // The month shown, from the attorney's own calendar read (never further
   // back than the database answers).
   const grid = monthGridOf(month);
@@ -594,13 +341,11 @@ export default async function AttorneySchedulePage({
         86400000,
     ) + 1;
   const monthEntries: readonly CalendarEntry[] | null =
-    section === "hours"
-      ? await resolveScheduleCalendar(
-          ATTORNEY_SCHEDULE_SOURCES,
-          readFrom,
-          readDays,
-        )
-      : null;
+    await resolveScheduleCalendar(
+      ATTORNEY_SCHEDULE_SOURCES,
+      readFrom,
+      readDays,
+    );
   return (
     <ZoneProvider kept={kept} preferred={view.preferredZone} zones={zones}>
       <AttorneyWorkspace
@@ -614,64 +359,32 @@ export default async function AttorneySchedulePage({
         pages={{
           label: "Availability sections",
           links: AVAILABILITY_PAGES,
-          current: SECTION_HREF[section],
-          aside: section === "hours" ? <ZonePicker /> : undefined,
+          current: "/attorney/schedule",
+          aside: <ZonePicker />,
         }}
         // DEV-001 pass 16b: before approval, the applicant's own navigation
         // (hours are prepared from the applicant workspace's Overview).
         applicant={view.stage === "approved" ? null : "/attorney/dashboard"}
       >
-        {notReceiving ? (
-          <Alert tone="warning" title="Clients can’t book scheduled times yet">
-            Your hours take effect once you confirm when you’ll respond.{" "}
-            <AppLink href="/attorney/schedule?section=response">
-              Confirm your response hours
-            </AppLink>
-          </Alert>
-        ) : null}
-        {section === "response" ? (
-          <ResponseSection page={settingsPage} />
-        ) : section === "preview" ? (
-          <div className="w-pvw aw-pvw">
-            <ClientChooser listings={listings as OwnListingsView} />
-            <section
-              className="w-box w-card2"
-              aria-labelledby="client-times-title"
-            >
-              <div className="w-ch">
-                <h2 className="w-h2" id="client-times-title">
-                  Times a client can pick
-                </h2>
-              </div>
-              <p className="xs muted">
-                Open hours minus time off, consultations and held requests: the
-                first open times your public profile shows within the booking
-                period (how far ahead clients can book), in your browser&rsquo;s
-                time zone.
-              </p>
-              <ClientTimes listings={listings as OwnListingsView} />
-            </section>
-          </div>
-        ) : (
-          <HoursSection
-            rules={view.rules}
-            blackouts={view.blackouts}
-            entries={monthEntries}
-            grid={grid}
-            zone={zone}
-            month={month}
-            thisMonth={thisMonth}
-            lastMonth={lastMonth}
-            today={today}
-            selected={selected}
-          >
-            <TalkNowCard
-              instant={view.instant}
-              approved={view.stage === "approved"}
-              zone={view.displayZone}
-            />
-          </HoursSection>
-        )}
+        <HoursSection
+          rules={view.rules}
+          blackouts={view.blackouts}
+          entries={monthEntries}
+          grid={grid}
+          zone={zone}
+          month={month}
+          thisMonth={thisMonth}
+          lastMonth={lastMonth}
+          today={today}
+          selected={selected}
+        >
+          <TalkNowCard
+            instant={view.instant}
+            approved={view.stage === "approved"}
+            zone={view.displayZone}
+          />
+        </HoursSection>
+        <BookingRules page={settingsPage} />
       </AttorneyWorkspace>
     </ZoneProvider>
   );
