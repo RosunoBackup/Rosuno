@@ -2071,11 +2071,15 @@ export async function resolveSelection(
     if (reads === null) {
       return UNAVAILABLE_VIEW;
     }
-    const rows = rowsOf(
-      await attempt(() =>
+    // The profile and the client's workspace do not depend on each other:
+    // they are read together (one round trip's wait, not two).
+    const [profileAnswer, workspace] = await Promise.all([
+      attempt(() =>
         reads.profile(selection.attorneyId, selection.jurisdictionId),
       ),
-    );
+      resolveClientWorkspace(sources.clientIntake, "1"),
+    ]);
+    const rows = rowsOf(profileAnswer);
     if (rows === null || rows.length > 1) {
       return UNAVAILABLE_VIEW;
     }
@@ -2086,7 +2090,6 @@ export async function resolveSelection(
     if (profile === null || profile.attorneyId !== selection.attorneyId) {
       return Object.freeze({ status: "not-available" });
     }
-    const workspace = await resolveClientWorkspace(sources.clientIntake, "1");
     if (workspace.status !== "ready") {
       return refusalView(workspace, selection, choice);
     }
