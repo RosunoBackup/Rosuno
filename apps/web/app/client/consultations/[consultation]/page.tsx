@@ -1174,19 +1174,7 @@ export default async function ClientConsultationPage({
             </span>
           </summary>
           <dl className="cux-more l-mt10">
-            {attorneyName === null ? null : (
-              <Fact term="Attorney">{attorneyName}</Fact>
-            )}
-            {practiceArea === null ? null : (
-              <Fact term="Practice area">{practiceArea}</Fact>
-            )}
             <Fact term="How soon">{PATH_LABELS[record.path]}</Fact>
-            {record.bookingStart === null ||
-            record.bookingEnd === null ? null : (
-              <Fact term="Time">
-                <LocalTime at={record.bookingStart} style="datetime" />
-              </Fact>
-            )}
             {timeChange === null ||
             timeChange.moved_from_start === null ? null : (
               <Fact term={RESCHEDULED_FROM}>
@@ -1242,25 +1230,31 @@ export default async function ClientConsultationPage({
               />
             </div>
           )}
-          <h3 className="cx-dl l-mt16">Attendance recorded</h3>
-          <dl className="cux-more l-mt10">
-            <Fact term="You joined">
-              {record.clientJoinedAt === null ? (
-                "Not yet"
-              ) : (
-                <LocalTime at={record.clientJoinedAt} style="day-time" />
-              )}
-            </Fact>
-            <Fact term="The attorney joined">
-              {record.attorneyJoinedAt === null ? (
-                "Not yet"
-              ) : (
-                <LocalTime at={record.attorneyJoinedAt} style="day-time" />
-              )}
-            </Fact>
-            <Fact term="Reconnections">{String(record.reconnections)}</Fact>
-          </dl>
-          <p className="xs subtle l-mt10">{EVIDENCE_NOTE}</p>
+          {record.clientJoinedAt === null &&
+          record.attorneyJoinedAt === null &&
+          record.reconnections === 0 ? null : (
+            <>
+              <h3 className="cx-dl l-mt16">Attendance recorded</h3>
+              <dl className="cux-more l-mt10">
+                <Fact term="You joined">
+                  {record.clientJoinedAt === null ? (
+                    "Not yet"
+                  ) : (
+                    <LocalTime at={record.clientJoinedAt} style="day-time" />
+                  )}
+                </Fact>
+                <Fact term="The attorney joined">
+                  {record.attorneyJoinedAt === null ? (
+                    "Not yet"
+                  ) : (
+                    <LocalTime at={record.attorneyJoinedAt} style="day-time" />
+                  )}
+                </Fact>
+                <Fact term="Reconnections">{String(record.reconnections)}</Fact>
+              </dl>
+              <p className="xs subtle l-mt10">{EVIDENCE_NOTE}</p>
+            </>
+          )}
           <h3 className="cx-dl l-mt16">Payment</h3>
           {latestPayment === null ? (
             <p className="sm muted l-mt10">
