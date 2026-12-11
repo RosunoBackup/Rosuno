@@ -774,6 +774,14 @@ export default async function AttorneyConsultationPage({
       title="Consultation"
       width="medium"
     >
+      {!ended && (record.state === "ready" || record.state === "live") ? (
+        // DEV-001 (owner exact-fidelity directive; Room.dc.html): the room is
+        // its own full-width page while the consultation is ready or live;
+        // the workspace navigation steps aside (product.css `.rz-room-page`).
+        <div className="rz-room-page rz-room-marker">
+          <p className="pill rz-room-private">Private · not recorded</p>
+        </div>
+      ) : null}
       {BACK}
       {/* Quick while an accepted Talk Now room is still being confirmed. */}
       <LiveRefresh

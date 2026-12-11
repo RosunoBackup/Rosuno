@@ -659,3 +659,16 @@
 .rz .rz-room-private {
   flex: none;
 }
+
+/* The attorney's side of the room: the workspace navigation steps aside and the page uses the full width. */
+.rz .ws:has(.rz-room-marker) {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rz .ws:has(.rz-room-marker) .ws-side {
+  display: none;
+}
+.rz .rz-room-marker {
+  padding: 0;
+  margin: 0 0 12px;
+  text-align: right;
+}
