@@ -231,6 +231,10 @@ export type IntakeDocumentsView =
 export async function resolveIntakeDocuments(
   sources: ClientMaterialSources,
   intakeId: unknown,
+  // DEV-001 (booking Review): the booking submits the legal matter before its
+  // Review, so on the Review a submitted matter is still open for materials
+  // (the database refuses once any Request exists for it).
+  reviewWindow = false,
 ): Promise<IntakeDocumentsView> {
   try {
     const verified = await verifiedClientIntakeOf(sources, intakeId);
@@ -256,8 +260,12 @@ export async function resolveIntakeDocuments(
       documents: Object.freeze(documents),
       limits,
       open:
-        verified.state === "draft" && documents.length < limits.maxDocuments,
-      editable: verified.state === "draft",
+        (verified.state === "draft" ||
+          (reviewWindow && verified.state === "submitted")) &&
+        documents.length < limits.maxDocuments,
+      editable:
+        verified.state === "draft" ||
+        (reviewWindow && verified.state === "submitted"),
     });
   } catch {
     return UNAVAILABLE;
@@ -313,7 +321,9 @@ export async function uploadIntakeDocument(
     if (!("client" in verified)) {
       return verified.status === "not-found" ? fixed("not-found") : verified;
     }
-    if (verified.state !== "draft") {
+    // The database decides (a submitted matter accepts materials only while
+    // no Request exists for it, the booking Review window).
+    if (verified.state !== "draft" && verified.state !== "submitted") {
       return fixed("not-editable");
     }
     if (field.kind === "none") {
@@ -420,7 +430,9 @@ export async function removeIntakeDocument(
     if (!("client" in verified)) {
       return verified.status === "not-found" ? fixed("not-found") : verified;
     }
-    if (verified.state !== "draft") {
+    // The database decides (a submitted matter accepts materials only while
+    // no Request exists for it, the booking Review window).
+    if (verified.state !== "draft" && verified.state !== "submitted") {
       return fixed("not-editable");
     }
     const port = await portFrom(sources.port);

@@ -358,7 +358,10 @@ function voiceMemoHarness(overrides = {}) {
       {
         id: SUBMITTED,
         client_id: CLIENT,
-        state: "submitted",
+        // A matter that is no longer open for materials. (A submitted matter
+        // is passed to the database, which accepts materials until a Request
+        // exists: the booking Review window.)
+        state: "active",
         created_at: T,
         closed_at: null,
       },

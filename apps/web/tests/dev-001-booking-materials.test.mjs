@@ -237,7 +237,7 @@ test("BM-2. an upload is recognized from its bytes, only for a draft Intake, and
     ).status,
     "too-large",
   );
-  const sent = clientSources({ state: "submitted" });
+  const sent = clientSources({ state: "active" });
   assert.equal(
     (
       await uploadIntakeDocument(
@@ -598,7 +598,7 @@ test("BM-7. a client removes a document only while the matter is a draft, with e
     "not-found",
   );
   assert.equal(unconfirmed.log.length, 0);
-  const sent = clientSources({ state: "submitted" });
+  const sent = clientSources({ state: "active" });
   assert.equal(
     (
       await removeIntakeDocument(

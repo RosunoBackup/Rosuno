@@ -131,6 +131,8 @@ function readMemoResource(row: unknown): string | null {
 export async function resolveVoiceMemo(
   sources: VoiceMemoSources,
   intakeId: unknown,
+  // DEV-001 (booking Review): see resolveIntakeDocuments.
+  reviewWindow = false,
 ): Promise<VoiceMemoView> {
   try {
     const verified = await verifiedClientIntakeOf(sources, intakeId);
@@ -171,7 +173,8 @@ export async function resolveVoiceMemo(
     }
     const maxSeconds = limitOf(sources);
     const recording: VoiceMemoRecording =
-      verified.state !== "draft"
+      verified.state !== "draft" &&
+      !(reviewWindow && verified.state === "submitted")
         ? { kind: "not-editable" }
         : memo !== null
           ? { kind: "recorded" }
@@ -260,7 +263,9 @@ export async function uploadVoiceMemo(
     if (!("client" in verified)) {
       return verified.status === "not-found" ? STATES.notFound : verified;
     }
-    if (verified.state !== "draft") {
+    // The database decides (a submitted matter accepts a memo only while no
+    // Request exists for it, the booking Review window).
+    if (verified.state !== "draft" && verified.state !== "submitted") {
       return STATES.notEditable;
     }
     const maxSeconds = limitOf(sources);

@@ -4992,6 +4992,32 @@
       "depends_on": [
         "20261231110000_dev_001_directory_scheduled_probe_on_demand"
       ]
+    },
+    {
+      "migration_id": "20261231130000_dev_001_booking_review_materials",
+      "migration_kind": "product",
+      "sequence": 184,
+      "artifact_path": "supabase/migrations/20261231130000_dev_001_booking_review_materials.sql",
+      "authority_refs": [
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED",
+        "MVP-BUILD-SPECIFICATION-V1.0-LOCKED",
+        "TECHNICAL-ARCHITECTURE-V0.2-LOCKED",
+        "PHYSICAL-SUPABASE-POSTGRES-V1.0-LOCKED",
+        "DOMAIN-MODEL-V1.4-LOCKED",
+        "RELATIONAL-OBJECT-SPEC-V1.0-LOCKED",
+        "MASTER-BLUEPRINT-V1-LOCKED"
+      ],
+      "work_item_refs": ["WI-P2-DEV-001-ENGINEERING-PROGRAM"],
+      "decision_refs": ["DEC-20261125-DEV-001-ENGINEERING-PROGRAM"],
+      "release_refs": [],
+      "reviewed": false,
+      "reviewed_by": "pending designated human PR review",
+      "reviewed_at": null,
+      "applied_environment": "none",
+      "non_production_validation": true,
+      "drift_check": "clean",
+      "rollback_plan": "Forward-only: a separately authorized corrective migration may restore the earlier bodies of intake_document_begin, intake_document_remove, resource_begin_voice_memo and resource_finalize_upload (20261229040000, 20261231010000), which accept materials only on a draft matter; no stored material, limit, ownership, disclosure or audit rule is changed by this one.",
+      "depends_on": ["20261231120000_dev_001_presence_reconnect_grace"]
     }
   ]
 }

@@ -487,7 +487,7 @@ async function RequestDocumentsSection({
   const documents =
     intakeId === null
       ? null
-      : await resolveIntakeDocuments(CLIENT_MATERIAL_SOURCES, intakeId);
+      : await resolveIntakeDocuments(CLIENT_MATERIAL_SOURCES, intakeId, true);
   return (
     <div className="rz-rq-memo">
       <div className="row between">
@@ -533,7 +533,7 @@ async function RequestVoiceMemo({
   const memo =
     intakeId === null
       ? null
-      : await resolveVoiceMemo(VOICE_MEMO_SOURCES, intakeId);
+      : await resolveVoiceMemo(VOICE_MEMO_SOURCES, intakeId, true);
   return (
     <div className="rz-rq-memo">
       <div className="row between">

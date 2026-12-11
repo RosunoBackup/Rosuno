@@ -15,7 +15,10 @@ test("VM-1. the review records, plays and refreshes the memo of the chosen legal
     page,
     /<RequestVoiceMemo\s+intakeId=\{matter === null \? null : matter\.intakeId\}/,
   );
-  assert.match(page, /resolveVoiceMemo\(VOICE_MEMO_SOURCES, intakeId\)/);
+  assert.match(
+    page,
+    /resolveVoiceMemo\(\s*VOICE_MEMO_SOURCES,\s*intakeId,\s*true\s*\)/,
+  );
   assert.match(page, /surface="request"/);
   assert.doesNotMatch(page, /where you\s+can record one/);
   const recorder = read("app/client/intakes/[intake]/forms.tsx");
