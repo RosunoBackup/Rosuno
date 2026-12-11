@@ -246,7 +246,7 @@ test("7. the attorney's following pages refresh when the incoming Requests or th
   );
   assert.match(
     read("app/client/consultations/[consultation]/page.tsx"),
-    /<LiveRefresh seconds=\{10\} active=\{!ended\} \/>/,
+    /<LiveRefresh\s+seconds=\{record\.state === "ready" && !view\.joinable \? 5 : 10\}\s+active=\{!ended\}\s+\/>/,
   );
   assert.match(read("app/client/page.tsx"), /<LiveRefresh seconds=\{30\} \/>/);
   // The poll carries the stamp.
