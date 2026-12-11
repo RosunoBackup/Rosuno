@@ -81,7 +81,6 @@ import {
   resolveApplicationHistory,
   resolveListingReadiness,
   resolveProfessionalSetup,
-  type ClaimVerification,
 } from "../../../src/application/attorney-professional.ts";
 import {
   hasWeeklyHours,
@@ -90,7 +89,6 @@ import {
 import { resolveAttorneyOffers } from "../../../src/application/consultation-offers.ts";
 import { informationItemsOf } from "../../../src/application/information-request-items.ts";
 import { resolveMarketplaceActivation } from "../../../src/application/marketplace-activation.ts";
-import type { ReadinessRecord } from "../../../src/application/listing-readiness.ts";
 import { resolvePracticeAreaOverview } from "../../../src/application/practice-areas.ts";
 import {
   ATTORNEY_STANDING_LABELS,
@@ -107,11 +105,7 @@ import { ACTIVATION_SOURCES } from "../../../src/infrastructure/professional/mar
 import { ATTORNEY_SCHEDULE_SOURCES } from "../../../src/infrastructure/scheduling/attorney-schedule-adapter.ts";
 import { checklistFromReads } from "../../../src/presentation/activation-facts.ts";
 import { GettingStarted } from "../../../src/presentation/getting-started.tsx";
-import {
-  ApplicantFrame,
-  RecordRow,
-  StatusPill,
-} from "../../../src/presentation/applicant-frame.tsx";
+import { ApplicantFrame } from "../../../src/presentation/applicant-frame.tsx";
 import { AttorneyGate } from "../../../src/presentation/attorney-workspace.tsx";
 import {
   Alert,
@@ -119,7 +113,6 @@ import {
   ButtonLink,
   Cluster,
   Text,
-  type Tone,
 } from "../../../src/presentation/design-system.tsx";
 import { LocalTime } from "../../../src/presentation/local-time.tsx";
 import {
@@ -132,78 +125,6 @@ import { GoLiveForm, PauseListingForm } from "../activation-form.tsx";
 export type Stage =
   "in-progress" | "more-information" | "under-review" | "approved";
 
-type LifeState = "done" | "cur" | "warn" | "next";
-
-// The design's six steps for each stage the hub admits: the application,
-// its review and outcome, then verification, setup and readiness, which
-// approval never completes on its own.
-function stepsOf(
-  stage: Stage,
-  setupDone: boolean,
-  // DEV-001 release 6 (pass 18a): the attorney is live (decision register
-  // row 38: going live is the attorney's own step).
-  live = false,
-): readonly {
-  readonly title: string;
-  readonly detail: string;
-  readonly state: LifeState;
-}[] {
-  const prepared = stage === "under-review" || stage === "approved";
-  return [
-    {
-      title: "Application started",
-      detail: "Your attorney profile is on record",
-      state: "done",
-    },
-    stage === "more-information"
-      ? {
-          title: "Information required",
-          detail: "Waiting on you",
-          state: "warn",
-        }
-      : {
-          title: prepared ? "Submitted" : "Add and submit",
-          detail: prepared
-            ? "Your details are with Rosuno"
-            : "The five sections of your application",
-          state: prepared ? "done" : "cur",
-        },
-    {
-      title: "Under review",
-      detail: "Rosuno reviews your application",
-      state:
-        stage === "under-review"
-          ? "cur"
-          : stage === "approved"
-            ? "done"
-            : "next",
-    },
-    {
-      title: "Outcome",
-      detail: stage === "approved" ? "Approved" : "After review",
-      state: stage === "approved" ? "done" : "next",
-    },
-    {
-      title: "Preparation",
-      detail: "Your profile, fees, hours and sign-in",
-      state:
-        stage === "approved" ? (setupDone ? "done" : "cur") : ("next" as const),
-    },
-    {
-      title: "Go live",
-      detail: live ? "You're live" : "You go live yourself, once ready",
-      state: live ? "done" : setupDone && stage === "approved" ? "cur" : "next",
-    },
-  ];
-}
-
-const MARKS: Readonly<Record<LifeState, string | null>> = Object.freeze({
-  done: "✓",
-  cur: null,
-  warn: "!",
-  next: null,
-});
-
 const SUBTITLES: Readonly<Record<Stage, string>> = Object.freeze({
   "in-progress": "Finish your application to send it to Rosuno.",
   "more-information":
@@ -213,9 +134,6 @@ const SUBTITLES: Readonly<Record<Stage, string>> = Object.freeze({
   approved:
     "You’re approved. Finish setting up, then go live when you’re ready.",
 });
-
-const SEPARATE_TRACKS =
-  "Application, verification, eligibility, setup and Talk Now readiness are tracked separately — approval of the application alone doesn’t make you visible to clients. Timelines aren’t promised.";
 
 export function Gate({
   title,
@@ -239,79 +157,9 @@ export function ReturnHome() {
   );
 }
 
-// One of the design's status cards.
-function Track({
-  index,
-  name,
-  title,
-  pill,
-  wide = false,
-  note,
-  children,
-}: {
-  readonly index: number;
-  readonly name: string;
-  readonly title: string;
-  readonly pill: ReactNode;
-  readonly wide?: boolean;
-  readonly note: ReactNode;
-  readonly children: ReactNode;
-}) {
-  const id = `status-track-${index}`;
-  return (
-    <section
-      className={
-        wide ? "panel rz-ap-track rz-ap-track--wide" : "panel rz-ap-track"
-      }
-      aria-labelledby={id}
-    >
-      <div className="row between rz-ap-track__head">
-        <span className="rz-ap-track__name">
-          <span className="xs subtle">{`${index} · ${name}`}</span>
-          <h2 className="h4" id={id}>
-            {title}
-          </h2>
-        </span>
-        {pill}
-      </div>
-      <ul className="rz-ap-recs">{children}</ul>
-      <p className="xs subtle">{note}</p>
-    </section>
-  );
-}
-
 // DEV-001 release 6 (DEC-20261201-MFA-ACTIVATION): the two-step sign-in
 // setup, returning here once it is done.
 type TwoStepState = "on" | "off" | "unknown";
-
-function Action({
-  href,
-  children,
-}: {
-  readonly href: string;
-  readonly children: ReactNode;
-}) {
-  return (
-    <AppLink className="btn btn-line btn-sm" href={href}>
-      {children}
-    </AppLink>
-  );
-}
-
-function checkPill(verification: ClaimVerification, submitted: boolean) {
-  switch (verification) {
-    case "source_checked":
-      return <StatusPill tone="success">Checked</StatusPill>;
-    case "needs_attention":
-      return <StatusPill tone="error">Needs attention</StatusPill>;
-    default:
-      return submitted ? (
-        <StatusPill tone="warning">Waiting for review</StatusPill>
-      ) : (
-        <StatusPill tone="neutral">Not checked yet</StatusPill>
-      );
-  }
-}
 
 type StatusReads = {
   readonly setup: Awaited<ReturnType<typeof resolveProfessionalSetup>>;
@@ -365,51 +213,6 @@ export async function statusReadsOf(stage: Stage): Promise<StatusReads> {
   };
 }
 
-// DEV-001 release 4: a licence's own live verification state (the listing
-// readiness read's record outcome for it), in plain words.
-function licenceStateOf(record: ReadinessRecord | null): {
-  readonly text: string | null;
-  readonly verified: boolean;
-} {
-  if (record === null) {
-    return { text: null, verified: false };
-  }
-  if (record.outcome === "pass") {
-    return { text: "Verified with the licensing authority", verified: true };
-  }
-  switch (record.reason) {
-    case "no_evidence":
-    case "evidence_after_assessment":
-      return {
-        text: "Not checked with the licensing authority yet",
-        verified: false,
-      };
-    case "evidence_stale":
-      return { text: "Needs a fresh check by Rosuno", verified: false };
-    case "evidence_discrepancy_unresolved":
-      return {
-        text: "Doesn’t match the licensing authority’s record",
-        verified: false,
-      };
-    case "no_source_observation":
-      return {
-        text: "Checked; the licensing authority’s status isn’t recorded yet",
-        verified: false,
-      };
-    case "reported_status_not_qualifying":
-      return {
-        text: "The licensing authority’s status doesn’t allow listing",
-        verified: false,
-      };
-    case "license_expired":
-      return { text: "Past its end date", verified: false };
-    case "license_not_yet_effective":
-      return { text: "Not in effect yet", verified: false };
-    default:
-      return { text: "Not confirmed yet", verified: false };
-  }
-}
-
 export function StatusPage({
   stage,
   requests,
@@ -426,49 +229,14 @@ export function StatusPage({
 }) {
   const approved = stage === "approved";
   const submitted = stage === "under-review" || approved;
-  const { setup, areas, history, offers, schedule, readiness } = reads;
-  const licenceRecord = (licenseId: string, jurisdictionId: string) =>
-    readiness.status !== "ready"
-      ? null
-      : (readiness.rows
-          .find((row) => row.jurisdictionId === jurisdictionId)
-          ?.factors.find((factor) => factor.factor === "license")
-          ?.records.find((record) => record.id === licenseId) ?? null);
-  const feesDone =
-    offers !== null && offers.status === "ready" && offers.current.length > 0;
+  const { setup, areas, offers, schedule, readiness } = reads;
   // DEV-001 release 5 (pass 16e; hosted E2E D5): weekly hours, not a
   // date's extra hours.
   const hoursDone =
     schedule !== null &&
     schedule.status === "ready" &&
     hasWeeklyHours(schedule.rules);
-  const submittedAt =
-    history.status === "ready"
-      ? (history.events.find((event) => event.kind === "submitted")
-          ?.occurredAt ?? null)
-      : null;
   const ready = setup.status === "ready" ? setup : null;
-  const claims = ready === null ? [] : [...ready.licenses, ...ready.insurance];
-  // DEV-001 release 4: a licence whose live record is not met is not
-  // "Checked", whatever evidence it has.
-  const licenceUnmet =
-    ready !== null &&
-    ready.licenses.some((license) => {
-      const record = licenceRecord(license.id, license.jurisdictionId);
-      return record !== null && record.outcome !== "pass";
-    });
-  const verificationTone: Tone =
-    claims.length === 0
-      ? "neutral"
-      : claims.some((c) => c.verification === "needs_attention")
-        ? "error"
-        : claims.every((c) => c.verification === "source_checked") &&
-            !licenceUnmet
-          ? "success"
-          : submitted
-            ? "warning"
-            : "neutral";
-  const memberships = areas.status === "ready" ? areas.memberships : [];
   const drafts =
     areas.status === "ready"
       ? areas.requests.filter(
