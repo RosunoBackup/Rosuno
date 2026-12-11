@@ -339,6 +339,7 @@ test("3. no client intake module reaches a privileged credential, client or prov
   assert.deepEqual(
     importsOf(read("src/infrastructure/client/client-intake-adapter.ts")),
     [
+      "../request-memo.ts",
       "../../application/client-intake.ts",
       "../../application/professional-identity.ts",
       "../identity/client-principal-source.ts",

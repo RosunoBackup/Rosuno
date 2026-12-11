@@ -22,6 +22,7 @@
 // literal call through the same request-scoped client. Nothing a
 // suggestion holds is logged.
 
+import { oncePerRequest } from "../request-memo.ts";
 import {
   ASSESSMENT_COLUMNS,
   CHANGE_OUTCOMES,
@@ -272,21 +273,26 @@ export function createClientIntakeReads(
     }
     return boundedPort(
       {
+        // Identity reads: once per request (see request-memo.ts).
         usersOf: (accountId: string) =>
-          observedRead("usersOf", deadlineMs, () =>
-            client
-              .from("users")
-              .select(USER_COLUMNS)
-              .eq("auth_user_id", accountId)
-              .limit(2),
+          oncePerRequest(`client-users:${accountId}`, () =>
+            observedRead("usersOf", deadlineMs, () =>
+              client
+                .from("users")
+                .select(USER_COLUMNS)
+                .eq("auth_user_id", accountId)
+                .limit(2),
+            ),
           ),
         clientProfilesOf: (userId: string) =>
-          observedRead("clientProfilesOf", deadlineMs, () =>
-            client
-              .from("client_profiles")
-              .select(CLIENT_PROFILE_COLUMNS)
-              .eq("user_id", userId)
-              .limit(2),
+          oncePerRequest(`client-profiles:${userId}`, () =>
+            observedRead("clientProfilesOf", deadlineMs, () =>
+              client
+                .from("client_profiles")
+                .select(CLIENT_PROFILE_COLUMNS)
+                .eq("user_id", userId)
+                .limit(2),
+            ),
           ),
         intakesOf: async (clientId: string, offset: number, count: number) => {
           if (!isPageBound(offset, count)) {
@@ -480,10 +486,30 @@ export function createClientIntakeWrites(
 // The production sources: the trusted server session, the trusted client
 // principal source for the Security Shell, a fresh Auth read, and the
 // request-scoped ports above.
+// DEV-001: the identity questions (who is signed in, which role they hold)
+// are asked of the database once per request, whichever of this module's
+// operations asks them (a booking Continue asked them more than ten times).
+const requestAccountSource = createRequestAccountSource();
+const IDENTITY_ONCE: Pick<ClientIntakeSources, "contexts" | "account"> =
+  Object.freeze({
+    contexts: Object.freeze({
+      contextsOf: (subject: string) =>
+        oncePerRequest(`client-contexts:${subject}`, () =>
+          CLIENT_PRINCIPAL_SOURCE.contextsOf(subject),
+        ),
+    }),
+    account: Object.freeze({
+      currentAccount: () =>
+        oncePerRequest("client-account", () =>
+          requestAccountSource.currentAccount(),
+        ),
+    }),
+  });
+
 export const CLIENT_INTAKE_SOURCES: ClientIntakeSources = Object.freeze({
   session: SUPABASE_SERVER_SESSION_SOURCE,
-  contexts: CLIENT_PRINCIPAL_SOURCE,
-  account: createRequestAccountSource(),
+  contexts: IDENTITY_ONCE.contexts,
+  account: IDENTITY_ONCE.account,
   reads: createClientIntakeReads(),
   writes: createClientIntakeWrites(),
 });
