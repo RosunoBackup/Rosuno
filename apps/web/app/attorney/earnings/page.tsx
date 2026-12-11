@@ -49,6 +49,12 @@ import {
 } from "../../../src/presentation/payment-labels.ts";
 import { attorneyRequestPathFor } from "../../../src/application/attorney-requests.ts";
 import { requireSteppedUp } from "../../account/gate.ts";
+import {
+  EARNINGS_PERIODS,
+  earningsBars,
+  earningsPeriodOf,
+  periodStart,
+} from "../../../src/presentation/earnings-periods.ts";
 import { LocalTime } from "../../../src/presentation/local-time.tsx";
 import {
   EARNINGS_CANCELLED,
@@ -75,10 +81,15 @@ function GateFrame({
   );
 }
 
-export default async function AttorneyEarningsPage() {
+export default async function AttorneyEarningsPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<{ readonly period?: string | string[] }>;
+}) {
   // Access belongs to each request on the server; never prerender or cache it.
   await connection();
-  await requireSteppedUp("attorney", "/attorney/earnings");
+  await requireSteppedUp("attorney", "/attorney/earnings", null, searchParams);
+  const period = earningsPeriodOf((await searchParams).period);
   const view = await resolveAttorneyEarnings(EARNINGS_SOURCES);
   if (view.status === "sign-in-required") {
     return (
@@ -120,6 +131,26 @@ export default async function AttorneyEarningsPage() {
       </GateFrame>
     );
   }
+  const now = Date.now();
+  const since = periodStart(period, now);
+  const lines = view.lines.filter(
+    (line) =>
+      since === Number.NEGATIVE_INFINITY ||
+      (line.capturedAt !== null && Date.parse(line.capturedAt) >= since),
+  );
+  const currency = view.totals[0]?.currency ?? null;
+  const ofCurrency = lines.filter((line) => line.currency === currency);
+  const bars = earningsBars(ofCurrency, period, now);
+  const peak = Math.max(1, ...bars.map((bar) => Math.max(0, bar.netMinor)));
+  const net = ofCurrency.reduce((sum, line) => sum + line.netMinor, 0);
+  const attributed = ofCurrency.reduce(
+    (sum, line) => sum + line.attributedMinor,
+    0,
+  );
+  const reversed = ofCurrency.reduce(
+    (sum, line) => sum + line.reversedMinor,
+    0,
+  );
   return (
     <AttorneyWorkspace
       section="earnings"
@@ -136,36 +167,67 @@ export default async function AttorneyEarningsPage() {
         </div>
       ) : (
         <>
-          <section
-            className="w-box w-card2 aw-totals"
-            aria-labelledby="earnings-totals-title"
-          >
-            <h2 className="sr" id="earnings-totals-title">
-              Totals by currency
-            </h2>
-            {view.totals.map((total) => (
-              <div className="w-ekpi" key={total.currency}>
+          <nav className="seg w-segsm aw-eperiods" aria-label="Period">
+            {EARNINGS_PERIODS.map(([key, label]) => (
+              <AppLink
+                key={key}
+                href={`/attorney/earnings?period=${key}`}
+                className={key === period ? "on" : undefined}
+                aria-current={key === period ? "page" : undefined}
+              >
+                {label}
+              </AppLink>
+            ))}
+          </nav>
+          {currency === null ? null : (
+            <section
+              className="w-box w-card2 aw-totals"
+              aria-labelledby="earnings-totals-title"
+            >
+              <h2 className="sr" id="earnings-totals-title">
+                Totals, {currency}
+              </h2>
+              <div className="w-ekpi">
                 <div>
-                  <span className="xs muted">{`Net, ${total.currency}`}</span>
-                  <b className="num">
-                    {moneyText(total.netMinor, total.currency)}
-                  </b>
+                  <span className="xs muted">{`Net, ${currency}`}</span>
+                  <b className="num">{moneyText(net, currency)}</b>
+                </div>
+                <div>
+                  <span className="xs muted">Payments</span>
+                  <b className="num aw-kpi-sub">{ofCurrency.length}</b>
                 </div>
                 <div>
                   <span className="xs muted">Attributed</span>
                   <b className="num aw-kpi-sub">
-                    {moneyText(total.attributedMinor, total.currency)}
+                    {moneyText(attributed, currency)}
                   </b>
                 </div>
                 <div>
                   <span className="xs muted">Reversed by refunds</span>
                   <b className="num aw-kpi-sub">
-                    {moneyText(total.reversedMinor, total.currency)}
+                    {moneyText(reversed, currency)}
                   </b>
                 </div>
               </div>
-            ))}
-          </section>
+              <div
+                className="aw-echart"
+                role="img"
+                aria-label={`Net earnings by ${period === "30d" ? "day" : period === "90d" ? "week" : "month"}, ${currency}`}
+              >
+                {bars.map((bar) => (
+                  <i
+                    key={bar.key}
+                    className={`aw-eb aw-eb-${bar.netMinor > 0 ? Math.max(1, Math.round((bar.netMinor / peak) * 20)) : 0}`}
+                    title={`${bar.label}: ${moneyText(bar.netMinor, currency)}`}
+                  ></i>
+                ))}
+              </div>
+              <div className="xs muted aw-echart-axis">
+                <span>{bars[0]?.label ?? ""}</span>
+                <span>{bars[bars.length - 1]?.label ?? ""}</span>
+              </div>
+            </section>
+          )}
           <section
             className="w-box w-card2 aw-ledger"
             aria-labelledby="earnings-lines-title"
@@ -175,8 +237,8 @@ export default async function AttorneyEarningsPage() {
                 Ledger
               </h2>
               <span className="xs muted">
-                <span className="num">{view.lines.length}</span>{" "}
-                {view.lines.length === 1 ? "payment" : "payments"}
+                <span className="num">{lines.length}</span>{" "}
+                {lines.length === 1 ? "payment" : "payments"}
               </span>
             </div>
             <div className="w-lh" aria-hidden="true">
@@ -186,7 +248,7 @@ export default async function AttorneyEarningsPage() {
               <span className="aw-end">Net</span>
             </div>
             <ul aria-label="By payment">
-              {view.lines.map((line) => (
+              {lines.map((line) => (
                 <li className="w-lr" key={line.paymentId}>
                   <span className="sm num">
                     <span className="aw-lk">Collected </span>

@@ -4572,3 +4572,88 @@
   color: #9a4a0b !important;
   font-weight: 600;
 }
+
+.W .aw-eperiods {
+  display: inline-flex;
+  margin-bottom: 12px;
+}
+.W .aw-echart {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 120px;
+  margin-top: 16px;
+}
+.W .aw-eb {
+  flex: 1 1 0;
+  min-width: 2px;
+  max-width: 28px;
+  background: var(--ink, #111);
+  border-radius: 3px 3px 0 0;
+  height: 1px;
+}
+.W .aw-eb-1 {
+  height: 5%;
+}
+.W .aw-eb-2 {
+  height: 10%;
+}
+.W .aw-eb-3 {
+  height: 15%;
+}
+.W .aw-eb-4 {
+  height: 20%;
+}
+.W .aw-eb-5 {
+  height: 25%;
+}
+.W .aw-eb-6 {
+  height: 30%;
+}
+.W .aw-eb-7 {
+  height: 35%;
+}
+.W .aw-eb-8 {
+  height: 40%;
+}
+.W .aw-eb-9 {
+  height: 45%;
+}
+.W .aw-eb-10 {
+  height: 50%;
+}
+.W .aw-eb-11 {
+  height: 55%;
+}
+.W .aw-eb-12 {
+  height: 60%;
+}
+.W .aw-eb-13 {
+  height: 65%;
+}
+.W .aw-eb-14 {
+  height: 70%;
+}
+.W .aw-eb-15 {
+  height: 75%;
+}
+.W .aw-eb-16 {
+  height: 80%;
+}
+.W .aw-eb-17 {
+  height: 85%;
+}
+.W .aw-eb-18 {
+  height: 90%;
+}
+.W .aw-eb-19 {
+  height: 95%;
+}
+.W .aw-eb-20 {
+  height: 100%;
+}
+.W .aw-echart-axis {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 4px;
+}
