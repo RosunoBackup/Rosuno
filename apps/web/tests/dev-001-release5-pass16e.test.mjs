@@ -947,7 +947,7 @@ test("P16E-6. the Overview says Talk Now, lists as to-dos only what blocks booki
   // checklist's (no current offer: what the database's Go live requires),
   // once, beside its done and Rosuno-held forms.
   const checklist = codeOf(read("src/application/activation-checklist.ts"));
-  assert.ok(checklist.includes('"Set your consultation fees",'));
+  assert.ok(checklist.includes('"Set consultation prices",'));
   assert.equal(checklist.match(/item\(\s*"fees",/g).length, 3);
   assert.equal(checklist.match(/"fees",\s+"you",/g).length, 1);
   assert.doesNotMatch(dashboard, /key: "fees"|To finish/);

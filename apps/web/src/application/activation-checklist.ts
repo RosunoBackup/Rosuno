@@ -101,13 +101,6 @@ export type ChecklistFacts = {
   // null: the read could not be made.
   readonly fees: "set" | "not-set" | "locked" | null;
   readonly hours: boolean | null;
-  // DEV-001 release 6 staging fixes (final retest; P4 4.8): the response
-  // hours where Rosuno's response-hours model applies: confirmed (and
-  // receiving scheduled requests), not confirmed, not applicable anywhere
-  // the attorney is listed, or null when they can't be read. Left out (the
-  // applicant workspace), nothing is said about them.
-  readonly responseHours?:
-    "confirmed" | "unconfirmed" | "not-applicable" | null;
   readonly twoStep: "on" | "off" | "unknown";
   // Before submission: practice-area drafts still missing what configured
   // requirements ask for.
@@ -135,9 +128,6 @@ export type Checklist = {
 };
 
 export const TWO_STEP_HREF = "/account/security?to=%2Fattorney%2Fapplication";
-// Where the attorney confirms the response hours (the schedule's Response
-// hours section).
-export const RESPONSE_HOURS_HREF = "/attorney/schedule?section=response";
 
 const names = (list: readonly string[]) =>
   list.length <= 1
@@ -212,143 +202,61 @@ export function checklistOf(facts: ChecklistFacts): Checklist {
     );
   }
 
-  // --- Public profile.
+  // --- Public profile: one item. The public name is the database's own
+  // requirement; the headline, biography and photo are recommended.
   const profile = facts.profile;
+  const photoWord =
+    facts.photo === "none" || facts.photo === "rejected" ? "photo" : null;
   if (profile === null) {
     items.push(
       item(
         "profile",
         "you",
-        "Your public profile",
+        "Complete your public profile",
         "Can't be checked right now.",
         [facts.profileHref, "Open"],
       ),
     );
-  } else {
+  } else if (
+    !profile.name ||
+    (activation !== null && !activation.namePresentable)
+  ) {
     items.push(
-      profile.name && (activation === null || activation.namePresentable)
+      item(
+        "profile",
+        "you",
+        "Complete your public profile",
+        activation !== null && profile.name
+          ? "Your public name can't be shown as written: use the name you practise under."
+          : "Add the name clients will see.",
+        [facts.profileHref, "Edit profile"],
+      ),
+    );
+  } else {
+    const missing = [
+      profile.headline ? null : "a headline",
+      profile.bio ? null : "a biography",
+      photoWord === null ? null : "a photo",
+    ].filter((part) => part !== null);
+    items.push(
+      missing.length === 0
         ? item(
             "profile",
             "done",
-            "Public name",
-            "Shown to clients once you're live.",
+            "Public profile",
+            "Complete.",
             [facts.profileHref, "Edit"],
+            false,
           )
         : item(
             "profile",
             "you",
             "Complete your public profile",
-            activation !== null && profile.name
-              ? "Your public name can't be shown as written: use the name you practise under."
-              : "Add the name clients will see.",
+            `Recommended: add ${names(missing)}. Clients read them before booking.`,
             [facts.profileHref, "Edit profile"],
-          ),
-    );
-    items.push(
-      profile.headline && profile.bio
-        ? item(
-            "about",
-            "done",
-            "Headline and biography",
-            "Added.",
-            [facts.profileHref, "Edit"],
-            false,
-          )
-        : item(
-            "about",
-            "you",
-            "Add a headline and biography",
-            "Recommended: clients read them before booking.",
-            [
-              facts.profileHref,
-              profile.headline || profile.bio ? "Finish" : "Add",
-            ],
             false,
           ),
     );
-  }
-  switch (facts.photo) {
-    case "published":
-      items.push(
-        item(
-          "photo",
-          "done",
-          "Profile photo",
-          "Approved by Rosuno.",
-          [facts.photoHref, "Change"],
-          false,
-        ),
-      );
-      break;
-    case "pending":
-      items.push(
-        item(
-          "photo",
-          "done",
-          "Profile photo",
-          "Uploaded.",
-          [facts.photoHref, "Change"],
-          false,
-        ),
-      );
-      items.push(
-        item(
-          "photo-review",
-          "rosuno",
-          "Photo review",
-          "Rosuno's review team checks each photo before clients see it. Nothing to do unless they ask.",
-          null,
-          false,
-        ),
-      );
-      break;
-    case "rejected":
-      items.push(
-        item(
-          "photo",
-          "you",
-          "Upload another profile photo",
-          "Rosuno didn't approve the last one. Recommended.",
-          [facts.photoHref, "Upload"],
-          false,
-        ),
-      );
-      break;
-    case "none":
-      items.push(
-        item(
-          "photo",
-          "you",
-          "Upload a profile photo",
-          "Recommended: shown on your card and profile once approved.",
-          [facts.photoHref, "Upload"],
-          false,
-        ),
-      );
-      break;
-    case "not-offered":
-      items.push(
-        item(
-          "photo",
-          "na",
-          "Profile photo",
-          "Rosuno doesn't offer profile photos yet: your profile shows your initials.",
-          null,
-          false,
-        ),
-      );
-      break;
-    default:
-      items.push(
-        item(
-          "photo",
-          "you",
-          "Profile photo",
-          "Can't be checked right now.",
-          [facts.photoHref, "Open"],
-          false,
-        ),
-      );
   }
 
   // --- Booking readiness: fees and weekly hours.
@@ -374,7 +282,7 @@ export function checklistOf(facts: ChecklistFacts): Checklist {
       item(
         "fees",
         "you",
-        "Set your consultation fees",
+        "Set consultation prices",
         facts.fees === null
           ? "Can't be checked right now."
           : "Needed before clients can book you.",
@@ -391,45 +299,13 @@ export function checklistOf(facts: ChecklistFacts): Checklist {
       : item(
           "hours",
           "you",
-          "Configure your weekly availability",
+          "Choose your availability",
           facts.hours === null
             ? "Can't be checked right now."
             : "Needed before clients can book you.",
           ["/attorney/schedule", "Add hours"],
         ),
   );
-
-  // --- Response hours (P4 4.8): with none confirmed, no scheduled request
-  // reaches the attorney, so clients can't book a time. Not a go-live
-  // requirement of the database (never marked required). Left out, nothing
-  // is said; null (unreadable) is never taken as confirmed.
-  const responseHours =
-    facts.responseHours === undefined ? "not-applicable" : facts.responseHours;
-  if (responseHours === "confirmed") {
-    items.push(
-      item(
-        "response-hours",
-        "done",
-        "Response hours",
-        "Confirmed · you’re receiving scheduled requests.",
-        [RESPONSE_HOURS_HREF, "Review"],
-        false,
-      ),
-    );
-  } else if (responseHours !== "not-applicable") {
-    items.push(
-      item(
-        "response-hours",
-        "you",
-        "Confirm your response hours",
-        responseHours === null
-          ? "Can't be checked right now."
-          : "Confirm your response hours to start receiving scheduled requests.",
-        [RESPONSE_HOURS_HREF, "Review and confirm"],
-        false,
-      ),
-    );
-  }
 
   // --- Two-step sign-in (DEC-20261201-MFA-ACTIVATION).
   const twoStepOn =
@@ -441,8 +317,8 @@ export function checklistOf(facts: ChecklistFacts): Checklist {
       : item(
           "two-step",
           "you",
-          "Turn on two-step sign-in",
-          "Required before you go live.",
+          "Secure your account",
+          "Turn on two-step sign-in. Required before you go live.",
           [TWO_STEP_HREF, "Set up"],
         ),
   );
@@ -555,26 +431,9 @@ export function checklistOf(facts: ChecklistFacts): Checklist {
       );
     }
   }
-  items.push(
-    item(
-      "talk-now",
-      "na",
-      "Talk Now",
-      approved && activation?.listingState === "live"
-        ? "Optional: turn it on from the header when you can take a call now."
-        : "Optional: available once you're live.",
-      null,
-      false,
-    ),
-  );
-
-  // --- Listing eligibility and booking readiness, each on its own. Clients
-  // can't book a time while the response hours are not confirmed (final
-  // retest).
-  const hoursConfirmed =
-    responseHours === "confirmed" || responseHours === "not-applicable";
+  // --- Listing eligibility and booking readiness, each on its own.
   const booking =
-    facts.fees === "set" && facts.hours === true && hoursConfirmed
+    facts.fees === "set" && facts.hours === true
       ? activation?.listingState === "live" && activation.listed.length > 0
         ? {
             ok: true,
@@ -590,7 +449,6 @@ export function checklistOf(facts: ChecklistFacts): Checklist {
             [
               facts.fees === "set" ? null : "set your fees",
               facts.hours === true ? null : "add weekly hours",
-              hoursConfirmed ? null : "confirm your response hours",
             ].filter((part) => part !== null),
           )}.`,
         };

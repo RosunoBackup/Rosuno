@@ -290,7 +290,7 @@ test("P18A-3. who acts: staff checks are never attorney tasks; fees, hours and t
   assert.deepEqual(
     you.map((entry) => [entry.key, entry.required]),
     [
-      ["about", false],
+      ["profile", false],
       ["fees", true],
       ["hours", true],
       ["two-step", true],
@@ -299,15 +299,10 @@ test("P18A-3. who acts: staff checks are never attorney tasks; fees, hours and t
   for (const entry of you) {
     assert.ok(entry.href !== null && entry.action !== null, entry.key);
   }
-  assert.deepEqual(group(list, "rosuno"), [
-    "photo-review",
-    "license-check",
-    "areas",
-  ]);
+  assert.deepEqual(group(list, "rosuno"), ["license-check", "areas"]);
   for (const entry of list.items.filter((e) => e.group === "rosuno")) {
     assert.equal(entry.href, null, entry.key);
   }
-  assert.ok(group(list, "na").includes("talk-now"));
   assert.ok(group(list, "na").includes("insurance"));
   // Booking readiness is told apart from listing eligibility.
   assert.equal(list.booking.ok, false);
@@ -689,7 +684,9 @@ test("P18A-9. an unresolved placeholder is never consent: a marked test acknowle
   // A placeholder is development configuration: met silently on Staging,
   // unavailable in Production; a real statement is shown and confirmed.
   assert.ok(
-    studio.includes("const uploadBlocked = placeholderAck && !testEnvironment;"),
+    studio.includes(
+      "const uploadBlocked = placeholderAck && !testEnvironment;",
+    ),
   );
 });
 

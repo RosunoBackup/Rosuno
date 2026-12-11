@@ -573,7 +573,7 @@ test("P17C1-5. setting up two-step sign-in is the applicant workspace's preparat
       'export const TWO_STEP_HREF = "/account/security?to=%2Fattorney%2Fapplication";',
     ),
   );
-  assert.ok(checklist.includes('"Turn on two-step sign-in",'));
+  assert.ok(checklist.includes('"Secure your account",'));
   assert.ok(checklist.includes('[TWO_STEP_HREF, "Set up"],'));
   // No page sends the applicant to the authenticator setup at Start.
   const apply = flat(read("app/attorney/apply/page.tsx"));

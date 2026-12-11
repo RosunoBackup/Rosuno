@@ -6,11 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import {
-  checklistOf,
-  RESPONSE_HOURS_HREF,
-} from "../src/application/activation-checklist.ts";
-import { responseHoursFactOf } from "../src/application/attorney-schedule.ts";
+import { checklistOf } from "../src/application/activation-checklist.ts";
 import {
   TIMING_COLUMNS,
   endFactsOf,
@@ -496,88 +492,18 @@ const facts = (overrides = {}) => ({
   ...overrides,
 });
 
-test("RT-M4. unconfirmed response hours are a linked to-do and the booking line never says clients can book; confirmed hours are done; where no response hours apply nothing changes; the fact comes from the schedule's own settings read", () => {
-  const unconfirmed = checklistOf(facts({ responseHours: "unconfirmed" }));
-  const todo = unconfirmed.items.find(
-    (entry) => entry.key === "response-hours",
-  );
-  assert.equal(todo.group, "you");
-  assert.equal(todo.title, "Confirm your response hours");
+test("RT-M4. the checklist asks for no response hours (they follow the platform's timing policy): nothing named response-hours is a to-do, and the booking line depends on fees and weekly hours only", () => {
+  const list = checklistOf(facts());
   assert.equal(
-    todo.detail,
-    "Confirm your response hours to start receiving scheduled requests.",
+    list.items.find((entry) => entry.key === "response-hours"),
+    undefined,
   );
-  assert.equal(todo.href, RESPONSE_HOURS_HREF);
-  assert.equal(RESPONSE_HOURS_HREF, "/attorney/schedule?section=response");
-  assert.equal(todo.required, false);
-  assert.equal(unconfirmed.booking.ok, false);
+  assert.equal(list.booking.ok, true);
+  const missing = checklistOf(facts({ fees: "not-set", hours: false }));
   assert.equal(
-    unconfirmed.booking.text,
-    "Not bookable yet: confirm your response hours.",
+    missing.booking.text,
+    "Not bookable yet: set your fees and add weekly hours.",
   );
-  assert.doesNotMatch(unconfirmed.booking.text, /Clients can book/);
-  const unknown = checklistOf(facts({ responseHours: null }));
-  assert.equal(
-    unknown.items.find((entry) => entry.key === "response-hours").detail,
-    "Can't be checked right now.",
-  );
-  assert.equal(unknown.booking.ok, false);
-  const confirmed = checklistOf(facts({ responseHours: "confirmed" }));
-  const done = confirmed.items.find((entry) => entry.key === "response-hours");
-  assert.equal(done.group, "done");
-  assert.equal(confirmed.booking.ok, true);
-  assert.equal(
-    confirmed.booking.text,
-    "Clients can book you: fees and weekly hours are set.",
-  );
-  for (const responseHours of ["not-applicable", undefined]) {
-    const none = checklistOf(facts({ responseHours }));
-    assert.equal(
-      none.items.find((entry) => entry.key === "response-hours"),
-      undefined,
-    );
-    assert.equal(none.booking.ok, true);
-  }
-  // The fact from the schedule's settings read.
-  const page = (confirmedAt, jurisdictions) => ({
-    status: "ready",
-    settings: { confirmedAt },
-    jurisdictions,
-  });
-  const j = (selected, hoursApply, receiving) => ({
-    selected,
-    hoursApply,
-    receiving,
-  });
-  assert.equal(responseHoursFactOf(null), null);
-  assert.equal(responseHoursFactOf({ status: "unavailable" }), null);
-  assert.equal(
-    responseHoursFactOf(
-      page(null, [j(true, false, null), j(false, true, null)]),
-    ),
-    "not-applicable",
-  );
-  assert.equal(
-    responseHoursFactOf(page(null, [j(true, true, false)])),
-    "unconfirmed",
-  );
-  assert.equal(
-    responseHoursFactOf(
-      page("2027-01-10T12:00:00.000Z", [j(true, true, false)]),
-    ),
-    "unconfirmed",
-  );
-  assert.equal(
-    responseHoursFactOf(
-      page("2027-01-10T12:00:00.000Z", [j(true, true, true)]),
-    ),
-    "confirmed",
-  );
-  // The Overview passes it.
   const dashboard = flat(read("app/attorney/dashboard/page.tsx"));
-  assert.ok(
-    dashboard.includes(
-      "responseHours: responseHoursFactOf(schedulingSettings),",
-    ),
-  );
+  assert.doesNotMatch(dashboard, /responseHours|resolveSchedulingSettings/);
 });

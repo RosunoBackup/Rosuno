@@ -818,7 +818,6 @@ test("R5-9. fees before approval: the offers page and the status hub say they ar
   );
   assert.ok(status.includes("<GettingStarted"));
   const checklist = codeOf(read("src/application/activation-checklist.ts"));
-  assert.ok(checklist.includes('"Optional: available once you\'re live."'));
   assert.ok(
     checklist.includes(
       '"Fees and weekly hours are set: clients can book you once you\'re live."',

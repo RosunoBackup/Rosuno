@@ -113,8 +113,6 @@ import {
 import {
   hasWeeklyHours,
   resolveAttorneySchedule,
-  resolveSchedulingSettings,
-  responseHoursFactOf,
   type ScheduleView,
 } from "../../../src/application/attorney-schedule.ts";
 import { resolveAttorneyEarnings } from "../../../src/application/client-payments.ts";
@@ -737,10 +735,7 @@ export default async function AttorneyDashboardPage({
   // readiness, the practice areas, the photo and the activation read (each
   // deciding access again). It replaces "Your listing" and "To finish"
   // (hosted E2E r119 D3: no status line is a to-do any more).
-  // DEV-001 release 6 staging fixes (final retest): and the response hours
-  // (the schedule's own settings read), so the checklist asks for them and
-  // never says clients can book a time before they are confirmed.
-  const [offers, setup, readiness, areas, activation, schedulingSettings] =
+  const [offers, setup, readiness, areas, activation] =
     activity.status === "ready"
       ? await Promise.all([
           resolveAttorneyOffers(OFFER_SOURCES),
@@ -748,9 +743,8 @@ export default async function AttorneyDashboardPage({
           resolveListingReadiness(ATTORNEY_PROFESSIONAL_SOURCES),
           resolvePracticeAreaOverview(PRACTICE_AREA_SOURCES),
           resolveMarketplaceActivation(ACTIVATION_SOURCES),
-          resolveSchedulingSettings(ATTORNEY_SCHEDULE_SOURCES),
         ])
-      : [null, null, null, null, null, null];
+      : [null, null, null, null, null];
   const photo =
     setup !== null && setup.status === "ready"
       ? await resolveOwnPhoto(ATTORNEY_PHOTO_SOURCES, setup.attorneyId)
@@ -771,7 +765,6 @@ export default async function AttorneyDashboardPage({
             kept.schedule?.status === "ready"
               ? hasWeeklyHours(kept.schedule.rules)
               : null,
-          responseHours: responseHoursFactOf(schedulingSettings),
           photo,
           // The Overview passed the step-up gate: this session is verified.
           twoStep: "on",

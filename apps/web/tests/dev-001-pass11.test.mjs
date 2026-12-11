@@ -48,7 +48,6 @@ test("P11-1. the Overview's 'To finish' card: after the activity counts, and onl
     "await resolveAttorneyActivity(",
     "resolveAttorneyOffers(OFFER_SOURCES),",
     "resolveMarketplaceActivation(ACTIVATION_SOURCES),",
-    "resolveSchedulingSettings(ATTORNEY_SCHEDULE_SOURCES),",
   ].map((step) => code.indexOf(step));
   assert.ok(
     order.every((at, n) => at > 0 && (n === 0 || at > order[n - 1])),
@@ -56,18 +55,17 @@ test("P11-1. the Overview's 'To finish' card: after the activity counts, and onl
   );
   assert.equal(code.match(/resolveAttorneyOffers\(/g).length, 1);
   assert.equal(code.match(/resolveListingReadiness\(/g).length, 1);
-  assert.equal(code.match(/resolveSchedulingSettings\(/g).length, 1);
   assert.ok(
     code
       .replace(/\s+/g, " ")
       .includes(
-        'const [offers, setup, readiness, areas, activation, schedulingSettings] = activity.status === "ready" ? await Promise.all([',
+        'const [offers, setup, readiness, areas, activation] = activity.status === "ready" ? await Promise.all([',
       ),
   );
   assert.ok(code.includes('title="Availability"'));
   assert.doesNotMatch(code, /To finish/);
   const checklist = codeOf(read("src/application/activation-checklist.ts"));
-  assert.ok(checklist.includes('"Set your consultation fees",'));
+  assert.ok(checklist.includes('"Set consultation prices",'));
   assert.ok(checklist.includes('"Needed before clients can book you."'));
   assert.doesNotMatch(checklist, /No fee set for|request this length yet/);
   // DEV-001 release 4: the listing facts, from the attorney's own listing

@@ -177,7 +177,6 @@ export function checklistFromReads({
   areas,
   offers,
   hours,
-  responseHours,
   photo,
   twoStep,
   activation,
@@ -190,8 +189,6 @@ export function checklistFromReads({
   readonly areas: PracticeAreaOverview;
   readonly offers: OffersLike | null;
   readonly hours: boolean | null;
-  readonly responseHours?:
-    "confirmed" | "unconfirmed" | "not-applicable" | null;
   readonly photo: OwnPhotoView | null;
   readonly twoStep: "on" | "off" | "unknown";
   readonly activation: MarketplaceActivation | null;
@@ -232,7 +229,6 @@ export function checklistFromReads({
     photo: photoFactOf(photo),
     fees: feesFactOf(offers),
     hours,
-    responseHours,
     twoStep,
     configuredPending,
     verification: verificationFactsOf(rows, {
