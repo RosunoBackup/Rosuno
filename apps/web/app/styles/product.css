@@ -445,6 +445,11 @@
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
+.rz .rz-room__here,
+.rzw .rz-room__here {
+  text-align: center;
+  color: var(--ink-2, #4b4b4b);
+}
 .rz .rz-room__timer [data-tone="late"],
 .rzw .rz-room__timer [data-tone="late"] {
   color: #9a4a0b;

@@ -38,6 +38,8 @@ export type RoomFacts = {
   // The length, for the timer ("30 min").
   readonly lengthText: string | null;
   readonly reportHref: string;
+  // The design's "{name} is here — your {N} minutes start now." (client).
+  readonly hereLine?: string;
 };
 
 export function RoomShell({
@@ -109,6 +111,9 @@ export function RoomShell({
           }
         />
       ) : null}
+      {facts.hereLine === undefined ? null : (
+        <p className="sm rz-room__here">{facts.hereLine}</p>
+      )}
       <div className="rz-room__stage">{children}</div>
       <div className="row rz-room__ctl" role="group" aria-label="Room controls">
         <button className="btn btn-line btn-sm" type="button" onClick={onLeave}>

@@ -655,6 +655,10 @@ export default async function ClientConsultationPage({
     lengthText:
       record.durationMinutes === null ? null : `${record.durationMinutes} min`,
     reportHref: complaintHref,
+    hereLine:
+      first === null || record.durationMinutes === null
+        ? undefined
+        : `${first} is here — your ${record.durationMinutes} minutes start now.`,
   };
   const reportable =
     record.bookingStart === null ||
