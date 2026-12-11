@@ -380,7 +380,19 @@ export function notificationLabelFor(
   type: NotificationType,
   role: "client" | "attorney",
   attorney: string | null = null,
+  // False once the linked consultation is no longer open to join (its room
+  // has closed or it has ended): a notice that asked the reader to join then
+  // says what happened, without prompting an action that no longer exists.
+  open = true,
 ): string {
+  if (!open && type === "consultation_joinable") {
+    return role === "client"
+      ? `${attorney ?? "Your attorney"} accepted your request.`
+      : "A joining window was open for this consultation.";
+  }
+  if (!open && type === "consultation_started") {
+    return "Your consultation started.";
+  }
   if (type === "consultation_joinable") {
     return role === "client"
       ? `${attorney ?? "Your attorney"} accepted — join now.`

@@ -217,13 +217,16 @@ function NextConsultation({
 function ActivityItem({
   entry,
   attorney,
+  open,
 }: {
+  // False when the linked consultation can no longer be joined.
+  readonly open: boolean;
   readonly entry: CenterEntry;
   // The linked Consultation's attorney's first name, when the parties read
   // names them.
   readonly attorney: string | null;
 }) {
-  const label = notificationLabelFor(entry.type, "client", attorney);
+  const label = notificationLabelFor(entry.type, "client", attorney, open);
   const attention =
     entry.acknowledgementRequired && entry.state !== "acknowledged";
   const text = (
@@ -349,6 +352,8 @@ export default async function ClientWorkspacePage() {
     !activity.some((entry) => entry.type === "consultation_joinable")
       ? null
       : await resolveClientConsultationParties(CLIENT_OUTCOME_SOURCES);
+  // The consultations that can still be joined (a closed room is not one).
+  const openIds = new Set(home === null ? [] : home.active.map((c) => c.id));
   const attorneyOf = (entry: CenterEntry): string | null => {
     const id = consultationOfLink(entry.linkPath);
     return id === null || parties === null || parties.status !== "ready"
@@ -480,6 +485,9 @@ export default async function ClientWorkspacePage() {
                         key={entry.id}
                         entry={entry}
                         attorney={attorneyOf(entry)}
+                        open={openIds.has(
+                          consultationOfLink(entry.linkPath) ?? "",
+                        )}
                       />
                     ))}
                   </div>

@@ -27,7 +27,11 @@ import {
   resolveClientNotifications,
   type CenterEntry,
 } from "../../../src/application/notification-center.ts";
-import { resolveClientConsultationParties } from "../../../src/application/consultation-outcomes.ts";
+import {
+  resolveClientConsultationParties,
+  resolveClientConsultations,
+} from "../../../src/application/consultation-outcomes.ts";
+import { clientHomeOf } from "../../../src/application/participant-workspaces.ts";
 import { resolveNotificationPreferences } from "../../../src/application/preferences.ts";
 import { getShellView } from "../../../src/application/shell.ts";
 import { CLIENT_CENTER_SOURCES } from "../../../src/infrastructure/communications/communication-adapter.ts";
@@ -76,12 +80,14 @@ function CenterTable({
   entries,
   prefix,
   attorneys,
+  openIds,
 }: {
   readonly entries: readonly CenterEntry[];
   readonly prefix: string;
   // DEV-001 release 6 staging fixes (P2): the attorney's first name by
   // Consultation id, for the joining notice.
   readonly attorneys: ReadonlyMap<string, string>;
+  readonly openIds: ReadonlySet<string>;
 }) {
   if (entries.length === 0) {
     return <Text tone="muted">{NO_NOTIFICATIONS}</Text>;
@@ -109,6 +115,7 @@ function CenterTable({
                 entry.type,
                 "client",
                 attorneys.get(consultationOfLink(entry.linkPath) ?? "") ?? null,
+                openIds.has(consultationOfLink(entry.linkPath) ?? ""),
               )}
             </td>
             <td>
@@ -203,6 +210,20 @@ export default async function ClientNotificationsPage() {
   )
     ? await resolveClientConsultationParties(CLIENT_OUTCOME_SOURCES)
     : null;
+  // The consultations that can still be joined: a joining notice for any
+  // other one reads as what happened, not as a prompt.
+  const consultations = view.entries.some(
+    (entry) =>
+      entry.type === "consultation_joinable" ||
+      entry.type === "consultation_started",
+  )
+    ? await resolveClientConsultations(CLIENT_OUTCOME_SOURCES)
+    : null;
+  const joinHome =
+    consultations === null ? null : clientHomeOf(consultations, Date.now());
+  const openIds = new Set(
+    joinHome === null ? [] : joinHome.active.map((c) => c.id),
+  );
   const attorneys = new Map<string, string>();
   if (parties !== null && parties.status === "ready") {
     for (const [id, party] of parties.parties) {
@@ -225,6 +246,7 @@ export default async function ClientNotificationsPage() {
               entries={view.entries}
               prefix="client"
               attorneys={attorneys}
+              openIds={openIds}
             />
             <MarkShownRead
               notificationIds={view.entries.map((entry) => entry.id)}
