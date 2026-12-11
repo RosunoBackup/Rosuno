@@ -237,6 +237,9 @@ export default async function AttorneyConsultationsPage({
                     attorney: null,
                     client: null,
                   });
+            const roomClosed =
+              entry.closesAt !== null &&
+              Date.parse(entry.closesAt) <= Date.now();
             return {
               key: entry.id,
               at: entry.bookingStart,
@@ -289,15 +292,28 @@ export default async function AttorneyConsultationsPage({
                       reports the window open, else disabled with when it
                       opens. */}
                   <div className="row rz-w-crjoin">
-                    <JoinAction
-                      id={entry.id}
-                      href={attorneyConsultationPathFor(entry.id)}
-                      active={
-                        displayStateOf(entry) === "ready" ||
-                        displayStateOf(entry) === "live"
-                      }
-                      opensAt={entry.opensAt}
-                    />
+                    {roomClosed ? (
+                      // A closed room is never joinable; a consultation that
+                      // was live is completed from its own page.
+                      displayStateOf(entry) === "live" ? (
+                        <AppLink
+                          className="btn btn-line btn-sm"
+                          href={attorneyConsultationPathFor(entry.id)}
+                        >
+                          Complete consultation
+                        </AppLink>
+                      ) : null
+                    ) : (
+                      <JoinAction
+                        id={entry.id}
+                        href={attorneyConsultationPathFor(entry.id)}
+                        active={
+                          displayStateOf(entry) === "ready" ||
+                          displayStateOf(entry) === "live"
+                        }
+                        opensAt={entry.opensAt}
+                      />
+                    )}
                   </div>
                 </div>
               ),
