@@ -903,11 +903,16 @@ export default async function HomePage({
 }) {
   // Session state belongs to each request on the server; never prerender it.
   await connection();
-  const view = await getShellView(SUPABASE_SERVER_SESSION_SOURCE);
   const { jurisdiction, "rz-preview": previewValue } = await searchParams;
   // DEV-001 pass 6: the available-now filter's legal issue.
   const { practice_area: practiceArea } = await searchParams;
-  const directory = await homeDirectory(jurisdiction, practiceArea);
+  // The directory read does not depend on the session read, so it starts
+  // first and runs beside it (an early failure of the session read leaves
+  // this one's outcome unused).
+  const directoryRead = homeDirectory(jurisdiction, practiceArea);
+  directoryRead.catch(() => undefined);
+  const view = await getShellView(SUPABASE_SERVER_SESSION_SOURCE);
+  const directory = await directoryRead;
   // DEV-001 pass 7: the practice areas' home page copy (none without it).
   const presentations = await resolveAreaPresentations(DISCOVERY_SOURCES);
   const photos = await resolvePublicPhotoPaths(
