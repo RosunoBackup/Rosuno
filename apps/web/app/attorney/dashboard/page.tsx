@@ -296,6 +296,27 @@ function keepingSources(kept: Kept): AttorneyDashboardSources {
 // DEV-001 release 4: the applicant hub, for an attorney not approved yet.
 const APPLICANT_HUB = "/attorney/application";
 
+// Identical neighbours (same kind, same link) collapse into one row with a
+// count, so five practice-area decisions are one line, not five.
+function groupedUpdates(
+  entries: readonly CenterEntry[],
+): { entry: CenterEntry; count: number }[] {
+  const rows: { entry: CenterEntry; count: number }[] = [];
+  for (const entry of entries) {
+    const last = rows[rows.length - 1];
+    if (
+      last !== undefined &&
+      last.entry.type === entry.type &&
+      last.entry.linkPath === entry.linkPath
+    ) {
+      last.count += 1;
+    } else {
+      rows.push({ entry, count: 1 });
+    }
+  }
+  return rows;
+}
+
 function GateFrame({ children }: { readonly children: ReactNode }) {
   return (
     <AttorneyGate titleId="attorney-dashboard-title" title="Dashboard">
@@ -1007,7 +1028,7 @@ export default async function AttorneyDashboardPage({
             </p>
           ) : (
             <ul className="w-feed two">
-              {updates.map((entry) => (
+              {groupedUpdates(updates).map(({ entry, count }) => (
                 <li key={entry.id}>
                   <span
                     className={UPDATE_TONES[entry.type] ?? "w-fd info"}
@@ -1017,10 +1038,12 @@ export default async function AttorneyDashboardPage({
                     {entry.linkPath === null ? (
                       <span className="sm ell">
                         {notificationLabelFor(entry.type, "attorney")}
+                        {count > 1 ? ` (${count})` : ""}
                       </span>
                     ) : (
                       <AppLink className="sm ell link" href={entry.linkPath}>
                         {notificationLabelFor(entry.type, "attorney")}
+                        {count > 1 ? ` (${count})` : ""}
                       </AppLink>
                     )}
                   </span>
