@@ -1317,7 +1317,10 @@ export function OfferingModeForm({ mode }: { readonly mode: OfferingMode }) {
   const [state, formAction, pending] = useForm(setOfferingMode);
   return (
     <form action={formAction} className="aw-offering">
-      <Outcome state={state} />
+      {state.status === "outcome" &&
+      state.outcome === "settings_saved" ? null : (
+        <Outcome state={state} />
+      )}
       <div className="seg w-segsm" role="group" aria-label="What you offer">
         {OFFERING_CHOICES.map((choice) => (
           <FormSubmit
