@@ -5018,6 +5018,32 @@
       "drift_check": "clean",
       "rollback_plan": "Forward-only: a separately authorized corrective migration may restore the earlier bodies of intake_document_begin, intake_document_remove, resource_begin_voice_memo and resource_finalize_upload (20261229040000, 20261231010000), which accept materials only on a draft matter; no stored material, limit, ownership, disclosure or audit rule is changed by this one.",
       "depends_on": ["20261231120000_dev_001_presence_reconnect_grace"]
+    },
+    {
+      "migration_id": "20261231140000_dev_001_talk_now_open_nominal_end",
+      "migration_kind": "product",
+      "sequence": 185,
+      "artifact_path": "supabase/migrations/20261231140000_dev_001_talk_now_open_nominal_end.sql",
+      "authority_refs": [
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED",
+        "MVP-BUILD-SPECIFICATION-V1.0-LOCKED",
+        "TECHNICAL-ARCHITECTURE-V0.2-LOCKED",
+        "PHYSICAL-SUPABASE-POSTGRES-V1.0-LOCKED",
+        "DOMAIN-MODEL-V1.4-LOCKED",
+        "RELATIONAL-OBJECT-SPEC-V1.0-LOCKED",
+        "MASTER-BLUEPRINT-V1-LOCKED"
+      ],
+      "work_item_refs": ["WI-P2-DEV-001-ENGINEERING-PROGRAM"],
+      "decision_refs": ["DEC-20261125-DEV-001-ENGINEERING-PROGRAM"],
+      "release_refs": [],
+      "reviewed": false,
+      "reviewed_by": "pending designated human PR review",
+      "reviewed_at": null,
+      "applied_environment": "none",
+      "non_production_validation": true,
+      "drift_check": "clean",
+      "rollback_plan": "Forward-only: a separately authorized corrective migration may restore the earlier body of request_create (20261224010000), which counts a started, unended Talk Now consultation as open until its session ends; no stored record, price, eligibility or limit is changed by this one.",
+      "depends_on": ["20261231130000_dev_001_booking_review_materials"]
     }
   ]
 }
