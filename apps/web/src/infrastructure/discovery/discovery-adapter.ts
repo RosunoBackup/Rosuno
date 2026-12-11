@@ -276,6 +276,15 @@ const SHARED_READS: ReadonlySet<string> = new Set([
   "public_practice_area_presentations",
 ]);
 export const SHARED_READ_TTL_MS = 6000;
+// The catalogue of listed jurisdictions and practice areas (each area is
+// checked against every attorney's eligibility) and the areas' page copy
+// change only when staff or an attorney's standing changes: a minute is
+// enough to keep them off every page view.
+const SLOW_CHANGING_READS: ReadonlySet<string> = new Set([
+  "public_discovery_filters",
+  "public_practice_area_presentations",
+]);
+const SLOW_CHANGING_TTL_MS = 60000;
 const SHARED_READ_LIMIT = 400;
 
 type SharedEntry = { readonly at: number; readonly answer: Promise<unknown> };
@@ -289,14 +298,17 @@ function sharingClient(source: RequestClient, memo: SharedMemo): RequestClient {
     const key = `${name}|${JSON.stringify(args ?? null)}`;
     const now = Date.now();
     const kept = memo[key];
-    if (kept !== undefined && now - kept.at < SHARED_READ_TTL_MS) {
+    const ttl = SLOW_CHANGING_READS.has(name)
+      ? SLOW_CHANGING_TTL_MS
+      : SHARED_READ_TTL_MS;
+    if (kept !== undefined && now - kept.at < ttl) {
       return kept.answer;
     }
     // Keep the memo small: expired answers go when it grows.
     const keys = Object.keys(memo);
     if (keys.length >= SHARED_READ_LIMIT) {
       for (const old of keys) {
-        if (now - memo[old].at >= SHARED_READ_TTL_MS) {
+        if (now - memo[old].at >= SLOW_CHANGING_TTL_MS) {
           delete memo[old];
         }
       }
