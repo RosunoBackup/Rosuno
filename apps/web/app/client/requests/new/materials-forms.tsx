@@ -7,7 +7,7 @@
 // the client chose; the server recognizes the type from the bytes and
 // decides everything else again.
 
-import { useActionState } from "react";
+import { useActionState, useRef, useState } from "react";
 
 import {
   INITIAL_ACCESS_STATE,
@@ -184,6 +184,8 @@ export function RequestDocuments({
     uploadIntakeDocumentAction,
     INITIAL_DOCUMENT_STATE,
   );
+  const formRef = useRef<HTMLFormElement>(null);
+  const [chosen, setChosen] = useState<string | null>(null);
   const message =
     state.status === "idle" ||
     state.status === "saved" ||
@@ -215,7 +217,7 @@ export function RequestDocuments({
         </Stack>
       )}
       {open ? (
-        <form action={action}>
+        <form action={action} ref={formRef}>
           <input type="hidden" name="intake" value={intakeId} />
           <Stack gap="tight">
             <TextField
@@ -224,14 +226,21 @@ export function RequestDocuments({
               type="file"
               accept="application/pdf,image/png,image/jpeg"
               label="Add a document"
-              hint={`PDF, PNG or JPEG, up to ${sizeText(maxBytes)} each, up to ${maximum} in all. You can remove a document before you send your request.`}
-              required
+              hint={`PDF, PNG or JPEG, up to ${sizeText(maxBytes)} each, up to ${maximum} in all. Choosing a file adds it. You can remove a document before you send your request.`}
+              disabled={pending}
+              onChange={(event) => {
+                const input = event.currentTarget;
+                setChosen(input.files?.[0]?.name ?? null);
+                if (input.files !== null && input.files.length > 0) {
+                  formRef.current?.requestSubmit();
+                }
+              }}
             />
-            <Cluster>
-              <SubmitButton variant="secondary" disabled={pending}>
-                Add document
-              </SubmitButton>
-            </Cluster>
+            {pending ? (
+              <p className="sm muted" role="status" aria-live="polite">
+                {`Uploading ${chosen ?? "your document"}…`}
+              </p>
+            ) : null}
           </Stack>
         </form>
       ) : (

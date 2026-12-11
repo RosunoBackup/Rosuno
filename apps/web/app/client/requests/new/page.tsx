@@ -160,6 +160,7 @@ import {
   RequestDraft,
   RequestMessageField,
 } from "./forms.tsx";
+import { AutoContinue } from "./auto-continue.tsx";
 import { StrokeIcon } from "../../../../src/presentation/stroke-icon.tsx";
 
 export const metadata: Metadata = {
@@ -1258,44 +1259,63 @@ async function ChoiceReview({
                     Choose your consultation again first; your legal matter is
                     chosen next.
                   </p>
-                ) : view.intakes.length === 0 ? (
-                  <>
-                    {/* DEV-001 release 6 staging fixes (D-B): open matters,
-                        none in a practice area this attorney handles here. */}
-                    {view.unmatchedIntakes > 0 ? (
-                      <div className="l-mt14">
-                        <Alert tone="warning" title={MATTER_MISMATCH_TITLE}>
-                          {matterMismatchText(name)}
-                        </Alert>
-                      </div>
-                    ) : null}
-                    <InlineMatter view={view} />
-                  </>
                 ) : (
-                  <div className="l-mt14">
-                    {view.moreIntakes ? (
-                      <p className="xs subtle">
-                        Your newest legal matters are shown.
-                      </p>
-                    ) : null}
-                    {view.unmatchedIntakes > 0 ? (
-                      <p className="xs subtle">{matterMatchesOnlyText(name)}</p>
-                    ) : null}
-                    <SelectionForm
-                      selection={view.selection}
-                      choice={view.choice}
-                      intakes={view.intakes}
-                      submitLabel="Continue with this legal matter"
-                    />
-                    {view.matter?.status === "ready" ? (
-                      <details className="rz-rq-newmatter">
-                        <summary className="link sm">
-                          This is about something else: start a new legal matter
-                        </summary>
-                        <InlineMatter view={view} />
-                      </details>
-                    ) : null}
-                  </div>
+                  <AutoContinue
+                    fields={[
+                      ...selectionFields(view.selection),
+                      ...bookingChoiceQuery(view.choice)
+                        .map((pair) => pair.split("=") as [string, string])
+                        .filter(([name]) => name !== "day"),
+                    ]}
+                    here={reviewSelectionPathOf(view.selection, view.choice)}
+                    fallback={
+                      view.intakes.length === 0 ? (
+                        <>
+                          {/* DEV-001 release 6 staging fixes (D-B): open matters,
+                        none in a practice area this attorney handles here. */}
+                          {view.unmatchedIntakes > 0 ? (
+                            <div className="l-mt14">
+                              <Alert
+                                tone="warning"
+                                title={MATTER_MISMATCH_TITLE}
+                              >
+                                {matterMismatchText(name)}
+                              </Alert>
+                            </div>
+                          ) : null}
+                          <InlineMatter view={view} />
+                        </>
+                      ) : (
+                        <div className="l-mt14">
+                          {view.moreIntakes ? (
+                            <p className="xs subtle">
+                              Your newest legal matters are shown.
+                            </p>
+                          ) : null}
+                          {view.unmatchedIntakes > 0 ? (
+                            <p className="xs subtle">
+                              {matterMatchesOnlyText(name)}
+                            </p>
+                          ) : null}
+                          <SelectionForm
+                            selection={view.selection}
+                            choice={view.choice}
+                            intakes={view.intakes}
+                            submitLabel="Continue with this legal matter"
+                          />
+                          {view.matter?.status === "ready" ? (
+                            <details className="rz-rq-newmatter">
+                              <summary className="link sm">
+                                This is about something else: start a new legal
+                                matter
+                              </summary>
+                              <InlineMatter view={view} />
+                            </details>
+                          ) : null}
+                        </div>
+                      )
+                    }
+                  />
                 )}
               </section>
             </div>
