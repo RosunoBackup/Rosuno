@@ -44,6 +44,7 @@ import {
 
 import {
   INITIAL_SCHEDULE_STATE,
+  type OfferingMode,
   type PublishOperation,
   type ScheduleActionState,
   type ScheduleOutcome,
@@ -84,6 +85,7 @@ import {
   saveBookingSettings,
   setHoursOnDate,
   setInstantMode,
+  setOfferingMode,
   setPreferredZone,
   turnOffWeekday,
 } from "./actions.ts";
@@ -1288,6 +1290,55 @@ export function RemoveBlackoutForm({
 // to this account (a profile not approved yet, or Talk Now not set up for the
 // platform); turning it off is always offered. The server decides again on
 // every submission.
+const OFFERING_CHOICES: readonly {
+  readonly mode: OfferingMode;
+  readonly label: string;
+  readonly hint: string;
+}[] = Object.freeze([
+  {
+    mode: "both",
+    label: "Talk Now and scheduled",
+    hint: "Take instant calls and booked consultations.",
+  },
+  {
+    mode: "talk_now",
+    label: "Talk Now only",
+    hint: "Instant calls only. No weekly hours needed.",
+  },
+  {
+    mode: "scheduled",
+    label: "Scheduled only",
+    hint: "Booked consultations only, during your hours.",
+  },
+]);
+
+// What the attorney offers: one choice, saved the moment it is pressed.
+export function OfferingModeForm({ mode }: { readonly mode: OfferingMode }) {
+  const [state, formAction, pending] = useForm(setOfferingMode);
+  return (
+    <form action={formAction} className="aw-offering">
+      <Outcome state={state} />
+      <div className="seg w-segsm" role="group" aria-label="What you offer">
+        {OFFERING_CHOICES.map((choice) => (
+          <FormSubmit
+            key={choice.mode}
+            name="mode"
+            value={choice.mode}
+            className={choice.mode === mode ? "on" : undefined}
+            aria-pressed={choice.mode === mode}
+            disabled={pending}
+          >
+            {choice.label}
+          </FormSubmit>
+        ))}
+      </div>
+      <p className="xs muted">
+        {OFFERING_CHOICES.find((choice) => choice.mode === mode)?.hint}
+      </p>
+    </form>
+  );
+}
+
 export function InstantForm({
   on,
   available,

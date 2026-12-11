@@ -1074,7 +1074,7 @@ test("R4-AV-10. no new page or form writes an inline style or raw HTML; the mont
 test("R4-AV-11. Booking rules are the page's only settings besides the hours, read from the database with no value or default of its own; Offerings & fees never shows a client fee or total (A8)", () => {
   const page = codeOf(read("app/attorney/schedule/page.tsx"));
   assert.ok(page.includes("<BookingSettingsForm"));
-  assert.ok(page.includes("await resolveSchedulingSettings("));
+  assert.ok(page.includes("resolveSchedulingSettings("));
   assert.doesNotMatch(page, /<ResponseHoursForm|<select|<input/);
   for (const file of [
     "app/attorney/offers/page.tsx",

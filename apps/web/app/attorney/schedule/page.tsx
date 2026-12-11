@@ -42,6 +42,7 @@ import {
   knownTimeZones,
   localToday,
   resolveAttorneySchedule,
+  resolveOfferingMode,
   resolveScheduleCalendar,
   resolveSchedulingSettings,
   settingChoiceOf,
@@ -81,6 +82,7 @@ import { TalkNowDesktopAlerts } from "../../../src/presentation/talk-now-alerts.
 import { requireSteppedUp } from "../../account/gate.ts";
 import {
   BookingSettingsForm,
+  OfferingModeForm,
   ZoneClock,
   ZonePicker,
   ZoneProvider,
@@ -326,9 +328,10 @@ export default async function AttorneySchedulePage({
         ? today
         : `${month}-01`;
   // Booking rules (preparation, recovery, notice), beside the hours.
-  const settingsPage = await resolveSchedulingSettings(
-    ATTORNEY_SCHEDULE_SOURCES,
-  );
+  const [settingsPage, offering] = await Promise.all([
+    resolveSchedulingSettings(ATTORNEY_SCHEDULE_SOURCES),
+    resolveOfferingMode(ATTORNEY_SCHEDULE_SOURCES),
+  ]);
   // The month shown, from the attorney's own calendar read (never further
   // back than the database answers).
   const grid = monthGridOf(month);
@@ -366,6 +369,17 @@ export default async function AttorneySchedulePage({
         // (hours are prepared from the applicant workspace's Overview).
         applicant={view.stage === "approved" ? null : "/attorney/dashboard"}
       >
+        {offering === null ? null : (
+          <section
+            className="w-box w-card2 aw-offering-card"
+            aria-labelledby="offering-title"
+          >
+            <h2 className="w-h2" id="offering-title">
+              What you offer
+            </h2>
+            <OfferingModeForm mode={offering} />
+          </section>
+        )}
         <HoursSection
           rules={view.rules}
           blackouts={view.blackouts}
