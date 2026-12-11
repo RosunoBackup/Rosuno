@@ -672,3 +672,13 @@
   margin: 0 0 12px;
   text-align: right;
 }
+
+/* The profile's "Next opening" pill wraps inside its column instead of
+   running past the card edge when both zones are shown. */
+.rz-pf-pills .pill {
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  line-height: 1.35;
+  padding-block: 4px;
+}
