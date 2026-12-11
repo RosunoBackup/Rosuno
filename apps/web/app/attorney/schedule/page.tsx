@@ -380,24 +380,39 @@ export default async function AttorneySchedulePage({
             <OfferingModeForm mode={offering} />
           </section>
         )}
-        <HoursSection
-          rules={view.rules}
-          blackouts={view.blackouts}
-          entries={monthEntries}
-          grid={grid}
-          zone={zone}
-          month={month}
-          thisMonth={thisMonth}
-          lastMonth={lastMonth}
-          today={today}
-          selected={selected}
-        >
-          <TalkNowCard
-            instant={view.instant}
-            approved={view.stage === "approved"}
-            zone={view.displayZone}
-          />
-        </HoursSection>
+        {offering === "talk_now" ? (
+          <>
+            <p className="sm muted">
+              You take Talk Now calls only, so no weekly hours are needed.
+              Choose “Talk Now and scheduled” above to take booked consultations
+              too.
+            </p>
+            <TalkNowCard
+              instant={view.instant}
+              approved={view.stage === "approved"}
+              zone={view.displayZone}
+            />
+          </>
+        ) : (
+          <HoursSection
+            rules={view.rules}
+            blackouts={view.blackouts}
+            entries={monthEntries}
+            grid={grid}
+            zone={zone}
+            month={month}
+            thisMonth={thisMonth}
+            lastMonth={lastMonth}
+            today={today}
+            selected={selected}
+          >
+            <TalkNowCard
+              instant={view.instant}
+              approved={view.stage === "approved"}
+              zone={view.displayZone}
+            />
+          </HoursSection>
+        )}
         <BookingRules page={settingsPage} />
       </AttorneyWorkspace>
     </ZoneProvider>
