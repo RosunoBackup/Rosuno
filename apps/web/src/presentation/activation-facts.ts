@@ -177,6 +177,7 @@ export function checklistFromReads({
   areas,
   offers,
   hours,
+  offering = "both",
   photo,
   twoStep,
   activation,
@@ -189,6 +190,8 @@ export function checklistFromReads({
   readonly areas: PracticeAreaOverview;
   readonly offers: OffersLike | null;
   readonly hours: boolean | null;
+  // What the attorney offers: Talk Now only needs no hours.
+  readonly offering?: "both" | "talk_now" | "scheduled";
   readonly photo: OwnPhotoView | null;
   readonly twoStep: "on" | "off" | "unknown";
   readonly activation: MarketplaceActivation | null;
@@ -228,7 +231,14 @@ export function checklistFromReads({
           },
     photo: photoFactOf(photo),
     fees: feesFactOf(offers),
-    hours,
+    // One truth: once the database's own readiness read has answered, the
+    // availability item follows it (a weekly rule or a date), never a
+    // separate reading of the schedule.
+    hours:
+      activation !== null && activation.status === "ready"
+        ? activation.weeklyRules > 0
+        : hours,
+    offering,
     twoStep,
     configuredPending,
     verification: verificationFactsOf(rows, {

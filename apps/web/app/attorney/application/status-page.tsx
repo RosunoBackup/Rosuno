@@ -85,6 +85,7 @@ import {
 import {
   hasWeeklyHours,
   resolveAttorneySchedule,
+  resolveOfferingMode,
 } from "../../../src/application/attorney-schedule.ts";
 import { resolveAttorneyOffers } from "../../../src/application/consultation-offers.ts";
 import { informationItemsOf } from "../../../src/application/information-request-items.ts";
@@ -175,6 +176,8 @@ type StatusReads = {
   readonly photo: Awaited<ReturnType<typeof resolveOwnPhoto>> | null;
   // DEV-001 release 6 (pass 18a): the marketplace activation read.
   readonly activation: Awaited<ReturnType<typeof resolveMarketplaceActivation>>;
+  // DEV-001: what the attorney offers (null when it cannot be read).
+  readonly offering: Awaited<ReturnType<typeof resolveOfferingMode>>;
 };
 
 // The status cards' own reads, each deciding access again: the
@@ -192,13 +195,14 @@ export async function statusReadsOf(stage: Stage): Promise<StatusReads> {
   // weekly hours and time off). DEV-001 release 5: and the offers.
   // DEV-001 release 6 (pass 18a): the photo at every stage, and the
   // marketplace activation read, for the checklist.
-  const [offers, schedule, photo, activation] = await Promise.all([
+  const [offers, schedule, photo, activation, offering] = await Promise.all([
     resolveAttorneyOffers(OFFER_SOURCES),
     resolveAttorneySchedule(ATTORNEY_SCHEDULE_SOURCES),
     setup.status === "ready"
       ? resolveOwnPhoto(ATTORNEY_PHOTO_SOURCES, setup.attorneyId)
       : Promise.resolve(null),
     resolveMarketplaceActivation(ACTIVATION_SOURCES),
+    resolveOfferingMode(ATTORNEY_SCHEDULE_SOURCES),
   ]);
   void stage;
   return {
@@ -210,6 +214,7 @@ export async function statusReadsOf(stage: Stage): Promise<StatusReads> {
     readiness,
     photo,
     activation,
+    offering,
   };
 }
 
@@ -257,6 +262,7 @@ export function StatusPage({
     areas,
     offers,
     hours: schedule === null || schedule.status !== "ready" ? null : hoursDone,
+    offering: reads.offering ?? "both",
     photo: reads.photo,
     twoStep,
     activation: reads.activation,

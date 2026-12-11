@@ -3602,6 +3602,8 @@ const SCHEDULE_RPCS = Object.freeze([
   "attorney_create_blackout",
   "attorney_remove_blackout",
   "attorney_set_instant_intent",
+  "attorney_offering_mode",
+  "attorney_set_offering_mode",
   "scheduling_touch_session",
   "scheduling_end_session",
   // DEV-001 release 6 staging fixes (F6): the attorney's own preferred time

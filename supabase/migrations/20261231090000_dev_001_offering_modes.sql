@@ -65,7 +65,7 @@ comment on function public.attorney_set_offering_mode(text) is
   'DEV-001 (authenticated; single-factor allowed while preparing): the attorney''s own choice of what to offer: both, talk_now or scheduled. Talk Now only needs no weekly hours and publishes no scheduled availability; scheduled only does not take Talk Now. Audited. Outcomes: applied, unchanged, invalid, denied.';
 
 create function public.attorney_offering_mode()
-returns text
+returns table (offering_mode text)
 language plpgsql
 volatile
 security definer
@@ -77,9 +77,9 @@ declare
 begin
   v_profile := public.lock_current_attorney_profile_preactivation(false, 'preparation');
   if v_profile.id is null then
-    return null;
+    return;
   end if;
-  return coalesce(
+  return query select coalesce(
     (select s.offering_mode from public.attorney_scheduling_settings as s where s.attorney_id = v_profile.id),
     'both'
   );
@@ -90,7 +90,7 @@ revoke all on function public.attorney_offering_mode() from public, anon, authen
 grant execute on function public.attorney_offering_mode() to authenticated;
 
 comment on function public.attorney_offering_mode() is
-  'DEV-001 (authenticated; single-factor allowed while preparing): the attorney''s own choice of what to offer: both, talk_now or scheduled; both when none is recorded; null for a caller with no Attorney Profile in the preparation scope.';
+  'DEV-001 (authenticated; single-factor allowed while preparing): the attorney''s own choice of what to offer: both, talk_now or scheduled; one row, both when none is recorded; no row for a caller with no Attorney Profile in the preparation scope.';
 
 create or replace function public.scheduling_offered_windows(
   p_attorney uuid,

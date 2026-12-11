@@ -943,6 +943,37 @@
   margin: 8px 0 0;
 }
 
+.gs-compact {
+  max-width: none;
+  gap: 0;
+  margin: 0 0 var(--gap, 16px);
+  padding: 10px 16px;
+  border: 1px solid var(--line, #e8e7e2);
+  border-radius: 12px;
+  background: var(--card, #fff);
+}
+.gs-compact > .gs-sum {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+.gs-compact > .gs-sum::-webkit-details-marker {
+  display: none;
+}
+.gs-sumtext {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  min-width: 0;
+}
+.gs-compact .gs-list {
+  margin-top: 8px;
+}
+
 .gs-head {
   display: flex;
   align-items: baseline;

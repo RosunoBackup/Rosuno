@@ -426,8 +426,8 @@ test("P17C1-3. only the single-factor pages' own changes pass for a never-enroll
     // DEV-001 release 6 staging fixes (P4): and the booking settings and
     // the response hours confirmation, each with it. DEV-001 release 6
     // staging fixes (P4, F12): and the draft's preview and publication.
-    assert.equal(code.match(/, SINGLE_FACTOR_SCOPE, \);/g)?.length, 16);
-    assert.equal(code.match(/export async function /g)?.length, 17);
+    assert.equal(code.match(/, SINGLE_FACTOR_SCOPE, \);/g)?.length, 17);
+    assert.equal(code.match(/export async function /g)?.length, 18);
   }
   // Every other attorney action module keeps the full gate.
   for (const file of [

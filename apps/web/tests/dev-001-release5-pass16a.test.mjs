@@ -820,7 +820,7 @@ test("R5-9. fees before approval: the offers page and the status hub say they ar
   const checklist = codeOf(read("src/application/activation-checklist.ts"));
   assert.ok(
     checklist.includes(
-      '"Fees and weekly hours are set: clients can book you once you\'re live."',
+      '"Fees and availability are set: clients can book you once you\'re live."',
     ),
   );
   assert.ok(

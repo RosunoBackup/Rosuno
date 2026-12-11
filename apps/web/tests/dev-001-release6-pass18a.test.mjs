@@ -308,7 +308,7 @@ test("P18A-3. who acts: staff checks are never attorney tasks; fees, hours and t
   assert.equal(list.booking.ok, false);
   assert.equal(
     list.booking.text,
-    "Not bookable yet: set your fees and add weekly hours.",
+    "Not bookable yet: set your fees and add availability.",
   );
   assert.equal(
     list.listing.text,

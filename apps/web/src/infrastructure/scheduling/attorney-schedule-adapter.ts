@@ -308,6 +308,11 @@ export function createAttorneyScheduleReads(
           observedRead("attorney_time_zone", deadlineMs, () =>
             client.rpc("attorney_time_zone"),
           ),
+        // DEV-001: what the attorney offers (both, Talk Now only, scheduled only).
+        offeringMode: () =>
+          observedRead("attorney_offering_mode", deadlineMs, () =>
+            client.rpc("attorney_offering_mode"),
+          ),
         // DEV-001 release 6 staging fixes (P4): the attorney's own scheduling
         // settings and the jurisdictions' values and options.
         schedulingSettings: () =>
@@ -409,6 +414,13 @@ export function createAttorneyScheduleWrites(
               p_enabled: enabled,
             }),
           (result) => textAnswerOf(result, INSTANT_OUTCOMES),
+        ),
+      setOfferingMode: (mode: string) =>
+        observedWrite(
+          "attorney_set_offering_mode",
+          deadlineMs,
+          () => client.rpc("attorney_set_offering_mode", { p_mode: mode }),
+          (result) => textAnswerOf(result, SCHEDULING_SETTINGS_OUTCOMES),
         ),
       touchSession: () =>
         observedWrite(

@@ -502,7 +502,7 @@ test("RT-M4. the checklist asks for no response hours (they follow the platform'
   const missing = checklistOf(facts({ fees: "not-set", hours: false }));
   assert.equal(
     missing.booking.text,
-    "Not bookable yet: set your fees and add weekly hours.",
+    "Not bookable yet: set your fees and add availability.",
   );
   const dashboard = flat(read("app/attorney/dashboard/page.tsx"));
   assert.doesNotMatch(dashboard, /responseHours|resolveSchedulingSettings/);

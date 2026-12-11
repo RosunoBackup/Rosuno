@@ -32,6 +32,7 @@ import {
   saveSchedulingSettings,
   setDateHours,
   switchInstantMode,
+  chooseOfferingMode,
   type ImpactsState,
   type ScheduleActionState,
 } from "../../../src/application/attorney-schedule.ts";
@@ -250,6 +251,17 @@ export async function publishChanges(
 ): Promise<ScheduleActionState> {
   return gated(
     () => publishAvailability(ATTORNEY_SCHEDULE_SOURCES, formData),
+    SINGLE_FACTOR_SCOPE,
+  );
+}
+
+// DEV-001: what the attorney offers (both, Talk Now only, scheduled only).
+export async function setOfferingMode(
+  _previous: ScheduleActionState,
+  formData: FormData,
+): Promise<ScheduleActionState> {
+  return gated(
+    () => chooseOfferingMode(ATTORNEY_SCHEDULE_SOURCES, formData),
     SINGLE_FACTOR_SCOPE,
   );
 }

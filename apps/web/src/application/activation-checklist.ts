@@ -101,6 +101,8 @@ export type ChecklistFacts = {
   // null: the read could not be made.
   readonly fees: "set" | "not-set" | "locked" | null;
   readonly hours: boolean | null;
+  // What the attorney offers; Talk Now only needs no hours.
+  readonly offering?: "both" | "talk_now" | "scheduled";
   readonly twoStep: "on" | "off" | "unknown";
   // Before submission: practice-area drafts still missing what configured
   // requirements ask for.
@@ -124,6 +126,10 @@ export type Checklist = {
   readonly booking: { readonly ok: boolean; readonly text: string };
   readonly canGoLive: boolean;
   readonly canPause: boolean;
+  // Everything the attorney can do is done, yet the database's own readiness
+  // read says not ready: what remains is Rosuno's or the listing's, never a
+  // finished checklist.
+  readonly blocked: boolean;
   readonly progress: { readonly done: number; readonly total: number };
 };
 
@@ -290,21 +296,31 @@ export function checklistOf(facts: ChecklistFacts): Checklist {
       ),
     );
   }
+  const talkNowOnly = facts.offering === "talk_now";
   items.push(
-    facts.hours === true
-      ? item("hours", "done", "Weekly availability", "Set.", [
-          "/attorney/schedule",
-          "Review",
-        ])
-      : item(
+    talkNowOnly
+      ? item(
           "hours",
-          "you",
-          "Choose your availability",
-          facts.hours === null
-            ? "Can't be checked right now."
-            : "Needed before clients can book you.",
-          ["/attorney/schedule", "Add hours"],
-        ),
+          "na",
+          "Availability",
+          "You offer Talk Now only: no hours are needed.",
+          ["/attorney/schedule", "Change"],
+          false,
+        )
+      : facts.hours === true
+        ? item("hours", "done", "Availability", "Set.", [
+            "/attorney/schedule",
+            "Review",
+          ])
+        : item(
+            "hours",
+            "you",
+            "Choose your availability",
+            facts.hours === null
+              ? "Can't be checked right now."
+              : "Needed before clients can book you.",
+            ["/attorney/schedule", "Add hours"],
+          ),
   );
 
   // --- Two-step sign-in (DEC-20261201-MFA-ACTIVATION).
@@ -433,22 +449,22 @@ export function checklistOf(facts: ChecklistFacts): Checklist {
   }
   // --- Listing eligibility and booking readiness, each on its own.
   const booking =
-    facts.fees === "set" && facts.hours === true
+    facts.fees === "set" && (facts.hours === true || talkNowOnly)
       ? activation?.listingState === "live" && activation.listed.length > 0
         ? {
             ok: true,
-            text: "Clients can book you: fees and weekly hours are set.",
+            text: "Clients can book you: fees and availability are set.",
           }
         : {
             ok: true,
-            text: "Fees and weekly hours are set: clients can book you once you're live.",
+            text: "Fees and availability are set: clients can book you once you're live.",
           }
       : {
           ok: false,
           text: `Not bookable yet: ${names(
             [
               facts.fees === "set" ? null : "set your fees",
-              facts.hours === true ? null : "add weekly hours",
+              facts.hours === true || talkNowOnly ? null : "add availability",
             ].filter((part) => part !== null),
           )}.`,
         };
@@ -520,6 +536,13 @@ export function checklistOf(facts: ChecklistFacts): Checklist {
     booking: Object.freeze(booking),
     canGoLive,
     canPause,
+    blocked:
+      approved &&
+      activation !== null &&
+      activation.status === "ready" &&
+      !activation.ready &&
+      activation.listingState !== "live" &&
+      requiredFromYou.length === 0,
     progress: Object.freeze({
       done: counted.filter((entry) => entry.group === "done").length,
       total: counted.length,

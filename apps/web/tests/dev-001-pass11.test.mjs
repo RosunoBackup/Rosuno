@@ -59,7 +59,7 @@ test("P11-1. the Overview's 'To finish' card: after the activity counts, and onl
     code
       .replace(/\s+/g, " ")
       .includes(
-        'const [offers, setup, readiness, areas, activation] = activity.status === "ready" ? await Promise.all([',
+        'const [offers, setup, readiness, areas, activation, offering] = activity.status === "ready" ? await Promise.all([',
       ),
   );
   assert.ok(code.includes('title="Availability"'));

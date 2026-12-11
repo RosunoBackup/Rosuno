@@ -113,6 +113,7 @@ import {
 import {
   hasWeeklyHours,
   resolveAttorneySchedule,
+  resolveOfferingMode,
   type ScheduleView,
 } from "../../../src/application/attorney-schedule.ts";
 import { resolveAttorneyEarnings } from "../../../src/application/client-payments.ts";
@@ -743,7 +744,7 @@ export default async function AttorneyDashboardPage({
   // readiness, the practice areas, the photo and the activation read (each
   // deciding access again). It replaces "Your listing" and "To finish"
   // (hosted E2E r119 D3: no status line is a to-do any more).
-  const [offers, setup, readiness, areas, activation] =
+  const [offers, setup, readiness, areas, activation, offering] =
     activity.status === "ready"
       ? await Promise.all([
           resolveAttorneyOffers(OFFER_SOURCES),
@@ -751,8 +752,9 @@ export default async function AttorneyDashboardPage({
           resolveListingReadiness(ATTORNEY_PROFESSIONAL_SOURCES),
           resolvePracticeAreaOverview(PRACTICE_AREA_SOURCES),
           resolveMarketplaceActivation(ACTIVATION_SOURCES),
+          resolveOfferingMode(ATTORNEY_SCHEDULE_SOURCES),
         ])
-      : [null, null, null, null, null];
+      : [null, null, null, null, null, null];
   const photo =
     setup !== null && setup.status === "ready"
       ? await resolveOwnPhoto(ATTORNEY_PHOTO_SOURCES, setup.attorneyId)
@@ -773,6 +775,7 @@ export default async function AttorneyDashboardPage({
             kept.schedule?.status === "ready"
               ? hasWeeklyHours(kept.schedule.rules)
               : null,
+          offering: offering ?? "both",
           photo,
           // The Overview passed the step-up gate: this session is verified.
           twoStep: "on",
@@ -831,12 +834,6 @@ export default async function AttorneyDashboardPage({
           attorney: null,
           client: null,
         });
-  // A brand-new attorney has nothing to report yet: the work cards that only
-  // restate "nothing" stay out of the way until there is something in them.
-  const hasHistory =
-    (waiting ?? 0) > 0 ||
-    current !== null ||
-    (earnings !== null && earnings.totals.length > 0);
   return (
     <AttorneyWorkspace
       section="dashboard"
@@ -852,6 +849,7 @@ export default async function AttorneyDashboardPage({
       {/* DEV-001 release 6 (pass 18a): the activation panel, first. */}
       {checklist === null ? null : (
         <GettingStarted
+          compact
           checklist={checklist}
           control={
             checklist.canGoLive ? (
@@ -866,7 +864,7 @@ export default async function AttorneyDashboardPage({
           title="Needs your attention"
           count={waiting === null || waiting === 0 ? undefined : waiting}
           link={{ href: "/attorney/requests", label: "All requests" }}
-          place={current === null ? "w-z12 w-att" : "w-z7 w-att"}
+          place="w-z7 w-att"
         >
           {requests === null ? (
             <Unavailable />
@@ -896,10 +894,10 @@ export default async function AttorneyDashboardPage({
             </div>
           )}
         </Card>
-        {current === null ? null : (
+        {
           <Card
             id="dashboard-consultations"
-            title="Up next"
+            title="Today"
             link={{ href: "/attorney/schedule/week", label: "Calendar" }}
             place="w-z5 w-today"
           >
@@ -919,9 +917,9 @@ export default async function AttorneyDashboardPage({
               </>
             )}
           </Card>
-        )}
+        }
 
-        {hasHistory ? (
+        {
           <Card
             id="dashboard-performance"
             title="Performance"
@@ -979,9 +977,8 @@ export default async function AttorneyDashboardPage({
               <span className="xs subtle grow">{EARNINGS_NOTE}</span>
             </div>
           </Card>
-        ) : null}
-        {/* An empty "Coming up" repeats "Up next"'s empty line: omitted. */}
-        {consultations !== null && coming.length === 0 ? null : (
+        }
+        {
           <Card
             id="dashboard-coming"
             title="Coming up"
@@ -1017,7 +1014,7 @@ export default async function AttorneyDashboardPage({
               </div>
             )}
           </Card>
-        )}
+        }
         <Card id="dashboard-alerts" title="Recent updates" place="w-rec">
           {/* DEV-001 pass 11 (A-UP-2): the newest Notifications, then the
               alerts under their own label. */}

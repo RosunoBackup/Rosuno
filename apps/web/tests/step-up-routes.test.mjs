@@ -560,7 +560,7 @@ test("S2-R4. every attorney and staff server action asks the gate before its use
       );
       assert.equal(
         code.match(/ {4}SINGLE_FACTOR_SCOPE,\n {2}\);/g).length,
-        16,
+        17,
         file,
       );
     }
@@ -730,7 +730,7 @@ test("S2-R4. every attorney and staff server action asks the gate before its use
       // booking settings and the response hours confirmation (two more).
       // DEV-001 release 6 staging fixes (P4, F12): and the draft's preview
       // and publication as one set (two more).
-      "app/attorney/schedule/actions.ts": 17,
+      "app/attorney/schedule/actions.ts": 18,
       // DEV-001 release 4 (pass 14b): the offers' two changes and "Publish
       // changes" (one plan of the same two writes).
       "app/attorney/offers/actions.ts": 3,

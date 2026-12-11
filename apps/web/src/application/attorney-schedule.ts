@@ -142,6 +142,8 @@ export type AttorneyScheduleReads = {
   // DEV-001 release 6 staging fixes (F6): the attorney's own preferred time
   // zone (attorney_time_zone: one row, null when none is recorded).
   readonly timeZone: () => Promise<RowsResult>;
+  // DEV-001: what the attorney offers (attorney_offering_mode: one row).
+  readonly offeringMode: () => Promise<RowsResult>;
   // DEV-001 release 6 staging fixes (P4): the attorney's own scheduling
   // settings (attorney_scheduling_settings: one row) and, per licensed
   // jurisdiction, the values, options and suggestion that apply
@@ -254,6 +256,8 @@ export type AttorneyScheduleWrites = {
   readonly createBlackout: (input: BlackoutInput) => Promise<CallAnswer>;
   readonly removeBlackout: (blackoutId: string) => Promise<CallAnswer>;
   readonly setInstant: (enabled: boolean) => Promise<CallAnswer>;
+  // DEV-001: attorney_set_offering_mode (both, talk_now, scheduled).
+  readonly setOfferingMode: (mode: string) => Promise<CallAnswer>;
   readonly touchSession: () => Promise<CallAnswer>;
   // DEV-001 release 6 staging fixes (F6): records the attorney's own
   // preferred time zone (attorney_set_time_zone); with onlyIfUnset the
@@ -2962,4 +2966,51 @@ export async function previewAvailabilityImpacts(
   } catch {
     return unavailable;
   }
+}
+
+// DEV-001: what the attorney offers. "both" is the default; Talk Now only
+// needs no weekly or dated hours; scheduled only takes no Talk Now.
+export const OFFERING_MODES = Object.freeze([
+  "both",
+  "talk_now",
+  "scheduled",
+] as const);
+export type OfferingMode = (typeof OFFERING_MODES)[number];
+
+export async function resolveOfferingMode(
+  sources: AttorneyScheduleSources,
+): Promise<OfferingMode | null> {
+  try {
+    const reads = await portFrom(sources.reads);
+    if (reads === null) {
+      return null;
+    }
+    const rows = rowsOf(await attempt(() => reads.offeringMode()));
+    const mode =
+      rows !== null && rows.length === 1
+        ? readExact(rows[0], ["offering_mode"])?.get("offering_mode")
+        : undefined;
+    return OFFERING_MODES.find((entry) => entry === mode) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function chooseOfferingMode(
+  sources: AttorneyScheduleSources,
+  formData: FormData,
+): Promise<ScheduleActionState> {
+  const mode = readFormFields(formData).get("mode");
+  const chosen = OFFERING_MODES.find((entry) => entry === mode);
+  if (chosen === undefined) {
+    return invalid({ submit: ["Choose what you offer."] });
+  }
+  return withWrites(sources, async (writes) =>
+    settle(await attempt(() => writes.setOfferingMode(chosen)), {
+      applied: outcomeState("settings_saved"),
+      unchanged: outcomeState("settings_saved"),
+      not_offered: REJECTED_BY_DATABASE,
+      invalid: REJECTED_BY_DATABASE,
+    }),
+  );
 }
