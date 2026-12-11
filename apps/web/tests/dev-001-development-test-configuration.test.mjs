@@ -173,12 +173,11 @@ test("DTC-1. the definitions are exactly the runbook's thirteen and the two pass
   assert.deepEqual(Object.keys(requestSet), ["schema", "default"]);
   for (const kind of ["area", "subcategories"]) {
     const reqs = requestSet.default[kind];
-    assert.equal(reqs.statement_required, true);
-    assert.equal(reqs.questions.length, 1);
-    assert.match(reqs.questions[0].label, /^DEV TEST /);
-    assert.deepEqual(reqs.acknowledgments, [
-      { key: "dev_test_acknowledgment", text: "[final text pending counsel]" },
-    ]);
+    // A development request invents no question, no acknowledgment and no
+    // mandatory statement: nothing the product would not itself ask.
+    assert.equal(reqs.statement_required, false);
+    assert.deepEqual(reqs.questions, []);
+    assert.deepEqual(reqs.acknowledgments, []);
     assert.ok(reqs.documents.max_count >= 1 && reqs.documents.max_count <= 5);
   }
   // No id is written into the definitions: the jurisdiction and the mode are

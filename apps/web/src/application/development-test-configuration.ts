@@ -46,22 +46,14 @@ function frozen<T>(value: T): T {
 // (never final wording).
 export const DEVELOPMENT_PLACEHOLDER_TEXT = "[final text pending counsel]";
 
+// A development request asks for nothing the product would not ask: no
+// invented question, no placeholder acknowledgment, no mandatory statement.
 function developmentRequestRequirements(): Record<string, unknown> {
   return {
-    statement_required: true,
-    questions: [
-      {
-        key: "dev_test_question",
-        label: "DEV TEST question",
-        help: null,
-        required: true,
-        max_length: 500,
-      },
-    ],
+    statement_required: false,
+    questions: [],
     documents: { required: false, max_count: 2 },
-    acknowledgments: [
-      { key: "dev_test_acknowledgment", text: DEVELOPMENT_PLACEHOLDER_TEXT },
-    ],
+    acknowledgments: [],
   };
 }
 

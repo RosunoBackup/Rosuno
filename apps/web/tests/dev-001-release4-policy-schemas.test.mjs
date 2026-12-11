@@ -339,10 +339,20 @@ test("PS-8. the difference lists each changed setting once, with its label and b
   ]);
   assert.deepEqual(parameterDiff("fee", true, before, before), []);
   const requests = definitionOf("practice-area-request").parameters;
-  const changed = JSON.parse(JSON.stringify(requests));
+  const asked = JSON.parse(JSON.stringify(requests));
+  asked.default.area.questions = [
+    {
+      key: "dev_test_question",
+      label: "DEV TEST question",
+      help: null,
+      required: true,
+      max_length: 500,
+    },
+  ];
+  const changed = JSON.parse(JSON.stringify(asked));
   changed.default.area.questions[0].max_length = 800;
   assert.deepEqual(
-    parameterDiff("practice_area_request", false, requests, changed),
+    parameterDiff("practice_area_request", false, asked, changed),
     [
       {
         label:

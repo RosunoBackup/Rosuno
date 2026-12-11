@@ -33,6 +33,19 @@ function edit(key, change) {
   };
 }
 
+// The development request requirements ask no question; the cases that
+// probe a question's rules first give the area one.
+const ONE_QUESTION = {
+  key: "dev_test_question",
+  label: "DEV TEST question",
+  help: null,
+  required: true,
+  max_length: 500,
+};
+const withQuestion = (p) => {
+  p.default.area.questions = [{ ...ONE_QUESTION }];
+};
+
 function editCase(name, key, change, expected) {
   const { type, scoped, parameters } = edit(key, change);
   return hand(name, type, scoped, parameters, expected);
@@ -888,6 +901,7 @@ export const HAND_CASES = Object.freeze([
     "requests: a question with an empty label",
     "practice-area-request",
     (p) => {
+      withQuestion(p);
       p.default.area.questions[0].label = "";
     },
     false,
@@ -896,6 +910,7 @@ export const HAND_CASES = Object.freeze([
     "requests: a label with a trailing space",
     "practice-area-request",
     (p) => {
+      withQuestion(p);
       p.default.area.questions[0].label = "DEV TEST question ";
     },
     false,
@@ -904,6 +919,7 @@ export const HAND_CASES = Object.freeze([
     "requests: two questions with one key",
     "practice-area-request",
     (p) => {
+      withQuestion(p);
       p.default.area.questions.push({ ...p.default.area.questions[0] });
     },
     false,
@@ -912,6 +928,7 @@ export const HAND_CASES = Object.freeze([
     "requests: an answer of 4000 characters",
     "practice-area-request",
     (p) => {
+      withQuestion(p);
       p.default.area.questions[0].max_length = 4000;
     },
     true,
@@ -920,6 +937,7 @@ export const HAND_CASES = Object.freeze([
     "requests: an answer of 4001 characters",
     "practice-area-request",
     (p) => {
+      withQuestion(p);
       p.default.area.questions[0].max_length = 4001;
     },
     false,
