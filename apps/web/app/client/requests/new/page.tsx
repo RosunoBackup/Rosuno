@@ -478,8 +478,8 @@ function ReviewChooser({
 }
 
 // DEV-001 (Request.dc.html "Documents", optional): documents of the booking,
-// kept with the client's legal matter and shared with the attorney only after
-// the attorney accepts the request.
+// kept with the client's legal matter and shared with the chosen attorney once
+// the request is sent (while it waits for their answer, and after they accept).
 async function RequestDocumentsSection({
   intakeId,
 }: {
@@ -513,8 +513,10 @@ async function RequestDocumentsSection({
             editable={documents.editable}
           />
           <p className="xs subtle l-mt6">
-            Your attorney can open your note, voice memo and documents only
-            after accepting your request.
+            When you send your request, only the attorney you chose can open
+            your note, voice memo and documents, while they decide and
+            afterwards. If the request is declined, expires or is withdrawn,
+            they can no longer open them.
           </p>
         </div>
       )}

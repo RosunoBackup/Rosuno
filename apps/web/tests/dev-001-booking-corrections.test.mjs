@@ -67,3 +67,33 @@ test("BC-6. the Review voice memo saves when the recording stops and shows a wav
   assert.match(forms, /createAnalyser/);
   assert.match(forms, /<progress/);
 });
+
+test("BC-7. materials open to the addressed attorney while the request waits, and to no one once it is declined, expired or withdrawn", () => {
+  const migration = readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261231150000_dev_001_materials_before_response.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  for (const name of [
+    "request_materials_open",
+    "attorney_request_materials_state",
+    "attorney_attest_request_materials",
+  ]) {
+    assert.match(migration, new RegExp(`function public\\.${name}`, "i"));
+  }
+  assert.equal(
+    (migration.match(/r\.state in \('awaiting_attorney', 'accepted'\)/g) ?? [])
+      .length,
+    3,
+  );
+  const detail = readFileSync(
+    new URL(
+      "../app/attorney/requests/[request]/detail-view.tsx",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(detail, /record\.state === "awaiting_attorney"/);
+});

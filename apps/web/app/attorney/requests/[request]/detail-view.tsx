@@ -313,7 +313,8 @@ export async function RequestDetailView({
           )}
           <div className="w-priv">
             <p className="lbl">From the client</p>
-            {record.state === "accepted" ? (
+            {record.state === "accepted" ||
+            record.state === "awaiting_attorney" ? (
               <ClientMaterials requestId={record.id} />
             ) : (
               <p className="sm muted aw-priv-note">{DETAIL_NOTE}</p>
