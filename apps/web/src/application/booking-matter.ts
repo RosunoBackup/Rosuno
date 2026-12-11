@@ -30,13 +30,18 @@
 
 import {
   checkBookingMatterAnswers,
+  resolveBookingMatterForm,
   saveIntakeRevision,
   startIntake,
   submitIntake,
   type FieldErrors,
 } from "./client-intake.ts";
 import { requestReviewPathFor } from "./consultation-request.ts";
-import { createReferral, type DiscoverySources } from "./discovery.ts";
+import {
+  attorneyAreaNamesOf,
+  createReferral,
+  type DiscoverySources,
+} from "./discovery.ts";
 import { isUuid } from "./professional-records.ts";
 import {
   bookingChoiceFrom,
@@ -328,5 +333,92 @@ export async function submitBookingMatter(
     );
   } catch {
     return failed("unavailable", draft);
+  }
+}
+
+// The legal matter a booking needs, created by the server from what the
+// booking already says (the owner's directive: remove the legal-matter
+// questionnaire from the normal booking; create the internal record behind
+// the scenes). The practice area is the booking's own, else the attorney's
+// first listed area; the jurisdiction is the booking's. It runs only inside
+// a POST path (the Continue action and the confirmed sign-in), never while a
+// page is drawn, through exactly the steps the form uses (the database
+// checks every answer, a draft is resumed so a retry never starts a second
+// matter). It answers null, creating nothing, whenever a required answer
+// cannot be taken from the booking (the published question set asks
+// something else, or the description is required): the form then asks.
+export async function autoBookingMatter(
+  sources: DiscoverySources,
+  selection: Selection,
+  choice: BookingChoice,
+): Promise<Extract<BookingMatterState, { status: "created" }> | null> {
+  try {
+    const area =
+      selection.practiceAreaId === null
+        ? ((
+            await attorneyAreaNamesOf(
+              sources,
+              selection.attorneyId,
+              selection.jurisdictionId,
+            )
+          )?.[0] ?? null)
+        : null;
+    const form = await resolveBookingMatterForm(sources.clientIntake, {
+      practiceAreaId: selection.practiceAreaId,
+      jurisdictionId: selection.jurisdictionId,
+      practiceAreaName: area,
+    });
+    if (form.status !== "ready") {
+      return null;
+    }
+    if (form.description.required && form.description.value === "") {
+      return null;
+    }
+    const fd = new FormData();
+    for (const [name, value] of selectionFields(selection)) {
+      fd.set(name, value);
+    }
+    for (const pair of bookingChoiceQuery(choice)) {
+      const [name, value] = pair.split("=");
+      if (name !== undefined && value !== undefined) {
+        fd.set(name, value);
+      }
+    }
+    fd.set("intake", form.draft?.intakeId ?? "");
+    fd.set(
+      "expected_revision",
+      form.draft?.latestRevision === null ||
+        form.draft?.latestRevision === undefined
+        ? ""
+        : String(form.draft.latestRevision),
+    );
+    for (const question of form.questions) {
+      if (question.kind === "jurisdictions") {
+        if (question.values.length === 0) {
+          if (question.required) {
+            return null;
+          }
+          continue;
+        }
+        for (const value of question.values) {
+          fd.append(question.field, value);
+        }
+      } else {
+        if (question.value === "") {
+          if (question.required) {
+            return null;
+          }
+          continue;
+        }
+        fd.set(question.field, question.value);
+      }
+    }
+    if (form.description.value !== "") {
+      fd.set("description", form.description.value);
+    }
+    const state = await submitBookingMatter(sources, fd);
+    return state.status === "created" ? state : null;
+  } catch {
+    return null;
   }
 }

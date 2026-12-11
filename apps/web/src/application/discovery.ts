@@ -1689,6 +1689,34 @@ function readAreaDetail(row: unknown): AreaDetail | null {
     : null;
 }
 
+// The practice areas (names) the attorney offers in the jurisdiction, as the
+// public profile lists them; null when they cannot be read. Used to name the
+// legal matter a booking creates by itself when the client did not choose
+// an area.
+export async function attorneyAreaNamesOf(
+  sources: Pick<DiscoverySources, "reads">,
+  attorneyId: string,
+  jurisdictionId: string,
+): Promise<readonly string[] | null> {
+  try {
+    const reads = await portFrom(sources.reads);
+    const read = reads?.practiceAreas;
+    if (reads === null || read === undefined) {
+      return null;
+    }
+    const rows = rowsOf(await attempt(() => read(attorneyId, jurisdictionId)));
+    if (rows === null || rows.length > MAX_AREA_DETAILS) {
+      return null;
+    }
+    const details = readRows(rows, readAreaDetail);
+    return details === null
+      ? null
+      : Object.freeze(details.map((detail) => detail.name));
+  } catch {
+    return null;
+  }
+}
+
 // One listed attorney's profile. A malformed id or jurisdiction, an unknown
 // id and an attorney who is not listed are all the same not-found answer.
 export async function resolveAttorneyProfile(

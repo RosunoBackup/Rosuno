@@ -41,6 +41,7 @@
 // start as a UTC minute and the listed price shown), rebuilt from checked
 // values only; the Review checks it again and never substitutes another.
 
+import { autoBookingMatter } from "./booking-matter.ts";
 import { reviewSelectionPathOf } from "./booking-review.ts";
 import { requestReviewPathFor } from "./consultation-request.ts";
 import {
@@ -114,9 +115,26 @@ export async function continuedSignInOf(
     // needs a matching legal matter): only the client's one open legal
     // matter, and only when the database says it is in a practice area the
     // attorney is approved for here; otherwise the Review asks.
+    if (view.status !== "ready" || view.moreIntakes) {
+      return unchanged;
+    }
+    // The owner's directive: no legal-matter questionnaire in a normal
+    // booking. A client with no open matter that fits this attorney gets one
+    // created from what the booking already says, and goes straight on.
+    if (view.matterMatch === "known" && view.intakes.length === 0) {
+      const made = await autoBookingMatter(
+        sources,
+        view.selection,
+        view.choice,
+      );
+      return made === null
+        ? unchanged
+        : Object.freeze({
+            destination: made.destination,
+            selection: "created" as const,
+          });
+    }
     if (
-      view.status !== "ready" ||
-      view.moreIntakes ||
       view.matterMatch !== "known" ||
       view.unmatchedIntakes !== 0 ||
       view.intakes.length !== 1

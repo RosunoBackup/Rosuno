@@ -2229,6 +2229,8 @@ export async function resolveBookingMatterForm(
   prefill: {
     readonly practiceAreaId: string | null;
     readonly jurisdictionId: string | null;
+    // The attorney's own area, used only when the booking named none.
+    readonly practiceAreaName?: string | null;
   },
 ): Promise<BookingMatterForm> {
   try {
@@ -2308,16 +2310,22 @@ export async function resolveBookingMatterForm(
       practiceAreaId = null;
     }
     const prefilled: ("practice_area" | "jurisdictions")[] = [];
+    const namedAreaId =
+      prefill.practiceAreaId ??
+      (prefill.practiceAreaName === undefined ||
+      prefill.practiceAreaName === null
+        ? null
+        : (catalogs.areas.find(
+            (area) => area.active && area.name === prefill.practiceAreaName,
+          )?.id ?? null));
     if (
       areaQuestion !== undefined &&
       practiceAreaId === null &&
       carried[areaQuestion.id] === undefined &&
-      prefill.practiceAreaId !== null &&
-      catalogs.areas.some(
-        (area) => area.id === prefill.practiceAreaId && area.active,
-      )
+      namedAreaId !== null &&
+      catalogs.areas.some((area) => area.id === namedAreaId && area.active)
     ) {
-      practiceAreaId = prefill.practiceAreaId;
+      practiceAreaId = namedAreaId;
       prefilled.push("practice_area");
     }
     if (
