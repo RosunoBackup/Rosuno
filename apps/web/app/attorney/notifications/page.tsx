@@ -239,13 +239,13 @@ async function TalkNowReadiness() {
         : "Talk Now isn\u2019t configured for your profile yet.",
     ],
     [
-      "Talk Now is on",
+      "Switch Talk Now on",
       scheduleReady === null
         ? null
         : approved === true && (scheduleReady.instant?.on ?? false),
       approved === false
         ? AFTER_APPROVAL
-        : "Turn on Talk Now in the workspace header while you can answer.",
+        : "Use the Talk Now switch in the sidebar while you can answer.",
     ],
   ];
   // Only what still needs doing: a row that is ready says nothing.
