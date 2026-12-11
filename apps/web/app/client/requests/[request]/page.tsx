@@ -808,12 +808,18 @@ export default async function RequestPage({
       (decision.endedReason === "declined" ||
         decision.endedReason === "could_not_proceed") ? (
         <div className="stack l-g10">
+          {decision.endedReason === "declined" ? (
+            <h2 className="h3">{`${first ?? "The attorney"} declined this request`}</h2>
+          ) : null}
           <Text>
             {decision.endedReason === "declined"
               ? DECISION_DECLINED
               : DECISION_COULD_NOT_PROCEED}
           </Text>
           <div className="row l-g10-fwrwrap">
+            <AppLink className="btn btn-ink" href="/find-an-attorney">
+              Browse other attorneys
+            </AppLink>
             <AppLink
               className="btn btn-line"
               href={`/client/intakes/${decision.intakeId}`}
