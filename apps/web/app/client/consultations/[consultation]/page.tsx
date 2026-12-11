@@ -1062,6 +1062,9 @@ export default async function ClientConsultationPage({
                     ? "Consultation ended"
                     : state.label}
                 </h3>
+                {record.state === "completed" && first !== null ? (
+                  <p className="body">{`Thanks for meeting with ${first}`}</p>
+                ) : null}
                 {record.outcomeCode === null ? (
                   <p className="sm">{ENDED_NOTE}</p>
                 ) : (
