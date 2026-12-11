@@ -410,18 +410,18 @@ function QueueRow({
           </span>
         )}
       </div>
+      <AppLink
+        className={instant ? "btn btn-quiet btn-sm" : "btn btn-line btn-sm"}
+        href={attorneyRequestPathFor(entry.id)}
+      >
+        {instant ? "Details" : "Review"}
+      </AppLink>
       {instant ? (
         <InlineDecision
           requestId={entry.id}
           requestHref={attorneyRequestPathFor(entry.id)}
         />
       ) : null}
-      <AppLink
-        className="btn btn-line btn-sm"
-        href={attorneyRequestPathFor(entry.id)}
-      >
-        Review
-      </AppLink>
     </div>
   );
 }
