@@ -1903,3 +1903,61 @@ test("RELIABILITY. identical public reads share one database call for a moment; 
     "client_booking_matter_matches",
   ]);
 });
+
+// DEV-001 booking and presence reliability (owner decisions of 2026-12-11).
+test("BOOKING. a booking creates its legal matter from the booking, only inside a POST path, and falls back to the form when a required answer is missing", () => {
+  const matter = readFileSync(
+    new URL("../src/application/booking-matter.ts", import.meta.url),
+    "utf8",
+  );
+  const continuation = readFileSync(
+    new URL("../src/application/booking-continuation.ts", import.meta.url),
+    "utf8",
+  );
+  // One shared function, used by the Continue action and the confirmed
+  // sign-in alike (both go through continuedSignInOf).
+  assert.match(matter, /export async function autoBookingMatter/);
+  assert.match(
+    continuation,
+    /autoBookingMatter\(\s*sources,\s*view\.selection/,
+  );
+  // Only when the client has no matter that fits this attorney.
+  assert.match(continuation, /view\.intakes\.length === 0/);
+  // A required answer it cannot take from the booking leaves the form.
+  assert.match(matter, /question\.required\)\s*\{\s*return null/);
+  assert.match(matter, /form\.description\.required/);
+  // It resumes a draft and never answers on behalf of the client with
+  // anything but the booking's own area and jurisdiction.
+  assert.match(matter, /form\.draft\?\.intakeId/);
+  // Never while a page is drawn.
+  const page = readFileSync(
+    new URL("../app/client/requests/new/page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(page, /autoBookingMatter/);
+});
+
+test("PRESENCE. a late or dropped heartbeat recovers by itself within the configured grace, and the lease the directory reads stays short", () => {
+  const sql = readFileSync(
+    new URL(
+      "../../../supabase/migrations/20261231120000_dev_001_presence_reconnect_grace.sql",
+      import.meta.url,
+    ),
+    "utf8",
+  );
+  assert.match(sql, /presence_reconnect_grace_seconds/);
+  assert.match(sql, /i\.expires_at > v_now - v_grace/);
+  // A revoked intent and an ended, revoked or expired session never renew.
+  assert.match(sql, /i\.revoked_at is null/);
+  assert.match(sql, /s\.ended_at is null/);
+  assert.match(sql, /s\.revoked_at is null/);
+  assert.match(sql, /s\.expires_at > v_now/);
+  // The grace is optional configuration, absent meaning none.
+  assert.match(sql, /coalesce\(/);
+  const presence = readFileSync(
+    new URL("../app/attorney/presence.tsx", import.meta.url),
+    "utf8",
+  );
+  // An unanswered beat is asked again at the next poll, not after 30 s.
+  assert.match(presence, /due\.current\.heartbeat = true/);
+});

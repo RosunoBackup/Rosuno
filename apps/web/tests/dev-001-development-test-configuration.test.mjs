@@ -149,9 +149,13 @@ test("DTC-1. the definitions are exactly the runbook's thirteen and the two pass
     byKey.notification.consultation_reminder_offsets_seconds,
     [86400, 900],
   );
-  // DEV-001 pass 5: 180 seconds, so a background tab slowed to about one
-  // heartbeat a minute survives one late beat (development value only).
-  assert.equal(byKey.bookability.presence_window_seconds, 180);
+  // The owner's decision of 2026-12-11: a two-minute lease (a background tab
+  // slowed to about one beat a minute still renews it) and a five-minute
+  // reconnect grace, so one dropped beat recovers by itself while an
+  // unreachable attorney stops being offered after two minutes (development
+  // values only).
+  assert.equal(byKey.bookability.presence_window_seconds, 120);
+  assert.equal(byKey.bookability.presence_reconnect_grace_seconds, 300);
   assert.deepEqual(
     byKey["fee-options"].permitted_durations_minutes,
     [30, 60, 90],

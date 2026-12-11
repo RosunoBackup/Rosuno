@@ -233,7 +233,14 @@ function usePresence(watching: string | null) {
           router.refresh();
         }
         if (ask.heartbeat) {
-          setHeartbeat(answer.status === "ready" ? answer.heartbeat : answer);
+          const beat = answer.status === "ready" ? answer.heartbeat : answer;
+          setHeartbeat(beat);
+          // A beat the server could not answer is asked again at the next
+          // poll (about 10 seconds), not after another 30: a brief
+          // interruption must not wait out a whole beat to recover.
+          if (beat !== null && beat.status === "unavailable") {
+            due.current.heartbeat = true;
+          }
         }
         if (ask.listing) {
           const listing = answer.status === "ready" ? answer.listing : null;
@@ -252,6 +259,7 @@ function usePresence(watching: string | null) {
         // The last answers stay until the next call.
         if (ask.heartbeat) {
           setHeartbeat(Object.freeze({ status: "unavailable" }));
+          due.current.heartbeat = true;
         }
         if (ask.listing) {
           setListed(null);

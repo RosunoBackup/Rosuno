@@ -1150,6 +1150,16 @@ const BOOKABILITY: ParameterSchema = {
       max: 86400,
       unit: "seconds",
     },
+    {
+      kind: "integer",
+      key: "presence_reconnect_grace_seconds",
+      label:
+        "A lapsed attorney comes back on by themselves if they reconnect within",
+      presence: "optional",
+      min: 0,
+      max: 3600,
+      unit: "seconds",
+    },
   ],
   rules: [],
 };

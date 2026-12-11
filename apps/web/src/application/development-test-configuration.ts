@@ -177,8 +177,13 @@ export const DEVELOPMENT_TEST_DEFINITIONS: readonly DevelopmentTestDefinition[] 
     // in a background tab while presence stays reliable): 180 seconds, so a
     // background tab the browser slows to about one heartbeat a minute
     // survives one late beat (PASS5 recommendation; development value only).
+    // The owner's decision of 2026-12-11: a short lease (an unreachable
+    // attorney stops being offered after two minutes) and a reconnect grace
+    // (a late or dropped beat is recovered by the next one without the
+    // attorney turning Talk Now on again). Development values only.
     definition("bookability", "bookability", "Bookability", "global", false, {
-      presence_window_seconds: 180,
+      presence_window_seconds: 120,
+      presence_reconnect_grace_seconds: 300,
     }),
     definition("referral", "referral", "Referral", "jurisdiction", false, {
       outcome_codes: ["synthetic_closed"],
