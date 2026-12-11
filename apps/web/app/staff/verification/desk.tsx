@@ -221,6 +221,44 @@ export function ReviewDesk({
           </dl>
         </Section>
 
+        {identity.length === 0 ? null : (
+          <Section title="Identity">
+            <ul className="dk-list">
+              {identity.map((item) => (
+                <Row
+                  key={item.id}
+                  title={`${item.jurisdictionName} · ${item.idTypeLabel}`}
+                  detail={
+                    item.dateOfBirth === null
+                      ? undefined
+                      : `Born ${item.dateOfBirth}`
+                  }
+                  aside={
+                    item.state === "accepted" ? (
+                      <span className="dk-check">Accepted</span>
+                    ) : item.state === "information_requested" ? (
+                      <span className="dk-todo">Correction asked</span>
+                    ) : null
+                  }
+                >
+                  <div className="dk-files">
+                    {item.documents.map((d) => (
+                      <IdentityFileButton
+                        key={d.resourceId}
+                        resource={d.resourceId}
+                        label={d.side === "front" ? "Front" : "Back"}
+                      />
+                    ))}
+                  </div>
+                  {item.state === "submitted" ? (
+                    <IdentityReviewForm item={item.id} />
+                  ) : null}
+                </Row>
+              ))}
+            </ul>
+          </Section>
+        )}
+
         {licences.length === 0 ? null : (
           <Section title="Bar admissions">
             <ul className="dk-list">{licences.map(credential)}</ul>
@@ -315,44 +353,6 @@ export function ReviewDesk({
                   </Row>
                 );
               })}
-            </ul>
-          </Section>
-        )}
-
-        {identity.length === 0 ? null : (
-          <Section title="Identity">
-            <ul className="dk-list">
-              {identity.map((item) => (
-                <Row
-                  key={item.id}
-                  title={`${item.jurisdictionName} · ${item.idTypeLabel}`}
-                  detail={
-                    item.dateOfBirth === null
-                      ? undefined
-                      : `Born ${item.dateOfBirth}`
-                  }
-                  aside={
-                    item.state === "accepted" ? (
-                      <span className="dk-check">Accepted</span>
-                    ) : item.state === "information_requested" ? (
-                      <span className="dk-todo">Correction asked</span>
-                    ) : null
-                  }
-                >
-                  <div className="dk-files">
-                    {item.documents.map((d) => (
-                      <IdentityFileButton
-                        key={d.resourceId}
-                        resource={d.resourceId}
-                        label={d.side === "front" ? "Front" : "Back"}
-                      />
-                    ))}
-                  </div>
-                  {item.state === "submitted" ? (
-                    <IdentityReviewForm item={item.id} />
-                  ) : null}
-                </Row>
-              ))}
             </ul>
           </Section>
         )}

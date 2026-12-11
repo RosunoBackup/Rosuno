@@ -240,7 +240,11 @@ export function ReviewForm({
         <TextAreaField
           id={`pa-note-${action}`}
           name="note"
-          label="Internal note (staff only)"
+          label={
+            action === "approve" || action === "reinstate"
+              ? "Internal note (optional)"
+              : "Internal note (staff only)"
+          }
           rows={2}
           maxLength={500}
           errors={errorsOf(state, "note")}

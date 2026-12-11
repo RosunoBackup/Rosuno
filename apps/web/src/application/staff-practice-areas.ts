@@ -724,13 +724,15 @@ function dayOf(value: string | null): string | null | undefined {
   return `${value}T00:00:00Z`;
 }
 
-const NEEDS_NOTE: readonly ReviewAction[] = [
-  "approve",
-  "deny",
-  "suspend",
-  "reinstate",
-  "revoke",
-];
+// A routine approval or reinstatement needs no typed note: the audit event
+// already records the action, the reviewer and the time, and the database's
+// required note is filled with a standard line. A refusal or a withdrawal
+// still needs the reviewer's own words.
+const NEEDS_NOTE: readonly ReviewAction[] = ["deny", "suspend", "revoke"];
+const STANDARD_NOTES: Readonly<Partial<Record<ReviewAction, string>>> = {
+  approve: "Approved after staff review.",
+  reinstate: "Reinstated after staff review.",
+};
 const NEEDS_MESSAGE: readonly ReviewAction[] = [
   "request_information",
   "deny",
@@ -839,7 +841,7 @@ export async function reviewPracticeArea(
       effectiveUntil,
       approvedSubcategoryIds: [...new Set(approved as string[])],
       message: message === "" ? null : message,
-      note: note === "" ? null : note,
+      note: note === "" ? (STANDARD_NOTES[action] ?? null) : note,
     });
     if (answer.kind === "outcome") {
       return Object.freeze({ status: "outcome", outcome: answer.outcome });

@@ -226,6 +226,36 @@ test("SPA-3. one membership's review is the database's scope-checked header and 
   );
 });
 
+test("SPA-4b. a routine approval needs no typed note: a standard line is recorded, while a refusal still needs the reviewer's words", async () => {
+  const w = world();
+  const state = await reviewPracticeArea(
+    w.sources,
+    form([
+      ["membership", MEMBERSHIP],
+      ["request", REQUEST],
+      ["action", "approve"],
+      ["approved_subcategory", SUB],
+    ]),
+  );
+  assert.deepEqual(state, { status: "outcome", outcome: "applied" });
+  assert.equal(
+    w.calls.find(([name]) => name === "write")[1].note,
+    "Approved after staff review.",
+  );
+  const refusal = world();
+  const denied = await reviewPracticeArea(
+    refusal.sources,
+    form([
+      ["membership", MEMBERSHIP],
+      ["request", REQUEST],
+      ["action", "deny"],
+      ["message", "Not enough information."],
+    ]),
+  );
+  assert.equal(denied.status, "invalid");
+  assert.deepEqual(Object.keys(denied.errors), ["note"]);
+});
+
 test("SPA-4. a decision needs its message and internal note, sends the version read afresh, defaults the start to now and never sends the browser's version", async () => {
   const missing = world();
   const invalid = await reviewPracticeArea(
