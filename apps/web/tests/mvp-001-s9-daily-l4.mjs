@@ -152,7 +152,7 @@ async function main() {
         readBack.value.chatDisabled === true &&
         readBack.value.knockingDisabled === true &&
         readBack.value.prejoin === true &&
-        readBack.value.ejectAtExpiry === true &&
+        readBack.value.ejectAtExpiry === false &&
         readBack.value.expiresAt === exp,
       readBack.kind === "ok" ? readBack.value : readBack.kind,
     );
@@ -173,7 +173,7 @@ async function main() {
         again.value.expiresAt === laterCreate &&
         againRead.kind === "ok" &&
         againRead.value.expiresAt === laterCreate &&
-        againRead.value.ejectAtExpiry === true &&
+        againRead.value.ejectAtExpiry === false &&
         againRead.value.privateRoom === true &&
         againRead.value.maxParticipants === 2,
       evidence.scenarios.R2,

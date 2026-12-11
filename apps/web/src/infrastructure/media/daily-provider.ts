@@ -301,7 +301,12 @@ export function meetingsOf(body: unknown): readonly MeetingView[] | null {
 export function roomPropertiesOf(expiresAt: number) {
   return {
     exp: expiresAt,
-    eject_at_room_exp: true,
+    // DEV-001: the provider never ends a meeting by itself. A participant who
+    // joined before the window was extended would keep the earlier expiry and
+    // be ejected inside the paid time (the provider shows "the meeting will
+    // end" while Rosuno's clock still runs). Rosuno ends the meeting at the
+    // window end by deleting the room (the closing job), which ejects both.
+    eject_at_room_exp: false,
     max_participants: 2,
     enable_chat: false,
     enable_knocking: false,
@@ -455,7 +460,7 @@ export function createDailyProvider(
       // it never keeps an earlier one (eject at room expiry would end the
       // meeting inside the window), and the updated room is answered.
       return call("POST", roomPath(roomName), roomOf, {
-        properties: { exp: expiresAt },
+        properties: { exp: expiresAt, eject_at_room_exp: false },
       });
     },
     getRoom: async (roomName) =>
@@ -465,7 +470,7 @@ export function createDailyProvider(
     updateRoom: async (roomName, expiresAt) =>
       isRoomName(roomName) && isEpochSeconds(expiresAt)
         ? call("POST", roomPath(roomName), roomOf, {
-            properties: { exp: expiresAt },
+            properties: { exp: expiresAt, eject_at_room_exp: false },
           })
         : REJECTED,
     deleteRoom: async (roomName) => {

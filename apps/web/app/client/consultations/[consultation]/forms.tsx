@@ -184,6 +184,35 @@ export function JoinPanel({
     setWasJoinable(joinable);
   }, [joinable, wasJoinable]);
   const inRoom = state.status === "granted" && joinable && leftAt !== state;
+  // DEV-001: joining is one action. After the client joins first the room
+  // says it is waiting for the attorney; it asks again by itself (the same
+  // mode, every few seconds) until the attorney is there, so the client never
+  // clicks Join repeatedly.
+  const joinForm = useRef<HTMLFormElement | null>(null);
+  const lastMode = useRef<string>("video");
+  const waitingForOther =
+    state.status === "outcome" &&
+    (state.outcome === "waiting" || state.outcome === "preparing");
+  useEffect(() => {
+    if (!waitingForOther || pending) {
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      const form = joinForm.current;
+      if (form === null || document.visibilityState === "hidden") {
+        return;
+      }
+      const field = form.querySelector<HTMLButtonElement>(
+        `button[name="mode"][value="${lastMode.current}"]`,
+      );
+      if (field !== null) {
+        form.requestSubmit(field);
+      } else {
+        form.requestSubmit();
+      }
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [waitingForOther, pending, state]);
   return (
     <div id="room">
       <Stack gap="tight">
@@ -223,7 +252,18 @@ export function JoinPanel({
         {(joinable || deviceCheck) && !inRoom ? (
           <PreCallCheck>
             {joinable ? (
-              <form action={action} id="join">
+              <form
+                action={action}
+                id="join"
+                ref={joinForm}
+                onSubmitCapture={(event) => {
+                  const submitter = (event.nativeEvent as SubmitEvent)
+                    .submitter as HTMLButtonElement | null;
+                  if (submitter?.name === "mode") {
+                    lastMode.current = submitter.value;
+                  }
+                }}
+              >
                 <input
                   type="hidden"
                   name="consultation"

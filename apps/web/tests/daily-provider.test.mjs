@@ -158,7 +158,7 @@ const ROOM_BODY = (overrides = {}) => ({
     enable_chat: false,
     enable_knocking: false,
     enable_recording: "",
-    eject_at_room_exp: true,
+    eject_at_room_exp: false,
     enable_prejoin_ui: true,
   },
   ...overrides,
@@ -261,7 +261,7 @@ test("S9-L3-2 (simulated; TA section 46; MBS section 14 no recording) room creat
     name: ROOM,
     privateRoom: true,
     expiresAt: NOW_SECONDS + 1800,
-    ejectAtExpiry: true,
+    ejectAtExpiry: false,
     maxParticipants: 2,
     recordingDisabled: true,
     chatDisabled: true,
@@ -278,7 +278,7 @@ test("S9-L3-2 (simulated; TA section 46; MBS section 14 no recording) room creat
     privacy: "private",
     properties: {
       exp,
-      eject_at_room_exp: true,
+      eject_at_room_exp: false,
       max_participants: 2,
       enable_chat: false,
       enable_knocking: false,
@@ -314,7 +314,9 @@ test("S9-L3-2 (simulated; TA section 46; MBS section 14 no recording) room creat
       ["POST", `/v1/rooms/${ROOM}`],
     ],
   );
-  assert.deepEqual(fake.requests[1].json, { properties: { exp: later } });
+  assert.deepEqual(fake.requests[1].json, {
+    properties: { exp: later, eject_at_room_exp: false },
+  });
   assert.equal(fake.requests[1].headers.authorization, `Bearer ${TEST_KEY}`);
   // A failed expiry update of the existing room is not a created room.
   reset();
@@ -415,7 +417,11 @@ test("S9-L3-4 (simulated) update, read and delete: the expiry update is a POST o
   );
   assert.deepEqual(
     [fake.requests[0].method, fake.requests[0].url, fake.requests[0].json],
-    ["POST", `/v1/rooms/${ROOM}`, { properties: { exp: NOW_SECONDS + 3600 } }],
+    [
+      "POST",
+      `/v1/rooms/${ROOM}`,
+      { properties: { exp: NOW_SECONDS + 3600, eject_at_room_exp: false } },
+    ],
   );
   reset();
   respondWith(() => [200, { deleted: true, name: ROOM }]);
@@ -1196,7 +1202,7 @@ test("S9-L3-10 (simulated; MBS sections 14 and 21) the media job handlers over t
     "done",
   );
   assert.deepEqual(fake.requests[0].json, {
-    properties: { exp: NOW_SECONDS + 1800 },
+    properties: { exp: NOW_SECONDS + 1800, eject_at_room_exp: false },
   });
   assert.deepEqual(updated.recorded[0].observation, {
     kind: "room_updated",

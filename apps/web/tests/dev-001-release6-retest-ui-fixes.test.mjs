@@ -412,7 +412,7 @@ test("RT-L12. a Join answered 'waiting' tells the attorney they are ready and th
     "You’re ready. Waiting for the client.",
   );
   assert.doesNotMatch(ATTORNEY_JOIN_WAITING.body, /once the attorney starts/);
-  assert.match(joinMessage(waiting).body, /once the attorney starts/);
+  assert.match(joinMessage(waiting).body, /when your attorney joins/);
   assert.equal(joinMessage(waiting, "client"), joinMessage(waiting));
   assert.ok(
     flat(read("app/attorney/consultations/[consultation]/forms.tsx")).includes(

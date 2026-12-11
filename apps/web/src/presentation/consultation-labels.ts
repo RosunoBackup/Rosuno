@@ -245,8 +245,8 @@ export const JOIN_OUTCOME_MESSAGES: Readonly<Record<JoinOutcome, Message>> =
   Object.freeze({
     waiting: {
       tone: "information",
-      title: "Waiting for the start",
-      body: "The consultation room opens once the attorney starts the consultation. Please try again then.",
+      title: "Waiting for your attorney",
+      body: "You are checked in. The consultation starts, and your time begins, when your attorney joins. You will enter the room automatically.",
     },
     preparing: {
       tone: "information",
