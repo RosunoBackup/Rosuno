@@ -30,8 +30,6 @@ import {
   Empty,
   ListBox,
   ListRow,
-  NotAvailableYet,
-  Panel,
   PillCell,
 } from "../../../src/presentation/staff-workspace.tsx";
 import { requireSteppedUp } from "../../account/gate.ts";
@@ -62,14 +60,8 @@ export default async function CapabilitiesPage({
   }
   return (
     <StaffFrame
-      title="Staff"
-      subtitle="Staff members and the permissions granted to them."
-      lead={
-        <p>
-          A staff profile alone grants nothing. Each permission is a separate
-          grant, for all jurisdictions or one, and can expire or be revoked.
-        </p>
-      }
+      title="Staff & permissions"
+      subtitle="A staff profile alone grants nothing. Each permission is a separate grant, and can expire or be revoked."
     >
       {view.identitiesComplete ? null : (
         <Alert tone="warning" role="status">
@@ -108,12 +100,6 @@ export default async function CapabilitiesPage({
         noun="staff members"
         shown={view.members.length}
       />
-      <Panel id="staff-invite-title" title="Invite a staff member">
-        <NotAvailableYet
-          what={["Invite a staff member"]}
-          reason="who may invite staff members, and how an invitation is approved, wait for decisions. Staff membership is never self-service."
-        />
-      </Panel>
     </StaffFrame>
   );
 }
