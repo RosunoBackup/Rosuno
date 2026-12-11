@@ -1389,3 +1389,16 @@ body:has(.rz-nav-pending, form[data-busy], button[data-busy])::before {
     display: none;
   }
 }
+
+.rz-memo-wave {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: 48px;
+}
+.rz-memo-progress {
+  display: block;
+  width: 100%;
+  max-width: 480px;
+  height: 6px;
+}

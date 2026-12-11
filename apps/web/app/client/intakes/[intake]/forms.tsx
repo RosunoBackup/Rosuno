@@ -370,6 +370,57 @@ export function VoiceMemoRecorder({
   const recorder = useRef<MediaRecorder | null>(null);
   const recording = useRef<Blob | null>(null);
   const timers = useRef<ReturnType<typeof setInterval>[]>([]);
+  // The live waveform (the booking Review only): an analyser on the same
+  // microphone stream, drawn on a canvas (no inline styles, no media URL).
+  const canvas = useRef<HTMLCanvasElement | null>(null);
+  const frame = useRef<number | null>(null);
+  const audio = useRef<AudioContext | null>(null);
+  const autoSave = surface === "request";
+
+  function stopWave() {
+    if (frame.current !== null) {
+      cancelAnimationFrame(frame.current);
+      frame.current = null;
+    }
+    void audio.current?.close().catch(() => undefined);
+    audio.current = null;
+  }
+
+  function startWave(stream: MediaStream) {
+    try {
+      const context = new AudioContext();
+      const analyser = context.createAnalyser();
+      analyser.fftSize = 256;
+      context.createMediaStreamSource(stream).connect(analyser);
+      audio.current = context;
+      const data = new Uint8Array(analyser.frequencyBinCount);
+      const draw = () => {
+        const target = canvas.current;
+        const pen = target?.getContext("2d") ?? null;
+        if (target !== null && pen !== null) {
+          analyser.getByteFrequencyData(data);
+          pen.clearRect(0, 0, target.width, target.height);
+          pen.fillStyle = "#1a1a1a";
+          const bars = 48;
+          const width = target.width / bars;
+          for (let i = 0; i < bars; i += 1) {
+            const level = (data[Math.floor((i / bars) * 64)] ?? 0) / 255;
+            const height = Math.max(2, level * target.height);
+            pen.fillRect(
+              i * width + 1,
+              (target.height - height) / 2,
+              width - 2,
+              height,
+            );
+          }
+        }
+        frame.current = requestAnimationFrame(draw);
+      };
+      draw();
+    } catch {
+      // No waveform; the recording itself is unaffected.
+    }
+  }
 
   function clearTimers() {
     for (const timer of timers.current) {
@@ -381,6 +432,7 @@ export function VoiceMemoRecorder({
   useEffect(
     () => () => {
       clearTimers();
+      stopWave();
       recorder.current?.stream.getTracks().forEach((track) => track.stop());
     },
     [],
@@ -427,14 +479,27 @@ export function VoiceMemoRecorder({
     };
     next.onstop = () => {
       stream.getTracks().forEach((track) => track.stop());
+      stopWave();
       recording.current = new Blob(chunks, { type: next.mimeType });
       setPhase("recorded");
+      if (autoSave) {
+        // The Review saves the memo the moment the recording stops, so it
+        // is attached without a separate step.
+        const formData = new FormData();
+        formData.set("intake", intakeId);
+        formData.set("surface", surface);
+        formData.set("recording", recording.current, "voice-memo");
+        startTransition(() => dispatch(formData));
+      }
     };
     recorder.current = next;
     recording.current = null;
     setElapsed(0);
     next.start();
     setPhase("recording");
+    if (autoSave) {
+      startWave(stream);
+    }
     const began = performance.now();
     timers.current.push(
       setInterval(() => {
@@ -479,6 +544,21 @@ export function VoiceMemoRecorder({
       ) : null}
       {phase === "recording" ? (
         <>
+          {autoSave ? (
+            <canvas
+              ref={canvas}
+              width={480}
+              height={48}
+              className="rz-memo-wave"
+              aria-hidden="true"
+            />
+          ) : null}
+          <progress
+            className="rz-memo-progress"
+            max={maxSeconds}
+            value={elapsed}
+            aria-label="Recording progress"
+          />
           <Text>{`Recording: ${elapsed} of ${maxSeconds} seconds`}</Text>
           <Button variant="primary" type="button" onClick={stop}>
             Stop recording
@@ -486,7 +566,7 @@ export function VoiceMemoRecorder({
         </>
       ) : (
         <Cluster>
-          {phase === "recorded" ? (
+          {phase === "recorded" && !autoSave ? (
             <Button
               variant="primary"
               type="button"
@@ -502,7 +582,11 @@ export function VoiceMemoRecorder({
             onClick={start}
             disabled={pending}
           >
-            {phase === "recorded" ? "Record again" : "Record a voice memo"}
+            {phase === "recorded"
+              ? pending
+                ? "Saving…"
+                : "Record again"
+              : "Record a voice memo"}
           </Button>
         </Cluster>
       )}
