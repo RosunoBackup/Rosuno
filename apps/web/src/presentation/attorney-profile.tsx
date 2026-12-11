@@ -460,10 +460,7 @@ export function AttorneyProfile({
           </p>
           <p className="xs subtle l-mt4">
             An attorney can only advise on matters where they’re licensed to
-            practice.{" "}
-            <span className="ph">
-              [Verification status — per verification policy]
-            </span>
+            practice.
           </p>
         </section>
         {reviews === null ? null : (

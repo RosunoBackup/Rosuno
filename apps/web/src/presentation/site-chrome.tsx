@@ -243,8 +243,7 @@ export function SiteFooter({
             </AppLink>
             <p className="sm muted l-mw320">
               Talk to an attorney by video or audio — now, or at a time that
-              suits you.{" "}
-              <span className="ph">[platform statement — counsel’s text]</span>
+              suits you.
             </p>
           </div>
           {SITE_FOOTER.map((column) => (
@@ -275,10 +274,7 @@ export function SiteFooter({
         <div className="row between l-mt48-pt22-bt1-solid-line-g24">
           <span className="xs subtle">© Rosuno</span>
           <AppLink className="xs subtle link l-fw400" href="/disclosures">
-            Legal and regulatory disclosures{" "}
-            <span className="ph">
-              [jurisdiction disclosures — counsel’s text]
-            </span>
+            Legal and regulatory disclosures
           </AppLink>
         </div>
       </div>

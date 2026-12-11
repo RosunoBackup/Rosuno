@@ -75,8 +75,7 @@ export function InformationRequests({
       </h2>
       <p className="xs subtle">
         Rosuno&apos;s review staff asked for the following. Your review
-        continues once you update your application and submit it again.{" "}
-        <span className="ph">[request wording — per review policy]</span>
+        continues once you update your application and submit it again.
       </p>
       <ul className="aw-info__list">
         {requests.map((request) => (

@@ -476,8 +476,7 @@ function FlaggedClaim({
             : "Rosuno's review found that this policy doesn't match its documents."}{" "}
           Correct it (the corrected one replaces it) or withdraw it, then send
           your application again. It stays on your application as withdrawn,
-          with Rosuno&apos;s check.{" "}
-          <span className="ph">[correction wording — per review policy]</span>
+          with Rosuno&apos;s check.
         </p>
         <Disclosure
           summary={
@@ -2042,8 +2041,7 @@ export default async function ProfessionalSetupPage({
                 A new licence goes to Rosuno for verification. Where you&apos;re
                 listed now doesn&apos;t change; you appear in the new
                 jurisdiction once the licence is verified, a practice area is
-                approved there and Rosuno is open there.{" "}
-                <span className="ph">[per verification policy]</span>
+                approved there and Rosuno is open there.
               </Text>
               {/* DEV-001 release 5: a licence or policy Rosuno hasn't
                   checked yet can still be corrected (a typo in a claim added

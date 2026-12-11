@@ -432,8 +432,7 @@ export async function applicantHome(): Promise<ReactNode> {
           <p>
             The attorney workspace is no longer available to this account. Any
             other access the account has is unchanged. For questions about this
-            decision, contact Rosuno support.{" "}
-            <span className="ph">[reapplication — per review policy]</span>
+            decision, contact Rosuno support.
           </p>
         </Alert>
         <Cluster>
@@ -467,10 +466,7 @@ export async function applicantHome(): Promise<ReactNode> {
         {standing.attorney === "suspended"
           ? "While it is suspended you can't use the attorney workspace or take requests. "
           : "The attorney workspace is no longer available to this account. "}
-        Any other access the account has is unchanged.{" "}
-        <span className="ph">
-          [reasons and any reconsideration — per review policy]
-        </span>
+        Any other access the account has is unchanged.
       </Alert>
       <Cluster>
         <ButtonLink variant="secondary" href="/help">

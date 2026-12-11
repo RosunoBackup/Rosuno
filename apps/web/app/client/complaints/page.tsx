@@ -162,9 +162,6 @@ export default async function ClientComplaintsPage({
             <div className="cx-rc" role="group" aria-labelledby="report-title">
               <p className="cx-sd">{COMPLAINT_NOTE}</p>
               <ReportForm consultations={consultations} selected={selected} />
-              <p className="xs subtle">
-                <span className="ph">[complaint handling — per policy]</span>
-              </p>
             </div>
           </div>
           <section className="l-mt22" aria-labelledby="reports-title">
@@ -238,9 +235,6 @@ export default async function ClientComplaintsPage({
               </ul>
             )}
           </section>
-          <p className="cx-disclaim">
-            <span className="ph">[platform statement — counsel’s text]</span>
-          </p>
         </div>
       </ClientAccount>
     </SitePage>

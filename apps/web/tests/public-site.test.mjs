@@ -140,7 +140,7 @@ const NAVIGATION_HREFS = [
 const CHROME_HEADER_TEXT =
   "rosuno Find an attorney Legal matters How it works Help For attorneys Sign in Sign up";
 const CHROME_FOOTER_TEXT =
-  "rosuno Talk to an attorney by video or audio — now, or at a time that suits you. [platform statement — counsel’s text] Clients Find an attorney Help me find an attorney How it works My consultations Finish account confirmation Attorneys Rosuno for attorneys Apply to join Sign in Rosuno About Help &amp; FAQ Contact Legal Privacy Terms Disclosures © Rosuno Legal and regulatory disclosures [jurisdiction disclosures — counsel’s text]";
+  "rosuno Talk to an attorney by video or audio — now, or at a time that suits you. Clients Find an attorney Help me find an attorney How it works My consultations Finish account confirmation Attorneys Rosuno for attorneys Apply to join Sign in Rosuno About Help &amp; FAQ Contact Legal Privacy Terms Disclosures © Rosuno Legal and regulatory disclosures";
 const CHROME_HEADER_HREFS = [
   "/",
   "/find-an-attorney",

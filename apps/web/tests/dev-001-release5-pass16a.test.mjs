@@ -228,7 +228,7 @@ test("R5-3. a declined application: the standing reads the decline's audit event
   assert.ok(
     page.includes('<LocalTime at={standing.decline.decidedAt} style="date" />'),
   );
-  assert.ok(page.includes("[reapplication — per review policy]"));
+  assert.ok(!page.includes("[reapplication — per review policy]"));
   assert.ok(page.includes('href="/contact"'));
   const css = read("app/styles/product-attorney.css");
   assert.match(
@@ -565,7 +565,7 @@ test("R5-6. the professional setup marks what the applicant may correct, keeps a
   // correction (a flagged licence) or its edit form.
   assert.ok(page.includes("{license.correctable === true ? (\n"));
   assert.ok(page.includes(".filter((record) => record.correctable === true)"));
-  assert.ok(page.includes("[correction wording — per review policy]"));
+  assert.ok(!page.includes("[correction wording — per review policy]"));
   assert.ok(page.includes("doesn't match the licensing authority's record."));
   // Never the staff's own evidence summary or reviewer.
   assert.doesNotMatch(page, /evidence_summary|evidenceSummary|retrieved_by/);

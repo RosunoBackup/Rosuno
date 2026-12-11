@@ -940,7 +940,6 @@ test("15C-9. the public profile (page and dialog) and the profile editor's previ
     "Video or audio",
     "Licensing",
     "Licensed in Synthetic State A",
-    "[Verification status — per verification policy]",
     "Schedule a time",
     "Lengths and fees · set by Synthetic Attorney QA-01",
     "Nothing is booked until Synthetic Attorney QA-01 accepts.",
