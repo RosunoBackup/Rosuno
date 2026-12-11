@@ -266,6 +266,7 @@ test("P17C1-1. the gate answers never-enrolled only for an attorney (no Staff Pr
 
 test("P17C1-2. a never-enrolled attorney opens exactly the single-factor pages, and every other page sends it to set up two-step sign-in", () => {
   assert.deepEqual(SINGLE_FACTOR_ROUTES, [
+    "/attorney/dashboard",
     "/attorney/apply",
     "/attorney/professional",
     "/attorney/application",
@@ -286,7 +287,6 @@ test("P17C1-2. a never-enrolled attorney opens exactly the single-factor pages, 
   }
   for (const route of [
     "/attorney",
-    "/attorney/dashboard",
     "/attorney/consultations",
     "/attorney/consultations/[consultation]",
     "/attorney/documents",
@@ -318,10 +318,10 @@ test("P17C1-2. a never-enrolled attorney opens exactly the single-factor pages, 
     stepUpPathOf(
       never,
       "attorney",
-      "/attorney/dashboard",
-      "/attorney/dashboard",
+      "/attorney/consultations",
+      "/attorney/consultations",
     ),
-    "/account/security?to=%2Fattorney%2Fdashboard",
+    "/account/security?to=%2Fattorney%2Fconsultations",
   );
   // Every other gate state is unchanged on the single-factor pages.
   for (const route of SINGLE_FACTOR_ROUTES) {
@@ -340,6 +340,7 @@ test("P17C1-2. a never-enrolled attorney opens exactly the single-factor pages, 
   }
   // Each single-factor page names its own route to the gate.
   const pages = {
+    "/attorney/dashboard": "app/attorney/dashboard/page.tsx",
     "/attorney/apply": "app/attorney/apply/page.tsx",
     "/attorney/professional": "app/attorney/professional/page.tsx",
     "/attorney/application": "app/attorney/application/page.tsx",

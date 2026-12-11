@@ -215,6 +215,7 @@ import {
   LocalTime,
 } from "../../../src/presentation/local-time.tsx";
 import { requireSteppedUp } from "../../account/gate.ts";
+import { attorneyTwoStepState } from "../../account/gate.ts";
 import { GoLiveForm, PauseListingForm } from "../activation-form.tsx";
 import { InlineDecision } from "../requests/[request]/forms.tsx";
 import { TalkNowBlockers } from "../../../src/presentation/talk-now-blockers.tsx";
@@ -619,6 +620,12 @@ export default async function AttorneyDashboardPage({
   // Access belongs to each request on the server; never prerender or cache it.
   await connection();
   await requireSteppedUp("attorney", "/attorney/dashboard", null, searchParams);
+  // An attorney who has not turned on two-step sign-in prepares the account
+  // from the checklist (which asks for it); every consultation, request and
+  // earnings read of this Overview needs the second factor.
+  if ((await attorneyTwoStepState()) === "off") {
+    redirect(APPLICANT_HUB);
+  }
   // The Overview of an attorney whose application is not approved yet is
   // the application status with the getting-started list: nothing else is
   // read for it. (An account with no, a suspended or a removed application

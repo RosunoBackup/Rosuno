@@ -440,6 +440,7 @@ const GATE_NEVER_ENROLLED: StepUpGate = Object.freeze({
 // off, and the documents of its own practice-area requests). Each page still
 // runs its own use case, and the database decides each read and change again.
 export const SINGLE_FACTOR_ROUTES: readonly string[] = Object.freeze([
+  "/attorney/dashboard",
   "/attorney/apply",
   "/attorney/professional",
   "/attorney/application",
