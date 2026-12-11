@@ -53,7 +53,6 @@ import {
 import {
   COMPLIANCE_COUNT_TITLES,
   COMPLIANCE_DIMENSION_LABELS,
-  COMPLIANCE_INTRO,
   COMPLIANCE_SECTION_LABELS,
   COMPLIANCE_SECTION_NOTES,
   POLICY_STATUS_TEXT,
@@ -151,7 +150,6 @@ export default async function ComplianceItemsPage({
     <StaffFrame
       title="Applications & verification"
       subtitle="Compliance: attorney records, review items and policy status changes."
-      lead={<p>{COMPLIANCE_INTRO}</p>}
       local
     >
       {groups.length === 0 ? null : (

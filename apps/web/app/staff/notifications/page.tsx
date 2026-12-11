@@ -75,13 +75,6 @@ export default async function StaffNotificationsPage({
           ? "The work waiting in your scope."
           : `${open} ${open === 1 ? "queue has" : "queues have"} work waiting in your scope.`
       }
-      lead={
-        <p>
-          Each entry is a queue your permissions open, with the exact number of
-          items waiting. It clears itself when the work is done; nothing here
-          needs to be marked as read.
-        </p>
-      }
     >
       <AppForm
         className="st-pol-filters"
