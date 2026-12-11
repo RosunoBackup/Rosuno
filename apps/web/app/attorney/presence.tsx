@@ -489,6 +489,17 @@ function TalkAlert({
     view !== null && view.status === "ready" && view.watched?.id === entry.id
       ? view.watched
       : null;
+  // DEV-001: once the attorney has accepted and the room exists, they go
+  // straight to the consultation (its pre-call screen) without another click.
+  const roomId =
+    phase.kind === "accepted" ? (watched?.consultationId ?? null) : null;
+  const wentTo = useRef<string | null>(null);
+  useEffect(() => {
+    if (roomId !== null && wentTo.current !== roomId) {
+      wentTo.current = roomId;
+      router.push(`/attorney/consultations/${roomId}`);
+    }
+  }, [roomId, router]);
   const settle = (state: DecisionActionState, accepted: boolean) => {
     if (state.status === "outcome") {
       if (state.outcome === "request_accepted" && accepted) {

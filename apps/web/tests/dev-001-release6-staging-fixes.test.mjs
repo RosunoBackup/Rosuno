@@ -1961,3 +1961,23 @@ test("PRESENCE. a late or dropped heartbeat recovers by itself within the config
   // An unanswered beat is asked again at the next poll, not after 30 s.
   assert.match(presence, /due\.current\.heartbeat = true/);
 });
+
+test("TALK NOW. an accepted request takes both people to the consultation", () => {
+  const request = readFileSync(
+    new URL("../app/client/requests/[request]/page.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(request, /record\.path === "instant"/);
+  assert.match(
+    request,
+    /redirect\(clientConsultationPathFor\(decision\.consultationId\)\)/,
+  );
+  const presence = readFileSync(
+    new URL("../app/attorney/presence.tsx", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    presence,
+    /router\.push\(`\/attorney\/consultations\/\$\{roomId\}`\)/,
+  );
+});

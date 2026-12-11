@@ -49,7 +49,7 @@
 // consultation link appear without a reload.
 
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 
@@ -360,6 +360,18 @@ export default async function RequestPage({
     "awaiting_attorney",
   ].includes(view.displayState);
   const accepted = decision !== null && decision.state === "accepted";
+  // DEV-001: a Talk Now request the attorney accepted takes the client
+  // straight to its consultation (the pre-call screen) while the room is
+  // being used; the waiting room has done its job.
+  if (
+    accepted &&
+    record.path === "instant" &&
+    decision.consultationId !== null &&
+    (decision.consultationState === "ready" ||
+      decision.consultationState === "live")
+  ) {
+    redirect(clientConsultationPathFor(decision.consultationId));
+  }
   // A request that ended without a meeting (not sent, expired, withdrawn,
   // declined, could not proceed): the progress stepper means nothing, and the
   // payment and history detail folds behind one control.
