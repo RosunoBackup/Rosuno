@@ -27,7 +27,6 @@
 // waiting Requests are shown as before, with a note.
 
 import type { Metadata } from "next";
-import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 
@@ -363,14 +362,6 @@ export default async function AttorneyRequestsPage() {
   }
   const instant = view.entries.filter((entry) => entry.path === "instant");
   const scheduled = view.entries.filter((entry) => entry.path === "scheduled");
-  // The design opens the most urgent request in the detail pane at once
-  // (Talk Now first, then by response deadline) instead of an empty pane.
-  const firstOpen = [...instant, ...scheduled].find(
-    (entry) => !entry.expiredDue,
-  );
-  if (firstOpen !== undefined) {
-    redirect(attorneyRequestPathFor(firstOpen.id));
-  }
   // DEV-001 pass 9: the Resolved group, under the same admission; without it
   // the waiting Requests are shown as before.
   const resolved = await resolveAttorneyResolvedRequests(
