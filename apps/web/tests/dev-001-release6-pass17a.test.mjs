@@ -774,7 +774,7 @@ test("P17A-8. the identity reads are cached per server render only (keyed by pri
     ],
     [
       "src/infrastructure/identity/client-principal-source.ts",
-      "contextsOf: cache((subject: string) => clientPrincipals.contextsOf(subject)),",
+      "const clientPrincipalOfThisRender = cache((subject: string) =>",
     ],
   ]) {
     const code = codeOf(read(file));

@@ -14,6 +14,7 @@
 // an attorney or staff context, never removes one another source reports,
 // and asserts no capability.
 
+import { oncePerRequest } from "../request-memo.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 
@@ -143,6 +144,15 @@ export function createClientPrincipalSource(
 // Server Action) every call reads afresh, as before.
 const clientPrincipals = createClientPrincipalSource();
 
+const clientPrincipalOfThisRender = cache((subject: string) =>
+  clientPrincipals.contextsOf(subject),
+);
+
+// DEV-001: and once per request in a Server Action too (identity only; see
+// request-memo.ts), where React's cache gives no help.
 export const CLIENT_PRINCIPAL_SOURCE: PrincipalContextSource = Object.freeze({
-  contextsOf: cache((subject: string) => clientPrincipals.contextsOf(subject)),
+  contextsOf: (subject: string) =>
+    oncePerRequest(`client-principal:${subject}`, () =>
+      clientPrincipalOfThisRender(subject),
+    ),
 });

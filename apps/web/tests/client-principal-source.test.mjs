@@ -445,7 +445,10 @@ test("9. the source module is unprivileged, read-only, and loads the request-sco
   // which the exported source uses to read a subject's contexts once per
   // server render (keyed by the subject; nothing outlives the request, and
   // outside a render every call reads afresh); the factory is unchanged.
+  // DEV-001 re-pin: and the request-scoped identity memo (request-memo.ts),
+  // so a Server Action asks a subject's contexts once per request as well.
   assert.deepEqual(importsOf(source), [
+    "../request-memo.ts",
     "@supabase/supabase-js",
     "react",
     "../../application/security.ts",
@@ -453,8 +456,12 @@ test("9. the source module is unprivileged, read-only, and loads the request-sco
   assert.match(code, /^import \{ cache \} from "react";$/m);
   assert.ok(
     code.includes(
-      "export const CLIENT_PRINCIPAL_SOURCE: PrincipalContextSource = Object.freeze({\n  contextsOf: cache((subject: string) => clientPrincipals.contextsOf(subject)),\n});",
+      "const clientPrincipalOfThisRender = cache((subject: string) =>\n  clientPrincipals.contextsOf(subject),\n);",
     ),
+  );
+  assert.match(
+    code,
+    /contextsOf: \(subject: string\) =>\n\s+oncePerRequest\(`client-principal:\$\{subject\}`, \(\) =>\n\s+clientPrincipalOfThisRender\(subject\),/,
   );
   assert.equal(code.match(/\bcache\(/g).length, 1);
   assert.match(
