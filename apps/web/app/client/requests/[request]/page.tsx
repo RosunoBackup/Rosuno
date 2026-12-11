@@ -839,10 +839,15 @@ export default async function RequestPage({
         (decision.endedReason === "declined" ||
           decision.endedReason === "could_not_proceed")
       ) ? (
-        <div className="row l-g10-fwrwrap">
-          <AppLink className="btn btn-ink" href="/find-an-attorney">
-            Find an attorney
-          </AppLink>
+        <div className="stack l-g10">
+          {view.displayState === "expired" && authorized ? (
+            <h2 className="h3">{`${first ?? "The attorney"} didn’t respond in time`}</h2>
+          ) : null}
+          <div className="row l-g10-fwrwrap">
+            <AppLink className="btn btn-ink" href="/find-an-attorney">
+              Browse other attorneys
+            </AppLink>
+          </div>
         </div>
       ) : null}
       {record.message === null ? null : (
