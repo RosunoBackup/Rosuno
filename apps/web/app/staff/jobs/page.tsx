@@ -142,14 +142,6 @@ export default async function OperationalJobsPage({
     <StaffFrame
       title="Settings"
       subtitle="Jobs: escalated, waiting and finished background jobs."
-      lead={
-        <p>
-          Background jobs carry out side effects after the change that needs
-          them is saved. A failed attempt is retried after a delay, and a job
-          whose attempts are used up is escalated here. A job past its due time
-          waits until the next worker run picks it up.
-        </p>
-      }
       local
     >
       <TabLinks
