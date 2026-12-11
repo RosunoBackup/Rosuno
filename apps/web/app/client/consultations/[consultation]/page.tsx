@@ -81,6 +81,7 @@ import {
 } from "../../../../src/presentation/client-account.tsx";
 import {
   CLIENT_CLOSED_LIVE_NOTE,
+  CLIENT_ROOM_CLOSED_LABEL,
   CLIENT_STATE_LABELS,
   COMPLETION_LABELS,
   CUTOFF_ACTION,
@@ -601,7 +602,12 @@ export default async function ClientConsultationPage({
       : null;
   const attorneyName = party?.attorneyName ?? null;
   const practiceArea = party?.practiceArea ?? null;
-  const state = CLIENT_STATE_LABELS[view.displayState];
+  const state =
+    (view.displayState === "live" || view.displayState === "ready") &&
+    record.closesAt !== null &&
+    Date.parse(record.closesAt) <= Date.now()
+      ? CLIENT_ROOM_CLOSED_LABEL
+      : CLIENT_STATE_LABELS[view.displayState];
   const ended = [
     "completed",
     "cancelled",

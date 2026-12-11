@@ -70,6 +70,7 @@ import {
   outcomeLabelOf,
 } from "../../../src/presentation/completion-labels.ts";
 import {
+  CLIENT_ROOM_CLOSED_LABEL,
   CLIENT_STATE_LABELS,
   durationText,
   modalityText,
@@ -98,6 +99,13 @@ type Group = (typeof CLIENT_GROUPS)[number]["key"];
 
 function groupOf(entry: ClientConsultationEntry): Group {
   const shown = clientDisplayStateOf(entry);
+  if (
+    (shown === "live" || shown === "ready") &&
+    entry.closesAt !== null &&
+    Date.parse(entry.closesAt) <= Date.now()
+  ) {
+    return "ended";
+  }
   if (shown === "live" || shown === "ready") {
     return "active";
   }
@@ -146,7 +154,12 @@ function ConsultationRow({
   readonly change?: TimeChangeView | null;
 }) {
   const shown = clientDisplayStateOf(entry);
-  const state = CLIENT_STATE_LABELS[shown];
+  const state =
+    (shown === "live" || shown === "ready") &&
+    entry.closesAt !== null &&
+    Date.parse(entry.closesAt) <= Date.now()
+      ? CLIENT_ROOM_CLOSED_LABEL
+      : CLIENT_STATE_LABELS[shown];
   const outcome = outcomeLabelOf(entry.outcomeCode);
   const name = party?.attorneyName ?? null;
   const matter = [

@@ -176,6 +176,12 @@ export const LATE_JOIN_TITLE = "Your consultation has started";
 export const CUTOFF_TITLE = "The time to join has passed.";
 export const CUTOFF_SUB = "Had a technical problem? Tell us what happened.";
 export const CUTOFF_ACTION = "Tell us what happened";
+// A consultation still recorded as live whose room has closed: never shown as
+// in progress, never joinable.
+export const CLIENT_ROOM_CLOSED_LABEL = Object.freeze({
+  label: "Room closed",
+  tone: "neutral",
+} as const);
 export const CLIENT_CLOSED_LIVE_NOTE =
   "The consultation room has closed. Your attorney completes the consultation.";
 export const ATTORNEY_CLOSED_UNSTARTED_NOTE =

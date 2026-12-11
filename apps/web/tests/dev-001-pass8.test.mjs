@@ -123,7 +123,7 @@ test("P8-1. after acceptance the Talk Now bar says '{first} accepted' with 'Go t
   try {
     assert.equal(
       render("/client", { request: null, accepted }),
-      `<div class="l-possticky-t0-z39-bgpage-bb1-solid-line" data-tn-bar="1" role="status"><div class="wrap row l-g12-pt10-pb10-fwrwrap"><span class="sm l-fw600">Maya accepted</span><a class="btn btn-ink btn-sm l-mlauto" href="${CONSULTATION_HREF}">Go to your consultation</a></div></div>`,
+      `<div class="rz rz-tnbar"><div class="l-possticky-t0-z39-bgpage-bb1-solid-line" data-tn-bar="1" role="status"><div class="wrap row l-g12-pt10-pb10-fwrwrap"><span class="sm l-fw600">Maya accepted</span><a class="btn btn-ink btn-sm l-mlauto" href="${CONSULTATION_HREF}">Go to your consultation</a></div></div></div>`,
     );
     assert.ok(
       render("/client/payments", {

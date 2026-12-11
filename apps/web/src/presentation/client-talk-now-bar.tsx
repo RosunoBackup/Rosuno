@@ -70,18 +70,23 @@ export function ClientTalkNowBar({
   }
   if (request === null && accepted !== null) {
     return (
-      <div
-        className="l-possticky-t0-z39-bgpage-bb1-solid-line"
-        data-tn-bar="1"
-        role="status"
-      >
-        <div className="wrap row l-g12-pt10-pb10-fwrwrap">
-          <span className="sm l-fw600">
-            {`${accepted.attorneyFirstName ?? "Your attorney"} accepted`}
-          </span>
-          <AppLink className="btn btn-ink btn-sm l-mlauto" href={accepted.href}>
-            Go to your consultation
-          </AppLink>
+      <div className="rz rz-tnbar">
+        <div
+          className="l-possticky-t0-z39-bgpage-bb1-solid-line"
+          data-tn-bar="1"
+          role="status"
+        >
+          <div className="wrap row l-g12-pt10-pb10-fwrwrap">
+            <span className="sm l-fw600">
+              {`${accepted.attorneyFirstName ?? "Your attorney"} accepted`}
+            </span>
+            <AppLink
+              className="btn btn-ink btn-sm l-mlauto"
+              href={accepted.href}
+            >
+              Go to your consultation
+            </AppLink>
+          </div>
         </div>
       </div>
     );
@@ -90,27 +95,29 @@ export function ClientTalkNowBar({
     return null;
   }
   return (
-    <div
-      className="l-possticky-t0-z39-bgpage-bb1-solid-line"
-      data-tn-bar="1"
-      role="status"
-    >
-      <div className="wrap row l-g12-pt10-pb10-fwrwrap">
-        <span className="sm l-fw600">
-          {`Talk Now request to ${request.attorneyFirstName ?? "your attorney"} · `}
-          <Countdown
-            until={request.responseDeadline}
-            fallback="Waiting for a response"
-            ended="Checking…"
-            serverNow={serverNow}
-          />
-          {" left to respond"}
-        </span>
-        <AppLink className="btn btn-ink btn-sm l-mlauto" href={request.href}>
-          Return to waiting room
-        </AppLink>
+    <div className="rz rz-tnbar">
+      <div
+        className="l-possticky-t0-z39-bgpage-bb1-solid-line"
+        data-tn-bar="1"
+        role="status"
+      >
+        <div className="wrap row l-g12-pt10-pb10-fwrwrap">
+          <span className="sm l-fw600">
+            {`Talk Now request to ${request.attorneyFirstName ?? "your attorney"} · `}
+            <Countdown
+              until={request.responseDeadline}
+              fallback="Waiting for a response"
+              ended="Checking…"
+              serverNow={serverNow}
+            />
+            {" left to respond"}
+          </span>
+          <AppLink className="btn btn-ink btn-sm l-mlauto" href={request.href}>
+            Return to waiting room
+          </AppLink>
+        </div>
+        <LiveRefresh seconds={TALK_NOW_BAR_REFRESH_SECONDS} />
       </div>
-      <LiveRefresh seconds={TALK_NOW_BAR_REFRESH_SECONDS} />
     </div>
   );
 }

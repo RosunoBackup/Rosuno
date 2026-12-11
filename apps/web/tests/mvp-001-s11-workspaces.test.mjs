@@ -1324,12 +1324,13 @@ test("S11C-7 the client's home shows the Consultations in progress or ready now 
   assert.equal(home.next.id, ID(3));
   assert.equal(home.upcoming, 2);
   // At or after the close of their windows the scheduled and created ones
-  // are not upcoming; those in progress or ready are still shown.
+  // are not upcoming, and a room that has closed is no longer current or
+  // joinable (DEV-001 reliability: it stays in the past consultations).
   for (const at of [Date.parse(LATER), NOW]) {
     const closed = clientHomeOf(list, at);
     assert.deepEqual(
       closed.active.map((e) => e.id),
-      [ID(1), ID(2)],
+      [],
     );
     assert.equal(closed.next, null);
     assert.equal(closed.upcoming, 0);

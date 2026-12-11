@@ -4760,3 +4760,9 @@
     padding: 22px 18px !important;
   }
 }
+
+/* The Talk Now bar sits above the site chrome, outside the themed root: its own
+   themed wrapper adds no box of its own, so the bar still sticks to the top. */
+.rz-tnbar {
+  display: contents;
+}

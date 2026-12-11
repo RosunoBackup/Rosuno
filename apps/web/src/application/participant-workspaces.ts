@@ -1061,7 +1061,12 @@ export function clientHomeOf(
   }
   const active = view.entries.filter((entry) => {
     const shown = clientDisplayStateOf(entry);
-    return shown === "live" || shown === "ready";
+    // A room that has closed is never "current" and never joinable: what
+    // remains of it (the attorney's completion, Rosuno's review) is shown in
+    // its own page and in the past consultations.
+    const roomClosed =
+      entry.closesAt !== null && Date.parse(entry.closesAt) <= now;
+    return (shown === "live" || shown === "ready") && !roomClosed;
   });
   const upcoming = view.entries.filter((entry) => {
     const shown = clientDisplayStateOf(entry);

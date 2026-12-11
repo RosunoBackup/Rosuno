@@ -152,7 +152,7 @@ test("PG-2. the Talk Now bar shows the waiting request's attorney, the countdown
     const html = render("/client");
     assert.equal(
       html,
-      '<div class="l-possticky-t0-z39-bgpage-bb1-solid-line" data-tn-bar="1" role="status"><div class="wrap row l-g12-pt10-pb10-fwrwrap"><span class="sm l-fw600">Talk Now request to Maya · [2026-11-29T10:05:00.000Z|Waiting for a response] left to respond</span><a class="btn btn-ink btn-sm l-mlauto" href="/client/requests/00000000-0000-4000-8000-000000000001">Return to waiting room</a></div>[refresh 15]</div>',
+      '<div class="rz rz-tnbar"><div class="l-possticky-t0-z39-bgpage-bb1-solid-line" data-tn-bar="1" role="status"><div class="wrap row l-g12-pt10-pb10-fwrwrap"><span class="sm l-fw600">Talk Now request to Maya · [2026-11-29T10:05:00.000Z|Waiting for a response] left to respond</span><a class="btn btn-ink btn-sm l-mlauto" href="/client/requests/00000000-0000-4000-8000-000000000001">Return to waiting room</a></div>[refresh 15]</div></div>',
     );
     assert.ok(
       render("/client/payments", {
