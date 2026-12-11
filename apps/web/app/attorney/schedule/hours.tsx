@@ -129,7 +129,7 @@ function cellLabel(plan: DayPlan): string {
     parts.push(`${plan.busy.length} booked or held`);
   }
   if (plan.extra.length > 0) {
-    parts.push("extra hours");
+    parts.push("added hours");
   }
   if (plan.partOff) {
     parts.push("part time off");
@@ -160,7 +160,7 @@ function MonthCell({
       </span>
       <span className="w-amh2">{cellHours(plan)}</span>
       {plan.extra.length > 0 && !plan.allOff ? (
-        <span className="w-amt date">Extra hours</span>
+        <span className="w-amt date">Added hours</span>
       ) : plan.partOff ? (
         <span className="w-amt off">Part off</span>
       ) : null}
@@ -287,7 +287,7 @@ function DatesList({
             <span className="sm b w-dld">{dayShortOf(row.date)}</span>
           )}
           <span className={row.kind === "off" ? "w-dlk off" : "w-dlk open"}>
-            {row.kind === "off" ? "Time off" : "Extra hours"}
+            {row.kind === "off" ? "Time off" : "Added hours"}
           </span>
           <span className="xs muted grow ell">{row.text}</span>
           {row.remove}
@@ -351,7 +351,7 @@ function WhyRows({
       plan.weekly.length > 0,
     ],
     [
-      "Extra hours on this date",
+      "Added hours on this date",
       plan.extra.length === 0 ? "None" : spansText(plan.extra),
       plan.extra.length > 0,
     ],
@@ -384,7 +384,7 @@ function WhyRows({
           </div>
         ))}
         <p className="xs subtle aw-why-note">
-          A date&rsquo;s extra hours are added to your weekly hours, and time
+          A date&rsquo;s added hours are added to your weekly hours, and time
           off is taken away from both.
         </p>
       </div>
@@ -531,7 +531,7 @@ export function HoursSection({
             <b className="w-amb">1</b>Booked or held
           </span>
           <span>
-            <i className="lg aw-lgextra" aria-hidden="true"></i>Extra hours
+            <i className="lg aw-lgextra" aria-hidden="true"></i>Added hours
           </span>
           <span>
             <i className="lg sem-off" aria-hidden="true"></i>Time off

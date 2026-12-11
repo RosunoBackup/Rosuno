@@ -1042,7 +1042,7 @@ test("R4-AV-10. no new page or form writes an inline style or raw HTML; the mont
       page.includes('plan.allOff ? "off" : null,') &&
       page.includes('plan.date === selected ? "sel" : null,'),
   );
-  assert.ok(page.includes('<span className="w-amt date">Extra hours</span>'));
+  assert.ok(page.includes('<span className="w-amt date">Added hours</span>'));
   assert.ok(page.includes('<span className="w-amt off">Part off</span>'));
   // The date editor is the selected date's own (?date=), full width on a
   // phone (the stylesheet's one column puts it right after the calendar).

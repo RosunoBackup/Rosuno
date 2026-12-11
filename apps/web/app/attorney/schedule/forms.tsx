@@ -1054,7 +1054,7 @@ export type DateExtra = {
 
 const TASKS: readonly (readonly [DayTask, string])[] = Object.freeze([
   ["set", "Set hours"],
-  ["extra", "Add extra hours"],
+  ["extra", "Add hours"],
   ["off", "Add time off"],
 ]);
 
@@ -1111,7 +1111,7 @@ export function DateEditor({
       : task === "extra"
         ? adding
           ? "Adding…"
-          : "Add extra hours"
+          : "Add hours"
         : offing
           ? "Adding…"
           : "Add time off";
@@ -1232,7 +1232,7 @@ function DateRemovals({
         <EndRuleForm
           key={extra.id}
           ruleId={extra.id}
-          label={`Remove extra hours ${rangeLabelOf(extra.from, extra.until)}`}
+          label={`Remove added hours ${rangeLabelOf(extra.from, extra.until)}`}
         />
       ))}
       <a className="link xs" href={`#weekday-${weekday}`}>
