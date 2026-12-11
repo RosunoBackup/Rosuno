@@ -104,6 +104,16 @@ export const PUBLIC_ORIGIN_SETTING: ProviderSetting = Object.freeze({
     production: HTTPS_ORIGIN,
   }),
 });
+// DEV-001 (booking correction: payment embedded in the Review): the Stripe
+// publishable key (pk_test_, public by design; it identifies the account to
+// Stripe.js in the browser and can do nothing else). When it is set, new
+// Checkout Sessions are embedded (ui_mode embedded: the same Checkout
+// Session, manual capture, webhooks and reconciliation, drawn inside the
+// Review instead of a redirect); when it is absent, the hosted page is used
+// exactly as before.
+export const PUBLISHABLE_KEY_SETTING = "ROSUNO_STRIPE_PUBLISHABLE_KEY";
+const PUBLISHABLE_KEY_PATTERN = /^pk_test_[A-Za-z0-9]{16,247}$/;
+
 export const STRIPE_WEBHOOK_SETTING: ProviderSetting = Object.freeze({
   name: "ROSUNO_STRIPE_WEBHOOK_SECRET",
   pattern: /^whsec_[A-Za-z0-9+/=]{16,128}$/,
@@ -124,6 +134,8 @@ export type StripeApiConfiguration = {
   // when ROSUNO_PAYMENT_METHOD_FAMILIES is malformed (no new Checkout
   // Session is created; every other call works).
   readonly paymentMethodTypes: readonly string[] | null;
+  // The publishable key of the embedded payment form, or null (hosted page).
+  readonly publishableKey: string | null;
 };
 
 export const PAYMENT_METHOD_FAMILIES_SETTING = "ROSUNO_PAYMENT_METHOD_FAMILIES";
@@ -167,9 +179,15 @@ export function readStripeApiConfiguration(
   const families = paymentMethodFamiliesOf(
     environment[PAYMENT_METHOD_FAMILIES_SETTING],
   );
+  const publishable = environment[PUBLISHABLE_KEY_SETTING];
   return Object.freeze({
     secretKey,
     origin,
+    publishableKey:
+      typeof publishable === "string" &&
+      PUBLISHABLE_KEY_PATTERN.test(publishable)
+        ? publishable
+        : null,
     paymentMethodTypes:
       families === null
         ? null
@@ -283,7 +301,9 @@ export function checkoutOf(body: unknown): CheckoutView | null {
     ? body.payment_intent.id
     : body.payment_intent;
   const url = body.url;
+  const secret = body.client_secret;
   if (
+    !(secret === null || secret === undefined || typeof secret === "string") ||
     !isProviderReference(body.id) ||
     !CHECKOUT_STATUSES.includes(body.status as string) ||
     !(intent === null || intent === undefined || isProviderReference(intent)) ||
@@ -299,6 +319,12 @@ export function checkoutOf(body: unknown): CheckoutView | null {
       typeof url === "string" && url.startsWith(STRIPE_CHECKOUT_ORIGIN)
         ? url
         : null,
+    // Only an open embedded session carries one.
+    ...(body.status === "open" &&
+    typeof secret === "string" &&
+    /^cs_test_[A-Za-z0-9_]+$/.test(secret)
+      ? { clientSecret: secret }
+      : {}),
   });
 }
 
@@ -426,6 +452,10 @@ type Reader<T> = (body: unknown) => T | null;
 export function createStripeProvider(options: StripeProviderOptions = {}):
   | (PaymentProvider & {
       readonly checkoutUrl: (reference: string) => Promise<string | null>;
+      readonly checkoutEmbedded: (reference: string) => Promise<{
+        readonly clientSecret: string;
+        readonly publishableKey: string;
+      } | null>;
       readonly checkoutsOfPayment: CheckoutLookup;
     })
   | null {
@@ -514,6 +544,7 @@ export function createStripeProvider(options: StripeProviderOptions = {}):
         return REJECTED;
       }
       const returnUrl = `${configuration.origin}/client/requests/${input.requestId}`;
+      const embedded = configuration.publishableKey !== null;
       return call(
         "POST",
         "/v1/checkout/sessions",
@@ -531,8 +562,15 @@ export function createStripeProvider(options: StripeProviderOptions = {}):
           client_reference_id: input.paymentId,
           // DEV-001 (hosted E2E D1): only the success return says so, so
           // the request page checks the payment only after it.
-          success_url: `${returnUrl}?checkout=${CHECKOUT_RETURNED}`,
-          cancel_url: returnUrl,
+          ...(embedded
+            ? {
+                ui_mode: "embedded",
+                return_url: `${returnUrl}?checkout=${CHECKOUT_RETURNED}`,
+              }
+            : {
+                success_url: `${returnUrl}?checkout=${CHECKOUT_RETURNED}`,
+                cancel_url: returnUrl,
+              }),
           expires_at: input.expiresAt,
           ...(customerReference === null
             ? {}
@@ -555,7 +593,7 @@ export function createStripeProvider(options: StripeProviderOptions = {}):
         },
         checkoutIdempotencyKey(
           idempotencyKey,
-          paymentMethodTypes,
+          embedded ? [...paymentMethodTypes, "embedded"] : paymentMethodTypes,
           customerReference,
         ),
       );
@@ -655,6 +693,23 @@ export function createStripeProvider(options: StripeProviderOptions = {}):
       const checkout = await provider.retrieveCheckout(reference);
       return checkout.kind === "ok" && checkout.value.status === "open"
         ? checkout.value.url
+        : null;
+    },
+    // The embedded form of an open checkout: its client secret and the
+    // publishable key, or null (hosted session, closed, unreadable).
+    checkoutEmbedded: async (reference: string) => {
+      const key = configuration.publishableKey;
+      if (key === null) {
+        return null;
+      }
+      const checkout = await provider.retrieveCheckout(reference);
+      return checkout.kind === "ok" &&
+        checkout.value.status === "open" &&
+        typeof checkout.value.clientSecret === "string"
+        ? Object.freeze({
+            clientSecret: checkout.value.clientSecret,
+            publishableKey: key,
+          })
         : null;
     },
   };

@@ -43,3 +43,27 @@ test("BC-4. choosing a document uploads it at once, with no separate Add button"
   assert.doesNotMatch(forms, />\s*Add document\s*</);
   assert.match(forms, /Uploading/);
 });
+
+test("BC-5. the payment form is embedded in the Review only when a publishable key is configured; otherwise the hosted page is used as before", () => {
+  const provider = read("src/infrastructure/payments/stripe-provider.ts");
+  assert.match(provider, /ROSUNO_STRIPE_PUBLISHABLE_KEY/);
+  assert.match(provider, /\^pk_test_/);
+  assert.match(provider, /ui_mode: "embedded"/);
+  assert.match(provider, /success_url:/);
+  // Manual capture is unchanged: the card is authorized, never taken, here.
+  assert.match(provider, /"payment_intent_data\[capture_method\]": "manual"/);
+  const actions = read("app/client/requests/actions.ts");
+  assert.match(actions, /next\.status === "embedded"/);
+  const form = read("app/client/requests/new/forms.tsx");
+  assert.match(form, /<EmbeddedPayment/);
+  const config = read("next.config.ts");
+  assert.match(config, /source: "\/client\/requests\/:path\*"/);
+  assert.match(config, /https:\/\/js\.stripe\.com/);
+});
+
+test("BC-6. the Review voice memo saves when the recording stops and shows a waveform and progress", () => {
+  const forms = read("app/client/intakes/[intake]/forms.tsx");
+  assert.match(forms, /autoSave/);
+  assert.match(forms, /createAnalyser/);
+  assert.match(forms, /<progress/);
+});

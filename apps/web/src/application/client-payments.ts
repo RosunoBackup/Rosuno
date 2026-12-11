@@ -196,6 +196,12 @@ export type ClientPaymentWrites = {
 // the checkout is not open or cannot be read).
 export type CheckoutLinks = {
   readonly checkoutUrl: (checkoutReference: string) => Promise<string | null>;
+  // The embedded payment form of one open checkout (its client secret and
+  // the publishable key), or null when the checkout is a hosted one.
+  readonly checkoutEmbedded?: (checkoutReference: string) => Promise<{
+    readonly clientSecret: string;
+    readonly publishableKey: string;
+  } | null>;
 };
 
 export type ClientPaymentSources = {
@@ -516,6 +522,11 @@ export function paymentCheckInFlight(
 export type AuthorizeActionState =
   | { readonly status: "idle" }
   | { readonly status: "redirect"; readonly url: string }
+  | {
+      readonly status: "embedded";
+      readonly clientSecret: string;
+      readonly publishableKey: string;
+    }
   | { readonly status: "preparing" }
   | { readonly status: "invalid" }
   | { readonly status: "not-found" }
@@ -533,7 +544,10 @@ export const INITIAL_AUTHORIZE_STATE: AuthorizeActionState = Object.freeze({
   status: "idle",
 });
 
-type PlainAuthorizeStatus = Exclude<AuthorizeActionState["status"], "redirect">;
+type PlainAuthorizeStatus = Exclude<
+  AuthorizeActionState["status"],
+  "redirect" | "embedded"
+>;
 const AUTHORIZE_STATE = (status: PlainAuthorizeStatus) =>
   Object.freeze({ status }) as AuthorizeActionState;
 
@@ -585,6 +599,16 @@ async function checkoutStateOf(
   }
   if (outcome === "preparing") {
     return AUTHORIZE_STATE("preparing");
+  }
+  if (links.checkoutEmbedded !== undefined) {
+    try {
+      const form = await links.checkoutEmbedded(reference as string);
+      if (form !== null) {
+        return Object.freeze({ status: "embedded", ...form });
+      }
+    } catch {
+      // Falls back to the hosted page lookup below.
+    }
   }
   let url: string | null = null;
   try {

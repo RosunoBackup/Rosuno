@@ -63,6 +63,26 @@ const CONTENT_SECURITY_POLICY = [
   "frame-ancestors 'none'",
 ].join("; ");
 
+// DEV-001 (owner booking correction: payment inside the Review): the pages
+// that draw Stripe's embedded payment form (the booking Review and a
+// request's own page, exactly /client/requests/...) additionally admit
+// Stripe.js, its frames and its API calls, from Stripe's own origins and
+// nowhere else. Every other page keeps the policy above, unchanged.
+const STRIPE_PAYMENT_POLICY = CONTENT_SECURITY_POLICY.replace(
+  "script-src 'self' 'unsafe-inline'",
+  "script-src 'self' 'unsafe-inline' https://js.stripe.com",
+)
+  .replace("img-src 'self'", "img-src 'self' https://*.stripe.com")
+  .replace(
+    "connect-src 'self'",
+    "connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://merchant-ui-api.stripe.com",
+  )
+  .replace(
+    /frame-src ([^;]+)/,
+    (_all, current: string) =>
+      `frame-src ${current === "'none'" ? "" : `${current} `}https://js.stripe.com https://checkout.stripe.com https://hooks.stripe.com`,
+  );
+
 const TRANSPORT_SECURITY = {
   key: "Strict-Transport-Security",
   value: "max-age=31536000; includeSubDomains",
@@ -88,6 +108,13 @@ const SECURITY_HEADERS = [
 // its route answers. DEV-001 release 5, pass 16c: a supporting document's
 // staff preview (/staff/verification/documents/<resource>/preview, exactly
 // one segment between documents/ and preview) likewise.
+const STRIPE_PAYMENT_RULES = [
+  {
+    source: "/client/requests/:path*",
+    headers: [{ key: "Content-Security-Policy", value: STRIPE_PAYMENT_POLICY }],
+  },
+];
+
 const ASSET_HEADERS = [
   {
     key: "Content-Security-Policy",
@@ -193,6 +220,7 @@ const nextConfig: NextConfig = {
       { source: "/auth/confirm", headers: [TRANSPORT_SECURITY] },
       { source: "/appearance/assets/:asset", headers: ASSET_HEADERS },
       ...PREVIEW_FRAMING_RULES,
+      ...STRIPE_PAYMENT_RULES,
       // DEV-001 pass 5 (Feature 4): the profile photo route, last, so a
       // photo keeps exactly the image set even at a preview address.
       {

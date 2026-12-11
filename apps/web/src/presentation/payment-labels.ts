@@ -137,6 +137,7 @@ export function authorizeMessage(state: AuthorizeActionState): Message | null {
   switch (state.status) {
     case "idle":
     case "redirect":
+    case "embedded":
       return null;
     case "preparing":
       return {

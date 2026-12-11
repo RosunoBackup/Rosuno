@@ -95,6 +95,11 @@ export async function bookingMatterAction(
 // is another origin and stays a redirect (a full navigation).
 export type CreateRequestActionState = RequestActionState & {
   readonly destination?: string;
+  // DEV-001 (booking correction): the payment form drawn inside the Review.
+  readonly embedded?: {
+    readonly clientSecret: string;
+    readonly publishableKey: string;
+  };
 };
 
 export async function createRequestAction(
@@ -135,6 +140,15 @@ export async function createRequestAction(
     }
     if (next.status === "redirect") {
       redirect(next.url);
+    }
+    if (next.status === "embedded") {
+      return Object.freeze({
+        ...state,
+        embedded: Object.freeze({
+          clientSecret: next.clientSecret,
+          publishableKey: next.publishableKey,
+        }),
+      });
     }
     // DEV-001 release 6 staging fixes (CORRECTIONS-SPEC item 9): payments
     // could not open at Send (the provider or the payment configuration is

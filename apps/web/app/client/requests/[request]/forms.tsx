@@ -24,6 +24,7 @@ import { authorizeMessage } from "../../../../src/presentation/payment-labels.ts
 import { withdrawMessage } from "../../../../src/presentation/request-labels.ts";
 import { AppLink } from "../../../../src/presentation/app-link.tsx";
 import { RESCHEDULE_OR_CANCEL_LINK } from "../../../../src/presentation/time-change-labels.ts";
+import { EmbeddedPayment } from "../../../../src/presentation/embedded-payment.tsx";
 import { authorizePaymentAction, withdrawRequestAction } from "../actions.ts";
 
 // DEV-001 pass 3 (N-C4; CD-B1): the withdrawal is asked for in two steps,
@@ -120,6 +121,14 @@ export function AuthorizePaymentForm({
     INITIAL_AUTHORIZE_STATE,
   );
   const message = authorizeMessage(state);
+  if (state.status === "embedded") {
+    return (
+      <EmbeddedPayment
+        clientSecret={state.clientSecret}
+        publishableKey={state.publishableKey}
+      />
+    );
+  }
   return (
     <Stack>
       {message === null ? null : (

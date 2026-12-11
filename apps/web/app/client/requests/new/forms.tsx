@@ -54,6 +54,7 @@ import {
   FormSubmit,
   TextAreaField,
 } from "../../../../src/presentation/design-system.tsx";
+import { EmbeddedPayment } from "../../../../src/presentation/embedded-payment.tsx";
 import { keepEntries } from "../../../../src/presentation/form-entries.ts";
 import { IntakeQuestionField } from "../../../../src/presentation/intake-question-field.tsx";
 import {
@@ -205,31 +206,43 @@ export function ConfirmRequestForm({
           </Alert>
         </div>
       )}
-      <form action={action} id={FORM_ID}>
-        <input type="hidden" name="referral" value={referralId} />
-        <input type="hidden" name="path" value={path} />
-        <input type="hidden" name="modality" value={modality} />
-        <input type="hidden" name="duration" value={String(durationMinutes)} />
-        {slotStart === null ? null : (
-          <input type="hidden" name="slot" value={slotStart} />
-        )}
-        <input type="hidden" name="price" value={price} />
-        <input type="hidden" name="total" value={total} />
-        {/* DEV-001 pass 3 (N-C1): one click sends the request and opens the
+      {state.embedded === undefined ? null : (
+        <EmbeddedPayment
+          clientSecret={state.embedded.clientSecret}
+          publishableKey={state.embedded.publishableKey}
+        />
+      )}
+      <div hidden={state.embedded !== undefined}>
+        <form action={action} id={FORM_ID}>
+          <input type="hidden" name="referral" value={referralId} />
+          <input type="hidden" name="path" value={path} />
+          <input type="hidden" name="modality" value={modality} />
+          <input
+            type="hidden"
+            name="duration"
+            value={String(durationMinutes)}
+          />
+          {slotStart === null ? null : (
+            <input type="hidden" name="slot" value={slotStart} />
+          )}
+          <input type="hidden" name="price" value={price} />
+          <input type="hidden" name="total" value={total} />
+          {/* DEV-001 pass 3 (N-C1): one click sends the request and opens the
             payment step. */}
-        <FormSubmit
-          className="btn btn-ink rz-rq-send"
-          disabled={pending || over > 0 || withdrawn}
-          pendingLabel={
-            <>
-              <span className="spin" aria-hidden="true" />
-              <span>Checking availability…</span>
-            </>
-          }
-        >
-          <span>Send request</span>
-        </FormSubmit>
-      </form>
+          <FormSubmit
+            className="btn btn-ink rz-rq-send"
+            disabled={pending || over > 0 || withdrawn}
+            pendingLabel={
+              <>
+                <span className="spin" aria-hidden="true" />
+                <span>Checking availability…</span>
+              </>
+            }
+          >
+            <span>Send request</span>
+          </FormSubmit>
+        </form>
+      </div>
     </div>
   );
 }

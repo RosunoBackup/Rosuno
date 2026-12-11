@@ -147,6 +147,31 @@ const previewRuleFor = (policy) => ({
     { key: "X-Frame-Options", value: "SAMEORIGIN" },
   ],
 });
+// DEV-001 (payment inside the Review): the request pages additionally admit
+// Stripe.js, its frames and its API calls, from Stripe's own origins only.
+const stripeRuleFor = (policy) => ({
+  source: "/client/requests/:path*",
+  headers: [
+    {
+      key: "Content-Security-Policy",
+      value: policy
+        .replace(
+          "script-src 'self' 'unsafe-inline'",
+          "script-src 'self' 'unsafe-inline' https://js.stripe.com",
+        )
+        .replace("img-src 'self'", "img-src 'self' https://*.stripe.com")
+        .replace(
+          "connect-src 'self'",
+          "connect-src 'self' https://api.stripe.com https://checkout.stripe.com https://merchant-ui-api.stripe.com",
+        )
+        .replace(
+          /frame-src ([^;]+)/,
+          (_all, current) =>
+            `frame-src ${current === "'none'" ? "" : `${current} `}https://js.stripe.com https://checkout.stripe.com https://hooks.stripe.com`,
+        ),
+    },
+  ],
+});
 // DEV-001 pass 5 (Feature 4): the profile photo route's rule.
 const PHOTO_RULE = {
   source: "/attorneys/:attorney/photo/:asset",
@@ -173,6 +198,7 @@ const EXPECTED_RULES = [
   { source: "/appearance/assets/:asset", headers: ASSET_HEADERS },
   studioRuleFor(EXPECTED_POLICY),
   previewRuleFor(EXPECTED_POLICY),
+  stripeRuleFor(EXPECTED_POLICY),
   PHOTO_RULE,
   DOCUMENT_PREVIEW_RULE, // DEV-001
 ];
@@ -431,6 +457,7 @@ test("5. MVP-001 S3: media-src admits exactly the configured Supabase origin (a 
         // derive from the configured page policy.
         studioRuleFor(policyWithMedia(origin)),
         previewRuleFor(policyWithMedia(origin)),
+        stripeRuleFor(policyWithMedia(origin)),
         // DEV-001 pass 5 (Feature 4): the photo rule is fixed.
         PHOTO_RULE,
         // DEV-001 release 5, pass 16c: so is the document preview rule.
@@ -500,6 +527,7 @@ test("6. MVP-001 S9: frame-src admits exactly https://<label>.daily.co for a con
         // derive from the configured page policy.
         studioRuleFor(policyWithMedia("'none'", origin)),
         previewRuleFor(policyWithMedia("'none'", origin)),
+        stripeRuleFor(policyWithMedia("'none'", origin)),
         // DEV-001 pass 5 (Feature 4): the photo rule is fixed.
         PHOTO_RULE,
         // DEV-001 release 5, pass 16c: so is the document preview rule.
@@ -570,8 +598,8 @@ test("7. DEV-001: website & appearance studio: an appearance image gets exactly 
   assert.deepEqual((await configured.headers())[2], EXPECTED_RULES[2]);
   // DEV-001 pass 5 (Feature 4): and the photo rule, then (DEV-001 release
   // 5, pass 16c) the document preview rule, the last one.
-  assert.deepEqual((await configured.headers())[5], PHOTO_RULE);
-  assert.deepEqual((await configured.headers())[6], DOCUMENT_PREVIEW_RULE);
+  assert.deepEqual((await configured.headers())[6], PHOTO_RULE);
+  assert.deepEqual((await configured.headers())[7], DOCUMENT_PREVIEW_RULE);
 });
 
 test("8. DEV-001: website & appearance studio (G3; D3 pending owner decision): a page response to exactly rz-preview=1 may be framed by this origin only, and the studio page may frame this origin only; nothing else changes, and nothing under /appearance/ or the confirmation handler is ever frameable", async () => {

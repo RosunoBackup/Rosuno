@@ -623,7 +623,8 @@ test("P16C-5. next.config.ts gives exactly the preview's path the sandboxed imag
   ]) {
     assert.ok(config.includes(directive), directive);
   }
-  assert.equal(config.match(/img-src/g).length, 1);
+  // The page policy's own, and the request pages' Stripe widening of it.
+  assert.equal(config.match(/img-src/g).length, 3);
 });
 
 test("P16C-6. the signed content reader accepts only the address the storage port issues for this resource on the configured origin, follows no redirect, stores nothing, and stops as soon as more bytes arrive than allowed", async () => {

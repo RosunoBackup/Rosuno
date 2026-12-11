@@ -2019,7 +2019,9 @@ test("S7-20. the S7 pages decide on the server for every request through the S7 
   );
   assert.equal(adapter.match(/"ROSUNO_STRIPE_SECRET_KEY"/g).length, 1);
   assert.equal(adapter.match(/"ROSUNO_STRIPE_WEBHOOK_SECRET"/g).length, 1);
-  // No provider SDK and no browser payment script.
+  // No provider SDK. DEV-001 (payment inside the Review): the one browser
+  // payment script is Stripe.js from Stripe's own origin, loaded by exactly
+  // one presentation module (never bundled, never an npm package).
   for (const file of [...filesIn("app/"), ...filesIn("src/")].filter((f) =>
     /\.tsx?$/.test(f),
   )) {
@@ -2027,7 +2029,10 @@ test("S7-20. the S7 pages decide on the server for every request through the S7 
       // A package specifier (not a relative module path) never names Stripe.
       assert.doesNotMatch(specifier, /^[^.].*stripe/i, `${file}: ${specifier}`);
     }
-    assert.doesNotMatch(read(file), /js\.stripe\.com|@stripe\//, file);
+    assert.doesNotMatch(read(file), /@stripe\//, file);
+    if (file !== "src/presentation/embedded-payment.tsx") {
+      assert.doesNotMatch(read(file), /js\.stripe\.com/, file);
+    }
   }
 });
 
