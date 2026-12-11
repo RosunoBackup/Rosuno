@@ -124,7 +124,9 @@ export default async function AttorneyDocumentsPage() {
         current: "/attorney/documents",
       }}
     >
-      <p className="xs subtle aw-lead">{`${DOCUMENTS_INTRO} ${TIMES_NOTE}`}</p>
+      {view.documents.length === 0 ? null : (
+        <p className="xs subtle aw-lead">{`${DOCUMENTS_INTRO} ${TIMES_NOTE}`}</p>
+      )}
       {view.documents.length === 0 ? (
         <div className="w-box w-empty">
           <p className="sm b">{NO_ATTORNEY_DOCUMENTS}</p>
