@@ -1348,7 +1348,10 @@ test("P16C-15. a person reads every time this pass touched in their own zone: no
   );
   assert.ok(jobs.includes("return <LocalTime at={timestamp} />;"));
   // The request pages keep only the countdown's first-render fallback.
-  const request = codeOf(read("app/attorney/requests/[request]/page.tsx"));
+  const request = codeOf(
+    read("app/attorney/requests/[request]/page.tsx") +
+      read("app/attorney/requests/[request]/detail-view.tsx"),
+  );
   assert.equal(request.match(/\butcText\(/g).length, 2);
   assert.equal(request.match(/fallback=\{utcText\(respondBy\)\}/g).length, 2);
   assert.doesNotMatch(

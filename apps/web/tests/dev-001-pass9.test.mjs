@@ -264,7 +264,7 @@ test("P9-3. the request list reads the resolved Requests only after the queue is
     page,
     // LocalTime's own style prop names a format ("day-time"); an inline style
     // object would be style={{...}}.
-    /\bstyle=\{|dangerouslySetInnerHTML|searchParams|localStorage|fetch\(/,
+    /\bstyle=\{|dangerouslySetInnerHTML|localStorage|fetch\(/,
   );
   assert.deepEqual(RESOLVED_OUTCOME_LABELS, {
     accepted: { label: "Accepted", status: "ok" },

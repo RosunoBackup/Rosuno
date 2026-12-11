@@ -298,7 +298,7 @@ test("CORR-5/7/8/13. the two phases, the ring from the offer instant, the attorn
   for (const file of [
     "app/attorney/dashboard/page.tsx",
     "app/attorney/requests/page.tsx",
-    "app/attorney/requests/[request]/page.tsx",
+    "app/attorney/requests/[request]/detail-view.tsx",
   ]) {
     assert.match(read(file), /Respond by <LocalTime/, file);
     assert.match(read(file), /not\s+booked\s+until\s+you\s+accept/, file);

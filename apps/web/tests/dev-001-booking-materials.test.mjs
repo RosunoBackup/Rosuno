@@ -566,7 +566,9 @@ test("BM-6. the surfaces are wired as designed", () => {
   const review = read("app/client/requests/new/page.tsx");
   assert.match(review, /<RequestDocumentsSection/);
   assert.match(review, /<RequestVoiceMemo/);
-  const attorney = read("app/attorney/requests/[request]/page.tsx");
+  const attorney =
+    read("app/attorney/requests/[request]/page.tsx") +
+    read("app/attorney/requests/[request]/detail-view.tsx");
   assert.match(attorney, /<ClientMaterials requestId=\{record\.id\} \/>/);
   assert.doesNotMatch(attorney, /Disclosure rule pending/);
   assert.match(read("app/staff/policies/page.tsx"), /<DisclosureForm/);

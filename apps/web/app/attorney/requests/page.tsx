@@ -33,10 +33,12 @@ import type { ReactNode } from "react";
 import {
   attorneyRequestPathFor,
   resolveAttorneyQueue,
+  resolveAttorneyRequest,
   resolveAttorneyResolvedRequests,
   type QueueEntry,
   type ResolvedEntry,
 } from "../../../src/application/attorney-requests.ts";
+import { RequestDetailView } from "./[request]/detail-view.tsx";
 import { logRequestEvent } from "../../../src/infrastructure/observability/request-log.ts";
 import { ATTORNEY_REQUEST_SOURCES } from "../../../src/infrastructure/requests/attorney-request-adapter.ts";
 import {
@@ -109,13 +111,20 @@ function GateFrame({
 // One Request in the design's list row: the consultation asked for, how
 // soon, the held time and the latest time to decide. Nothing about the
 // client is shown before acceptance.
-function RequestRow({ entry }: { readonly entry: QueueEntry }) {
+function RequestRow({
+  entry,
+  selected,
+}: {
+  readonly entry: QueueEntry;
+  readonly selected: boolean;
+}) {
   const instant = entry.path === "instant";
   const respondBy = respondByOf(entry.decideBy, entry.slotStart);
   return (
     <AppLink
-      className={instant ? "w-lrow u" : "w-lrow"}
-      href={attorneyRequestPathFor(entry.id)}
+      className={`${instant ? "w-lrow u" : "w-lrow"}${selected ? " on" : ""}`}
+      href={`/attorney/requests?request=${encodeURIComponent(entry.id)}`}
+      aria-current={selected ? "true" : undefined}
     >
       <ModalityTile modality={entry.modality} urgent={instant} />
       <span className="col grow l-g1-minw0">
@@ -306,10 +315,16 @@ function ResolvedRow({ entry }: { readonly entry: ResolvedEntry }) {
   );
 }
 
-export default async function AttorneyRequestsPage() {
+export default async function AttorneyRequestsPage({
+  searchParams,
+}: {
+  readonly searchParams: Promise<{
+    readonly [key: string]: string | readonly string[] | undefined;
+  }>;
+}) {
   // The queue belongs to each request on the server; never prerender it.
   await connection();
-  await requireSteppedUp("attorney", "/attorney/requests");
+  await requireSteppedUp("attorney", "/attorney/requests", null, searchParams);
   const view = await resolveAttorneyQueue(ATTORNEY_REQUEST_SOURCES);
   if (view.status === "sign-in-required") {
     return (
@@ -362,6 +377,20 @@ export default async function AttorneyRequestsPage() {
   }
   const instant = view.entries.filter((entry) => entry.path === "instant");
   const scheduled = view.entries.filter((entry) => entry.path === "scheduled");
+  // The design opens the most urgent request in the detail pane at once
+  // (Talk Now first, then by response deadline), or the one chosen in the
+  // list; only the attorney's own waiting Requests are offered, and the
+  // read decides access again.
+  const asked = (await searchParams).request;
+  const open = [...instant, ...scheduled].filter((entry) => !entry.expiredDue);
+  const selectedId =
+    (typeof asked === "string"
+      ? open.find((entry) => entry.id === asked)?.id
+      : undefined) ?? open[0]?.id;
+  const selected =
+    selectedId === undefined
+      ? null
+      : await resolveAttorneyRequest(ATTORNEY_REQUEST_SOURCES, selectedId);
   // DEV-001 pass 9: the Resolved group, under the same admission; without it
   // the waiting Requests are shown as before.
   const resolved = await resolveAttorneyResolvedRequests(
@@ -420,7 +449,11 @@ export default async function AttorneyRequestsPage() {
             <>
               <p className="w-grp u">Urgent · Talk Now</p>
               {instant.map((entry) => (
-                <RequestRow key={entry.id} entry={entry} />
+                <RequestRow
+                  key={entry.id}
+                  entry={entry}
+                  selected={entry.id === selectedId}
+                />
               ))}
             </>
           )}
@@ -428,7 +461,11 @@ export default async function AttorneyRequestsPage() {
             <>
               <p className="w-grp">Scheduled · by response deadline</p>
               {scheduled.map((entry) => (
-                <RequestRow key={entry.id} entry={entry} />
+                <RequestRow
+                  key={entry.id}
+                  entry={entry}
+                  selected={entry.id === selectedId}
+                />
               ))}
             </>
           )}
@@ -477,21 +514,25 @@ export default async function AttorneyRequestsPage() {
           )}
         </section>
         <section className="w-box w-rdet" aria-label="Request details">
-          <div className="w-empty">
-            {view.entries.length === 0 && changes.awaiting.length === 0 ? (
-              <>
-                <p className="sm b">You’re all caught up</p>
-                <p className="xs muted">
-                  New requests appear here as soon as they arrive.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="sm b">Select a request</p>
-                <p className="xs muted">Details and actions appear here.</p>
-              </>
-            )}
-          </div>
+          {selected !== null && selected.status === "ready" ? (
+            <RequestDetailView view={selected} />
+          ) : (
+            <div className="w-empty">
+              {view.entries.length === 0 && changes.awaiting.length === 0 ? (
+                <>
+                  <p className="sm b">You’re all caught up</p>
+                  <p className="xs muted">
+                    New requests appear here as soon as they arrive.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="sm b">Select a request</p>
+                  <p className="xs muted">Details and actions appear here.</p>
+                </>
+              )}
+            </div>
+          )}
           <div className="w-rqd aw-rqnotes">
             <Text size="small" tone="muted">
               {DECIDE_BY_NOTE}

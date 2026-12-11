@@ -849,7 +849,10 @@ test("P11-8. the small items: Recent updates from the notification read the dash
     ),
   );
   // Your day.
-  const request = codeOf(read("app/attorney/requests/[request]/page.tsx"));
+  const request = codeOf(
+    read("app/attorney/requests/[request]/page.tsx") +
+      read("app/attorney/requests/[request]/detail-view.tsx"),
+  );
   assert.ok(
     request.includes(
       'record.path === "scheduled" && record.slotStart !== null\n      ? await yourDayOf(record.slotStart)\n      : null;',

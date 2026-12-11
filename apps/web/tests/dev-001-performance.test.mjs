@@ -231,7 +231,7 @@ test("7. the attorney's following pages refresh when the incoming Requests or th
   }
   // The detail pages and every client page keep their own timers.
   assert.match(
-    read("app/attorney/requests/[request]/page.tsx"),
+    read("app/attorney/requests/[request]/detail-view.tsx"),
     /<LiveRefresh\n\s*seconds=\{10\}/,
   );
   assert.match(

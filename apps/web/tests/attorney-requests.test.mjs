@@ -870,7 +870,10 @@ test("S8-APP-6. wording: every decision outcome has its own fixed message; nothi
     requestLabels.DECISION_DECLINED,
     requestLabels.DECISION_COULD_NOT_PROCEED,
     codeOf(read("app/attorney/requests/page.tsx")),
-    codeOf(read("app/attorney/requests/[request]/page.tsx")),
+    codeOf(
+      read("app/attorney/requests/[request]/page.tsx") +
+        read("app/attorney/requests/[request]/detail-view.tsx"),
+    ),
     codeOf(read("app/attorney/requests/[request]/forms.tsx")),
   ];
   for (const text of texts) {
@@ -887,6 +890,7 @@ test("S8-APP-7. the attorney request routes are exactly the gated queue, the gat
   // change decision form (a client module posting only through the gated
   // decideTimeChangeAction).
   assert.deepEqual(filesIn("app/attorney/requests/"), [
+    "app/attorney/requests/[request]/detail-view.tsx",
     "app/attorney/requests/[request]/forms.tsx",
     // DEV-001: the client's booking materials (a client module) and their
     // gated actions.
@@ -905,11 +909,17 @@ test("S8-APP-7. the attorney request routes are exactly the gated queue, the gat
       `${stepUpPrefixOf("app/attorney/requests/page.tsx")}  const view = await resolveAttorneyQueue(ATTORNEY_REQUEST_SOURCES);\n`,
     ),
   );
-  assert.doesNotMatch(
-    queue,
-    /searchParams|\bparams\b|headers\(|cookies\(|<form|\baction=/,
+  assert.doesNotMatch(queue, /\bparams\b|headers\(|cookies\(|<form|\baction=/);
+  // The list reads one query value only: which of the attorney's own waiting
+  // Requests to show in the detail pane; the read decides access again.
+  assert.deepEqual(
+    [...queue.matchAll(/\(await searchParams\)\.(\w+)/g)].map((m) => m[1]),
+    ["request"],
   );
-  const detail = codeOf(read("app/attorney/requests/[request]/page.tsx"));
+  const detail = codeOf(
+    read("app/attorney/requests/[request]/page.tsx") +
+      read("app/attorney/requests/[request]/detail-view.tsx"),
+  );
   assert.ok(
     detail.includes(
       // DEV-001 pass 7: naming the page's own route, with its route values.
@@ -965,6 +975,7 @@ test("S8-APP-7. the attorney request routes are exactly the gated queue, the gat
   for (const file of [
     "app/attorney/requests/page.tsx",
     "app/attorney/requests/[request]/page.tsx",
+    "app/attorney/requests/[request]/detail-view.tsx",
     "app/attorney/requests/[request]/forms.tsx",
     "app/attorney/requests/actions.ts",
     "src/application/attorney-requests.ts",
