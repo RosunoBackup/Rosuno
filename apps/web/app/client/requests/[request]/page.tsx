@@ -79,6 +79,7 @@ import {
 import { LiveRefresh } from "../../../../src/presentation/live-refresh.tsx";
 import { firstNameOf } from "../../../../src/presentation/consultation-labels.ts";
 import { DualZoneTime } from "../../../../src/presentation/dual-zone.tsx";
+import { waitingRoomLine } from "../../../../src/presentation/request-labels.ts";
 import { DeadlinePanel } from "../../../../src/presentation/deadline-panel.tsx";
 import { NavigateWhenReady } from "../../../../src/presentation/navigate-when-ready.tsx";
 import { CLIENT_CONSULTATION_SOURCES } from "../../../../src/infrastructure/consultations/consultation-adapter.ts";
@@ -620,9 +621,12 @@ export default async function RequestPage({
         respondBy !== null &&
         view.displayState === "awaiting_attorney" ? (
           <>
-            {`Sent — ${record.attorneyName ?? "the attorney"} will respond by `}
+            {`Sent — ${(record.path === "instant" ? first : null) ?? record.attorneyName ?? "the attorney"} will respond by `}
             {record.path === "instant" ? (
-              <LocalTime at={respondBy} style="time" />
+              <>
+                <LocalTime at={respondBy} style="time-seconds" />
+                {" (your time)."}
+              </>
             ) : (
               <>
                 <LocalTime at={respondBy} style="day-time" />
@@ -711,11 +715,7 @@ export default async function RequestPage({
             />
           ) : null}
           {record.path === "instant" ? (
-            <p className="body">
-              {`Sent — ${first ?? "the attorney"} will respond by `}
-              <LocalTime at={respondBy} style="time" />
-              {" (your time). This page updates on its own."}
-            </p>
+            <p className="body">{waitingRoomLine(first)}</p>
           ) : (
             <p className="body">
               {"Your time is held until "}

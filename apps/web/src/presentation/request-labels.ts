@@ -663,3 +663,11 @@ export function bookingMatterMessage(state: BookingMatterState): {
       };
   }
 }
+
+// DEV-001 (owner exact-fidelity directive): the Talk Now waiting room's line
+// under the countdown, naming what happens on acceptance.
+export function waitingRoomLine(first: string | null): string {
+  const who = first ?? "the attorney";
+  const lead = first ?? "The attorney";
+  return `${lead} can accept or decline. If ${who} accepts, you’ll be taken to the consultation room to check your camera and microphone before joining. This page updates on its own.`;
+}

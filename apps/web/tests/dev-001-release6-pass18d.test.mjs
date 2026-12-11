@@ -808,7 +808,7 @@ test("P18D-9. with no practice area listed the public filter says so; a saved ma
   const request = flat(read("app/client/requests/[request]/page.tsx"));
   assert.ok(
     request.includes(
-      '{`Sent — ${record.attorneyName ?? "the attorney"} will respond by `}',
+      '{`Sent — ${(record.path === "instant" ? first : null) ?? record.attorneyName ?? "the attorney"} will respond by `}',
     ),
   );
   assert.ok(request.includes('"Your request"'));

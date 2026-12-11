@@ -21,6 +21,9 @@ import {
 export type LocalTimeStyle =
   | "datetime"
   | "time"
+  // DEV-001 (owner exact-fidelity directive): the time with seconds, for the
+  // Talk Now response deadline ("1:28:45 PM MST").
+  | "time-seconds"
   | "date"
   | "day-time"
   // DEV-001 pass 6: the weekday and date alone (the staff dashboard rows).
@@ -64,6 +67,12 @@ const OPTIONS: Readonly<Record<LocalTimeStyle, Intl.DateTimeFormatOptions>> =
       timeZoneName: "short",
     },
     time: { hour: "numeric", minute: "2-digit", timeZoneName: "short" },
+    "time-seconds": {
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      timeZoneName: "short",
+    },
     day: { weekday: "short", month: "short", day: "numeric" },
     "month-time": {
       month: "short",
