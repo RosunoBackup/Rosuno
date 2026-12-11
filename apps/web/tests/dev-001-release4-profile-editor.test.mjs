@@ -133,11 +133,11 @@ test("R4-PE1. the editor holds the form's own values and posts the same fields t
   );
   assert.ok(
     forms.includes(
-      'if (nameEditable) {\n          form.set("display_name", name);',
+      'if (nameEditable) {\n          form.set("display_name", attempt.name);',
     ),
   );
-  assert.ok(forms.includes('form.set("headline", headline);'));
-  assert.ok(forms.includes('form.set("bio", bio);'));
+  assert.ok(forms.includes('form.set("headline", attempt.headline);'));
+  assert.ok(forms.includes('form.set("bio", attempt.bio);'));
   assert.doesNotMatch(forms, /years_experience/);
   // The card: the values being typed, the page's facts, no booking link.
   assert.ok(forms.includes("displayName: shownName,"));
@@ -179,8 +179,9 @@ test("R4-PE2. the preview's other facts come only from the page's public reads: 
   assert.ok(
     page.includes("facts={previewFactsOf(view, areas, photo, preview)}"),
   );
-  assert.ok(page.includes("...previewFactsOf(view, areas, photo, null),"));
-  assert.equal(page.match(/<ProfileStudio\b/g).length, 2);
+  // The application no longer holds a profile step: the studio is the
+  // workspace's alone.
+  assert.equal(page.match(/<ProfileStudio\b/g).length, 1);
   assert.equal(page.match(/<ProfileEditor\b/g), null);
   const studio = codeOf(read("app/attorney/professional/profile-studio.tsx"));
   assert.ok(

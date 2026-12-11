@@ -686,10 +686,10 @@ test("P18A-9. an unresolved placeholder is never consent: a marked test acknowle
   );
   assert.doesNotMatch(forms, /label=\{a\.text\}/);
   const studio = codeOf(read("app/attorney/professional/profile-studio.tsx"));
+  // A placeholder is development configuration: met silently on Staging,
+  // unavailable in Production; a real statement is shown and confirmed.
   assert.ok(
-    studio.includes(
-      "const uploadBlocked =\n    acknowledgmentText !== null && acknowledgmentLabel === null;",
-    ),
+    studio.includes("const uploadBlocked = placeholderAck && !testEnvironment;"),
   );
 });
 
@@ -811,7 +811,7 @@ const STUDIO_FACTS = Object.freeze({
   ],
 });
 
-test("P18A-11. the profile studio: Basics, Practice and Photo; one primary action (the section's Continue in the application, one Save changes on the Public profile); the canonical card and profile previewed from the form's values; a chosen photo drawn privately on a canvas; said once that it isn't shown to clients", async () => {
+test("P18A-11. the profile studio: Basics, Practice and Photo; it saves itself (no Save button); the canonical card and profile previewed from the form's values at desktop or phone width; a chosen photo drawn privately on a canvas, resized and compressed before it is sent; said once that it isn't shown to clients", async () => {
   const { ProfileStudio } = await load(
     "app/attorney/professional/profile-studio.tsx",
     { "./actions.ts": PROFESSIONAL_ACTIONS },
@@ -834,38 +834,25 @@ test("P18A-11. the profile studio: Basics, Practice and Photo; one primary actio
     },
     practiceHref: "/attorney/practice-areas",
     testEnvironment: false,
+    nameEditable: true,
+    personalHref: null,
   };
-  const application = renderToStaticMarkup(
-    createElement(ProfileStudio, {
-      ...props,
-      mode: "application",
-      nameEditable: false,
-      personalHref: "/attorney/professional?section=personal",
-    }),
-  );
+  const html = renderToStaticMarkup(createElement(ProfileStudio, props));
   for (const tab of ["Basics", "Practice", "Photo"]) {
-    assert.ok(application.includes(`>${tab}<`), tab);
+    assert.ok(html.includes(`>${tab}<`), tab);
   }
-  for (const preview of ["Full profile", "Directory card"]) {
-    assert.ok(application.includes(preview), preview);
+  for (const preview of ["Profile", "Directory card", "Desktop", "Phone"]) {
+    assert.ok(html.includes(preview), preview);
   }
-  assert.equal(application.includes("Save changes"), false);
-  assert.equal(application.match(/Not shown to clients yet/g)?.length, 1);
+  assert.equal(html.includes("Save changes"), false);
+  assert.equal(html.includes("Discard"), false);
+  assert.equal(html.match(/Not shown to clients yet/g)?.length, 1);
   assert.doesNotMatch(
-    application,
+    html,
     /rosuno\.com|w-purl|Listed in|No availability shown/,
   );
-  assert.ok(application.includes("Synthetic headline"));
-  const publicPage = renderToStaticMarkup(
-    createElement(ProfileStudio, {
-      ...props,
-      mode: "public",
-      nameEditable: true,
-      personalHref: null,
-    }),
-  );
-  assert.equal(publicPage.match(/Save changes/g)?.length, 1);
-  assert.ok(publicPage.includes('id="studio-name"'));
+  assert.ok(html.includes("Synthetic headline"));
+  assert.ok(html.includes('id="studio-name"'));
   const code = codeOf(read("app/attorney/professional/profile-studio.tsx"));
   assert.ok(code.includes("const decoded = await createImageBitmap(chosen);"));
   assert.ok(code.includes("context.drawImage("));
@@ -874,12 +861,15 @@ test("P18A-11. the profile studio: Basics, Practice and Photo; one primary actio
     code,
     /createObjectURL|FileReader|data:image|blob:|<img\b|style=\{/,
   );
-  // The upload goes on save, after the details, through the existing action.
-  const save = code.indexOf("const save = async (): Promise<boolean> => {");
-  assert.ok(
-    code.indexOf("await saveDetails(", save) <
-      code.indexOf("await uploadPhoto(", save),
-  );
+  // Up to 20 MB is accepted, then resized and compressed under the stored
+  // limit before anything is sent.
+  assert.ok(code.includes("const PHOTO_MAX_BYTES = 20 * 1024 * 1024;"));
+  assert.ok(code.includes("const STORED_MAX_BYTES = 850_000;"));
+  assert.ok(code.includes("await storedPhotoOf(bitmap, frame)"));
+  // The details save themselves; the photo goes when it is confirmed.
+  assert.ok(code.includes("const AUTOSAVE_MS = 900;"));
+  assert.ok(code.includes("await saveDetails("));
+  assert.ok(code.includes("await uploadPhoto("));
   // The card and profile accept the private canvas in place of the portrait.
   assert.ok(
     codeOf(read("src/presentation/attorney-card.tsx")).includes(

@@ -1,28 +1,23 @@
 "use client";
 
-// The profile studio (DEV-001 release 6, pass 18a; the owner's directive of
-// 2026-12-01: "a modern profile editor, not another lengthy administrative
-// form"; Attorney.dc.html, Public profile: tabs Basics, Practice and Photo,
-// one primary action, and the preview's Full profile, Homepage card and
-// Directory card).
+// The profile studio: the attorney's public profile, edited beside what
+// clients will see (DEV-001; Attorney.dc.html, Public profile).
 //
-// One editor for the application's About you section and the approved
-// attorney's Public profile: the form's own values feed the canonical
-// AttorneyCard and AttorneyProfile beside it (stacked on a phone), so the
-// preview follows the name, headline, biography, years in practice, practice
-// areas and photo as they change. Choosing a photo shows it at once, privately:
-// the file is decoded in the browser (createImageBitmap) and drawn on a
-// canvas in the preview, never turned into a URL and never sent until the
-// changes are saved (the page's Content-Security-Policy keeps images to the
-// site's own origin). Saving posts the existing actions: the profile details
-// (saveDetails; only the fields this stage lets the attorney change) and then
-// the photo (uploadPhoto, with the configured acknowledgment). In the
-// application the section's Continue saves (section-autosave: no second Save
-// or Continue here); on the Public profile one "Save changes" does. A
+// The form's own values feed the canonical AttorneyCard and AttorneyProfile
+// beside it, so the preview follows the name, headline, biography, practice
+// areas and photo as they change, at desktop or phone width, and scrolls on
+// its own. Writing saves itself shortly after the last keystroke (the
+// existing saveDetails action; only the fields this stage lets the attorney
+// change), with one quiet status line. A photograph of up to 20 MB is read in
+// the browser (createImageBitmap), framed with a drag and a zoom, resized to a
+// square, compressed to well under the stored limit and sent as soon as it is
+// confirmed; it is drawn on a canvas, never turned into a URL (the page's
+// Content-Security-Policy keeps images to the site's own origin), and details
+// stored in the original file (such as location) never leave the browser. A
 // configured acknowledgment that is an unresolved placeholder is never shown
-// as consent (test-configuration.tsx). The preview says once that the
-// profile isn't shown to clients yet; it names no internal address.
+// as consent (test-configuration.tsx).
 
+import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useRef, useState } from "react";
 
 import type {
@@ -47,12 +42,8 @@ import {
 } from "../../../src/presentation/design-system.tsx";
 import type { PreviewFacts } from "../../../src/presentation/preview-facts.ts";
 import {
-  markSaved,
-  useSectionSaver,
-} from "../../../src/presentation/section-autosave.tsx";
-import {
   acknowledgmentLabelOf,
-  TestMarker,
+  isPlaceholderText,
 } from "../../../src/presentation/test-configuration.tsx";
 import { removePhoto, saveDetails, uploadPhoto } from "./actions.ts";
 import { STUDIO_TABS, type StudioTab } from "./studio-tabs.ts";
@@ -64,48 +55,185 @@ const TAB_LABELS: Readonly<Record<StudioTab, string>> = Object.freeze({
 });
 
 const PREVIEWS = Object.freeze([
-  ["profile", "Full profile"],
+  ["profile", "Profile"],
   ["card", "Directory card"],
 ] as const);
 type Preview = (typeof PREVIEWS)[number][0];
+type Device = "desktop" | "phone";
 
 const PHOTO_TYPES = ["image/png", "image/jpeg", "image/webp"];
-const PHOTO_MAX_BYTES = 900_000;
+// What an attorney may choose: a professional, high-resolution photograph.
+const PHOTO_MAX_BYTES = 20 * 1024 * 1024;
 const PHOTO_MIN_SIDE = 128;
+// What is stored: a square, resized and compressed well under the limit.
+const STORED_MAX_BYTES = 850_000;
+const STORED_SIDES = [1024, 768, 512, 384] as const;
+const FRAME = 320;
 const INITIAL_PHOTO: AttorneyPhotoActionState = { status: "idle" };
+const AUTOSAVE_MS = 900;
 
 const trimmed = (value: string) => (value.trim() === "" ? null : value.trim());
 
-// The chosen photo, drawn privately on a canvas (centre crop to a square).
-function PhotoCanvas({ bitmap }: { readonly bitmap: ImageBitmap }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  useEffect(() => {
-    const element = canvas.current;
-    const context = element?.getContext("2d") ?? null;
-    if (element === null || context === null) {
-      return;
+type Frame = { zoom: number; x: number; y: number };
+
+// Where the image sits in the square frame: covering it at zoom 1, never
+// leaving an edge empty.
+function framed(bitmap: ImageBitmap, frame: Frame) {
+  const scale = (FRAME / Math.min(bitmap.width, bitmap.height)) * frame.zoom;
+  const width = bitmap.width * scale;
+  const height = bitmap.height * scale;
+  return {
+    width,
+    height,
+    x: Math.min(0, Math.max(FRAME - width, frame.x)),
+    y: Math.min(0, Math.max(FRAME - height, frame.y)),
+  };
+}
+
+function centred(bitmap: ImageBitmap, zoom: number): Frame {
+  const scale = (FRAME / Math.min(bitmap.width, bitmap.height)) * zoom;
+  return {
+    zoom,
+    x: (FRAME - bitmap.width * scale) / 2,
+    y: (FRAME - bitmap.height * scale) / 2,
+  };
+}
+
+function drawn(
+  canvas: HTMLCanvasElement,
+  bitmap: ImageBitmap,
+  frame: Frame,
+): void {
+  const context = canvas.getContext("2d");
+  if (context === null) {
+    return;
+  }
+  const place = framed(bitmap, frame);
+  const k = canvas.width / FRAME;
+  context.clearRect(0, 0, canvas.width, canvas.height);
+  context.imageSmoothingQuality = "high";
+  context.drawImage(
+    bitmap,
+    place.x * k,
+    place.y * k,
+    place.width * k,
+    place.height * k,
+  );
+}
+
+function blobOf(canvas: HTMLCanvasElement, type: string, quality: number) {
+  return new Promise<Blob | null>((resolve) => {
+    canvas.toBlob(resolve, type, quality);
+  });
+}
+
+// The framed square, resized and compressed until it is well under the
+// stored limit. WebP where the browser writes it, else JPEG.
+async function storedPhotoOf(
+  bitmap: ImageBitmap,
+  frame: Frame,
+): Promise<File | null> {
+  for (const side of STORED_SIDES) {
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.min(side, Math.floor(framedSide(bitmap, frame)));
+    canvas.height = canvas.width;
+    drawn(canvas, bitmap, frame);
+    for (const quality of [0.9, 0.82, 0.74, 0.66, 0.58, 0.5]) {
+      const webp = await blobOf(canvas, "image/webp", quality);
+      const blob =
+        webp !== null && webp.type === "image/webp"
+          ? webp
+          : await blobOf(canvas, "image/jpeg", quality);
+      if (blob !== null && blob.size > 0 && blob.size <= STORED_MAX_BYTES) {
+        return new File(
+          [blob],
+          blob.type === "image/webp" ? "photo.webp" : "photo.jpg",
+          {
+            type: blob.type,
+          },
+        );
+      }
     }
-    const side = Math.min(bitmap.width, bitmap.height);
-    context.clearRect(0, 0, element.width, element.height);
-    context.drawImage(
-      bitmap,
-      (bitmap.width - side) / 2,
-      (bitmap.height - side) / 2,
-      side,
-      side,
-      0,
-      0,
-      element.width,
-      element.height,
-    );
-  }, [bitmap]);
+  }
+  return null;
+}
+
+// The side, in source pixels, of the part of the image the frame shows.
+function framedSide(bitmap: ImageBitmap, frame: Frame): number {
+  return Math.min(bitmap.width, bitmap.height) / frame.zoom;
+}
+
+// The chosen photograph in its square frame: drag to move, zoom to fit.
+function PhotoFrame({
+  bitmap,
+  frame,
+  onFrame,
+}: {
+  readonly bitmap: ImageBitmap;
+  readonly frame: Frame;
+  readonly onFrame: (next: Frame) => void;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const drag = useRef<{ x: number; y: number; from: Frame } | null>(null);
+  useEffect(() => {
+    if (canvas.current !== null) {
+      drawn(canvas.current, bitmap, frame);
+    }
+  }, [bitmap, frame]);
+  const place = framed(bitmap, frame);
+  const move = (dx: number, dy: number, from: Frame) =>
+    onFrame({ zoom: from.zoom, x: from.x + dx, y: from.y + dy });
   return (
     <canvas
       ref={canvas}
-      className="rz-portrait__img rz-pstudio__canvas"
-      width={480}
-      height={480}
-      aria-hidden="true"
+      className="rz-portrait__img rz-pstudio__canvas rz-pstudio__frame"
+      width={FRAME * 2}
+      height={FRAME * 2}
+      role="img"
+      tabIndex={0}
+      aria-label="Your photo. Drag to move it, or use the arrow keys."
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = {
+          x: event.clientX,
+          y: event.clientY,
+          from: { zoom: frame.zoom, x: place.x, y: place.y },
+        };
+      }}
+      onPointerMove={(event) => {
+        const start = drag.current;
+        if (start === null) {
+          return;
+        }
+        const rect = event.currentTarget.getBoundingClientRect();
+        const k = FRAME / rect.width;
+        move(
+          (event.clientX - start.x) * k,
+          (event.clientY - start.y) * k,
+          start.from,
+        );
+      }}
+      onPointerUp={() => {
+        drag.current = null;
+      }}
+      onKeyDown={(event) => {
+        const step = 12;
+        const delta: Record<string, [number, number]> = {
+          ArrowLeft: [step, 0],
+          ArrowRight: [-step, 0],
+          ArrowUp: [0, step],
+          ArrowDown: [0, -step],
+        };
+        const change = delta[event.key];
+        if (change !== undefined) {
+          event.preventDefault();
+          move(change[0], change[1], {
+            zoom: frame.zoom,
+            x: place.x,
+            y: place.y,
+          });
+        }
+      }}
     />
   );
 }
@@ -113,7 +241,7 @@ function PhotoCanvas({ bitmap }: { readonly bitmap: ImageBitmap }) {
 function photoProblemText(state: AttorneyPhotoActionState): string | null {
   switch (state.status) {
     case "image":
-      return "This image can't be used. Use a still PNG, JPEG or WebP image of at most 900 KB, at least 128 pixels wide and tall.";
+      return "This image can't be used. Choose a PNG, JPEG or WebP photograph that is at least 128 pixels wide and tall.";
     case "acknowledgment-required":
       return "Confirm the statement before your photo is sent.";
     case "not-offered":
@@ -158,7 +286,6 @@ function detailsProblemText(state: ProfessionalActionState): string | null {
 }
 
 export function ProfileStudio({
-  mode,
   facts,
   displayName,
   yearsExperience,
@@ -172,16 +299,12 @@ export function ProfileStudio({
   testEnvironment,
   initialTab = "basics",
 }: {
-  // "application": the application's About you (saved by the section's
-  // Continue); "public": the approved attorney's Public profile (one Save).
-  readonly mode: "application" | "public";
   readonly facts: PreviewFacts;
   readonly displayName: string;
   readonly yearsExperience: string;
   readonly headline: string;
   readonly bio: string;
-  // The name is the attorney's to change here (the Public profile); in the
-  // application it belongs to Personal information.
+  // The name is the attorney's to change here.
   readonly nameEditable: boolean;
   // The headline and biography can be saved at this stage.
   readonly detailsEditable: boolean;
@@ -191,8 +314,10 @@ export function ProfileStudio({
   readonly testEnvironment: boolean;
   readonly initialTab?: StudioTab;
 }) {
+  const router = useRouter();
   const [tab, setTab] = useState<StudioTab>(initialTab);
   const [preview, setPreview] = useState<Preview>("profile");
+  const [device, setDevice] = useState<Device>("desktop");
   // On a phone the preview folds behind one line (open on wider screens,
   // where it sits beside the editor).
   const [previewOpen, setPreviewOpen] = useState(true);
@@ -204,14 +329,17 @@ export function ProfileStudio({
   const [name, setName] = useState(displayName);
   const [headline, setHeadline] = useState(savedHeadline);
   const [bio, setBio] = useState(savedBio);
-  const [file, setFile] = useState<File | null>(null);
   const [bitmap, setBitmap] = useState<ImageBitmap | null>(null);
+  const [frame, setFrame] = useState<Frame>({ zoom: 1, x: 0, y: 0 });
+  // The photograph just sent, shown at once while the page catches up.
+  const [sent, setSent] = useState<ImageBitmap | null>(null);
   const [fileProblem, setFileProblem] = useState<string | null>(null);
   const [acknowledged, setAcknowledged] = useState(false);
-  const [saving, setSaving] = useState(false);
+  const [sending, setSending] = useState(false);
   const [detailsState, setDetailsState] = useState<ProfessionalActionState>(
     INITIAL_PROFESSIONAL_STATE,
   );
+  const [saving, setSaving] = useState(false);
   const [photoState, setPhotoState] =
     useState<AttorneyPhotoActionState>(INITIAL_PHOTO);
   const [removeState, removeAction, removing] = useActionState(
@@ -219,24 +347,71 @@ export function ProfileStudio({
     INITIAL_PHOTO,
   );
   const fileInput = useRef<HTMLInputElement>(null);
+  const savedValues = useRef({
+    name: displayName,
+    headline: savedHeadline,
+    bio: savedBio,
+  });
 
   const ready = photo.status === "ready" ? photo : null;
   const offered = ready?.configuration.outcome === "selected";
   const acknowledgmentText = ready?.configuration.acknowledgmentText ?? null;
+  // A placeholder acknowledgment is development configuration, not consent:
+  // on Staging it is met silently; in Production it can't be met at all.
+  const placeholderAck =
+    acknowledgmentText !== null && isPlaceholderText(acknowledgmentText);
   const acknowledgmentLabel =
-    acknowledgmentText === null
+    acknowledgmentText === null || placeholderAck
       ? null
       : acknowledgmentLabelOf(acknowledgmentText, testEnvironment);
-  // In Production a placeholder acknowledgment can't be met: no upload.
-  const uploadBlocked =
-    acknowledgmentText !== null && acknowledgmentLabel === null;
-  const detailsChanged =
-    (nameEditable && name !== displayName) ||
-    headline !== savedHeadline ||
-    bio !== savedBio;
-  const changed = detailsChanged || file !== null;
+  const uploadBlocked = placeholderAck && !testEnvironment;
+  const needsConsent = acknowledgmentLabel !== null;
 
-  useEffect(() => () => bitmap?.close(), [bitmap]);
+  useEffect(
+    () => () => {
+      bitmap?.close();
+    },
+    [bitmap],
+  );
+  useEffect(
+    () => () => {
+      sent?.close();
+    },
+    [sent],
+  );
+
+  // Saves the details shortly after the last change.
+  const dirty =
+    (nameEditable && name !== savedValues.current.name) ||
+    headline !== savedValues.current.headline ||
+    bio !== savedValues.current.bio;
+  useEffect(() => {
+    if (!detailsEditable || !dirty) {
+      return;
+    }
+    const timer = setTimeout(() => {
+      void (async () => {
+        const attempt = { name, headline, bio };
+        setSaving(true);
+        const form = new FormData();
+        if (nameEditable) {
+          form.set("display_name", attempt.name);
+        }
+        form.set("headline", attempt.headline);
+        form.set("bio", attempt.bio);
+        try {
+          const result = await saveDetails(INITIAL_PROFESSIONAL_STATE, form);
+          setDetailsState(result);
+          if (result.status === "saved") {
+            savedValues.current = attempt;
+          }
+        } finally {
+          setSaving(false);
+        }
+      })();
+    }, AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+  }, [name, headline, bio, dirty, detailsEditable, nameEditable]);
 
   const choose = async (chosen: File | null) => {
     setFileProblem(null);
@@ -251,18 +426,18 @@ export function ProfileStudio({
       return;
     }
     if (chosen.size < 1 || chosen.size > PHOTO_MAX_BYTES) {
-      setFileProblem("Use an image of at most 900 KB.");
+      setFileProblem("Use a photo of at most 20 MB.");
       return;
     }
     try {
       const decoded = await createImageBitmap(chosen);
       if (decoded.width < PHOTO_MIN_SIDE || decoded.height < PHOTO_MIN_SIDE) {
         decoded.close();
-        setFileProblem("Use an image at least 128 pixels wide and tall.");
+        setFileProblem("Use a photo at least 128 pixels wide and tall.");
         return;
       }
+      setFrame(centred(decoded, 1));
       setBitmap(decoded);
-      setFile(chosen);
     } catch {
       setFileProblem(
         "This image couldn't be read. Try another PNG, JPEG or WebP file.",
@@ -270,11 +445,7 @@ export function ProfileStudio({
     }
   };
 
-  const discard = () => {
-    setName(displayName);
-    setHeadline(savedHeadline);
-    setBio(savedBio);
-    setFile(null);
+  const cancelPhoto = () => {
     setBitmap(null);
     setFileProblem(null);
     setAcknowledged(false);
@@ -283,73 +454,72 @@ export function ProfileStudio({
     }
   };
 
-  // Saves the details (when changed), then the photo (when chosen). True
-  // only when everything asked was saved.
-  const save = async (): Promise<boolean> => {
-    setSaving(true);
-    try {
-      if (detailsChanged && detailsEditable) {
-        const form = new FormData();
-        if (nameEditable) {
-          form.set("display_name", name);
-        }
-        form.set("headline", headline);
-        form.set("bio", bio);
-        const result = await saveDetails(INITIAL_PROFESSIONAL_STATE, form);
-        setDetailsState(result);
-        if (result.status !== "saved") {
-          setTab("basics");
-          return false;
-        }
-      }
-      if (file !== null) {
-        if (uploadBlocked || (acknowledgmentText !== null && !acknowledged)) {
-          setTab("photo");
-          setFileProblem(
-            uploadBlocked
-              ? "Photo uploads aren't available yet."
-              : "Confirm the statement before your photo is sent.",
-          );
-          return false;
-        }
-        const form = new FormData();
-        form.set("photo", file);
-        if (acknowledgmentText !== null) {
-          form.set("acknowledged", "yes");
-        }
-        const result = await uploadPhoto(INITIAL_PHOTO, form);
-        setPhotoState(result);
-        if (result.status !== "saved") {
-          setTab("photo");
-          return false;
-        }
-        setFile(null);
-        setAcknowledged(false);
-        if (fileInput.current !== null) {
-          fileInput.current.value = "";
-        }
-      }
-      markSaved();
-      return true;
-    } finally {
-      setSaving(false);
+  const zoomTo = (zoom: number) => {
+    if (bitmap === null) {
+      return;
     }
+    const before = framed(bitmap, frame);
+    const centreX = (FRAME / 2 - before.x) / before.width;
+    const centreY = (FRAME / 2 - before.y) / before.height;
+    const scale = (FRAME / Math.min(bitmap.width, bitmap.height)) * zoom;
+    setFrame({
+      zoom,
+      x: FRAME / 2 - centreX * bitmap.width * scale,
+      y: FRAME / 2 - centreY * bitmap.height * scale,
+    });
   };
 
-  // The application's section saves this studio when it is left.
-  useSectionSaver({
-    dirty: mode === "application" && changed,
-    valid: () =>
-      headline.length <= 160 &&
-      bio.length <= 2000 &&
-      (file === null || acknowledgmentText === null || acknowledged),
-    save,
-  });
+  // Resizes, compresses and sends the framed photograph.
+  const sendPhoto = async () => {
+    if (bitmap === null) {
+      return;
+    }
+    if (uploadBlocked) {
+      setFileProblem("Photo uploads aren't available yet.");
+      return;
+    }
+    if (needsConsent && !acknowledged) {
+      setFileProblem("Confirm the statement before your photo is sent.");
+      return;
+    }
+    setSending(true);
+    setFileProblem(null);
+    try {
+      const file = await storedPhotoOf(bitmap, frame);
+      if (file === null) {
+        setFileProblem("This photo couldn't be prepared. Try another one.");
+        return;
+      }
+      const form = new FormData();
+      form.set("photo", file);
+      if (acknowledgmentText !== null) {
+        form.set("acknowledged", "yes");
+      }
+      const result = await uploadPhoto(INITIAL_PHOTO, form);
+      setPhotoState(result);
+      if (result.status === "saved") {
+        const shown = await createImageBitmap(file);
+        setSent(shown);
+        cancelPhoto();
+        router.refresh();
+      }
+    } finally {
+      setSending(false);
+    }
+  };
 
   const shownName = trimmed(name) ?? "Your name";
   const years = /^\d+$/.test(yearsExperience) ? Number(yearsExperience) : null;
   const href = facts.profileHref ?? "#profile-studio";
-  const portrait = bitmap === null ? null : <PhotoCanvas bitmap={bitmap} />;
+  const portrait =
+    bitmap === null ? null : (
+      <PhotoCanvasPreview bitmap={bitmap} frame={frame} />
+    );
+  const sentPortrait =
+    sent === null ? null : (
+      <PhotoCanvasPreview bitmap={sent} frame={centred(sent, 1)} />
+    );
+  const shown = portrait ?? sentPortrait;
   // The attorney's own photo (a private preview while it waits for review).
   const ownPhoto = ready?.photo?.path ?? facts.photoUrl;
   const card = (
@@ -369,13 +539,13 @@ export function ProfileStudio({
       details={facts.details}
       focus={facts.focus ?? null}
       interactive={false}
-      portrait={portrait}
+      portrait={shown}
     />
   );
   const basicsDone = trimmed(headline) !== null && trimmed(bio) !== null;
-  const photoState2 =
-    file !== null
-      ? "Chosen"
+  const photoStatus =
+    bitmap !== null
+      ? "Choosing"
       : ready?.photo?.state === "published"
         ? "Approved"
         : ready?.photo?.state === "pending_review"
@@ -387,6 +557,13 @@ export function ProfileStudio({
               : "Not offered";
   const detailsProblem = detailsProblemText(detailsState);
   const photoProblem = fileProblem ?? photoProblemText(photoState);
+  const status = saving
+    ? "Saving…"
+    : dirty
+      ? "Saving soon…"
+      : detailsState.status === "saved"
+        ? "All changes saved"
+        : "";
 
   return (
     <div className="rz rz-pstudio" id="profile-studio">
@@ -396,31 +573,10 @@ export function ProfileStudio({
             <i aria-hidden="true"></i>
             {facts.listed ? "Live" : "Not shown to clients yet"}
           </span>
-          {changed ? (
-            <span className="xs subtle" role="status">
-              Unsaved changes
-            </span>
-          ) : null}
           <span className="grow"></span>
-          {mode === "public" ? (
-            <>
-              {changed ? (
-                <Button variant="tertiary" type="button" onClick={discard}>
-                  Discard
-                </Button>
-              ) : null}
-              <Button
-                variant="primary"
-                type="button"
-                disabled={!changed || saving}
-                onClick={() => {
-                  void save();
-                }}
-              >
-                {saving ? "Saving…" : "Save changes"}
-              </Button>
-            </>
-          ) : null}
+          <span className="xs subtle" role="status" aria-live="polite">
+            {status}
+          </span>
         </div>
         <div
           className="seg rz-pstudio__tabs"
@@ -428,7 +584,7 @@ export function ProfileStudio({
           aria-label="Profile"
         >
           {STUDIO_TABS.filter(
-            (value) => value !== "photo" || photoState2 !== "Not offered",
+            (value) => value !== "photo" || photoStatus !== "Not offered",
           ).map((value) => (
             <button
               type="button"
@@ -448,7 +604,7 @@ export function ProfileStudio({
                     : "To add"
                   : value === "practice"
                     ? `${facts.practiceAreas.length}`
-                    : photoState2}
+                    : photoStatus}
               </span>
             </button>
           ))}
@@ -458,11 +614,6 @@ export function ProfileStudio({
             {detailsProblem}
           </Alert>
         )}
-        {mode === "public" && detailsState.status === "saved" && !changed ? (
-          <p className="xs subtle" role="status">
-            Saved.
-          </p>
-        ) : null}
         <div
           className="rz-pstudio__panel"
           role="tabpanel"
@@ -491,11 +642,7 @@ export function ProfileStudio({
                         : ` · ${years} ${years === 1 ? "year" : "years"} in practice`
                     }`}
                   </span>
-                  {personalHref === null ? (
-                    <span className="xs subtle">
-                      Kept as submitted while Rosuno reviews your application.
-                    </span>
-                  ) : (
+                  {personalHref === null ? null : (
                     <AppLink
                       className="link xs"
                       href={personalHref}
@@ -559,9 +706,7 @@ export function ProfileStudio({
                 href={practiceHref}
                 data-section-link=""
               >
-                {mode === "application"
-                  ? "Change your practice areas"
-                  : "Manage practice areas"}
+                Manage practice areas
               </AppLink>
             </>
           ) : null}
@@ -579,69 +724,109 @@ export function ProfileStudio({
               </p>
             ) : (
               <div className="rz-pstudio__photo">
-                <div className="rz-pstudio__thumb rz-portrait">
-                  {portrait ?? (
-                    <AttorneyPortrait name={shownName} photoUrl={ownPhoto} />
+                <div
+                  className={
+                    bitmap === null
+                      ? "rz-pstudio__thumb rz-portrait"
+                      : "rz-pstudio__thumb rz-pstudio__thumb--frame rz-portrait"
+                  }
+                >
+                  {bitmap !== null ? (
+                    <PhotoFrame
+                      bitmap={bitmap}
+                      frame={frame}
+                      onFrame={setFrame}
+                    />
+                  ) : (
+                    (sentPortrait ?? (
+                      <AttorneyPortrait name={shownName} photoUrl={ownPhoto} />
+                    ))
                   )}
                 </div>
                 <div className="rz-pstudio__photoside">
-                  <p className="xs muted">
-                    {file !== null
-                      ? "Only you can see this preview. It's sent when you save."
-                      : ready.photo?.state === "pending_review"
+                  {bitmap === null ? (
+                    <p className="xs muted">
+                      {ready.photo?.state === "pending_review"
                         ? "Waiting for Rosuno review: only you and Rosuno can see it."
                         : ready.photo?.state === "rejected"
                           ? "Rosuno didn't approve this photo. Choose another."
                           : ready.photo?.state === "published"
                             ? "Approved: shown on your card and profile when you're live."
                             : "A clear, recent head-and-shoulders photo works best."}
-                  </p>
-                  <label className="btn btn-line btn-sm rz-pstudio__pick">
-                    {ready.photo === null && file === null
-                      ? "Choose a photo"
-                      : "Choose another photo"}
-                    <input
-                      ref={fileInput}
-                      className="rz-pstudio__file"
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp"
-                      onChange={(event) => {
-                        void choose(event.currentTarget.files?.[0] ?? null);
-                      }}
-                    />
-                  </label>
-                  <p className="xs subtle">
-                    PNG, JPEG or WebP, at most 900 KB, at least 128 pixels wide
-                    and tall. Details stored in the file (such as location) are
-                    removed.
-                  </p>
-                  {file === null ||
-                  acknowledgmentText === null ? null : uploadBlocked ? (
-                    <p className="xs rz-pstudio__blocked" role="note">
-                      Not available yet: the statement that goes with a photo
-                      isn&apos;t final.
                     </p>
                   ) : (
-                    <Choice
-                      type="checkbox"
-                      checked={acknowledged}
-                      onChange={(event) =>
-                        setAcknowledged(event.currentTarget.checked)
-                      }
-                      label={
-                        <>
-                          {acknowledgmentLabel}
-                          {acknowledgmentLabel !== acknowledgmentText ? (
-                            <>
-                              {" "}
-                              <TestMarker>Staging test</TestMarker>
-                            </>
-                          ) : null}
-                        </>
-                      }
-                    />
+                    <>
+                      <label className="xs muted" htmlFor="studio-zoom">
+                        Drag the photo to move it. Zoom to fit your face.
+                      </label>
+                      <input
+                        id="studio-zoom"
+                        className="rz-pstudio__zoom"
+                        type="range"
+                        min={1}
+                        max={3}
+                        step={0.02}
+                        value={frame.zoom}
+                        onChange={(event) =>
+                          zoomTo(Number(event.currentTarget.value))
+                        }
+                      />
+                      {needsConsent ? (
+                        <Choice
+                          type="checkbox"
+                          checked={acknowledged}
+                          onChange={(event) =>
+                            setAcknowledged(event.currentTarget.checked)
+                          }
+                          label={acknowledgmentLabel}
+                        />
+                      ) : null}
+                      <div className="row g8">
+                        <Button
+                          variant="primary"
+                          type="button"
+                          disabled={sending}
+                          onClick={() => {
+                            void sendPhoto();
+                          }}
+                        >
+                          {sending ? "Uploading…" : "Use this photo"}
+                        </Button>
+                        <Button
+                          variant="tertiary"
+                          type="button"
+                          disabled={sending}
+                          onClick={cancelPhoto}
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </>
                   )}
-                  {ready.photo === null || file !== null ? null : (
+                  {bitmap !== null ? null : (
+                    <label className="btn btn-line btn-sm rz-pstudio__pick">
+                      {ready.photo === null && sent === null
+                        ? "Choose a photo"
+                        : "Replace photo"}
+                      <input
+                        ref={fileInput}
+                        className="rz-pstudio__file"
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp"
+                        onChange={(event) => {
+                          void choose(event.currentTarget.files?.[0] ?? null);
+                        }}
+                      />
+                    </label>
+                  )}
+                  {bitmap !== null ? null : (
+                    <p className="xs subtle">
+                      PNG, JPEG or WebP, up to 20 MB. Rosuno crops, resizes and
+                      compresses it for you and removes details stored in the
+                      file, such as location.
+                    </p>
+                  )}
+                  {ready.photo === null || bitmap !== null ? null : (
                     <form action={removeAction}>
                       <input type="hidden" name="intent" value="remove" />
                       <FormSubmit
@@ -667,12 +852,6 @@ export function ProfileStudio({
             )
           ) : null}
         </div>
-        {mode === "application" ? (
-          <p className="xs subtle rz-pstudio__note">
-            Saved when you continue. Clients see your profile only once
-            you&apos;re approved and go live.
-          </p>
-        ) : null}
       </section>
       <details
         className="rz-pstudio__prev"
@@ -682,7 +861,6 @@ export function ProfileStudio({
       >
         <summary className="rz-pstudio__fold">Preview what clients see</summary>
         <div className="rz-pstudio__bar">
-          <span className="xs subtle">Preview</span>
           <div className="seg w-segsm" role="group" aria-label="Preview">
             {PREVIEWS.map(([value, label]) => (
               <button
@@ -696,10 +874,34 @@ export function ProfileStudio({
               </button>
             ))}
           </div>
-        </div>
-        <div className="rz-pstudio__stage" data-preview={preview}>
           {preview === "profile" ? (
-            <div className="rz rz-pf-preview">
+            <div className="seg w-segsm" role="group" aria-label="Screen">
+              {(
+                [
+                  ["desktop", "Desktop"],
+                  ["phone", "Phone"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  type="button"
+                  key={value}
+                  className={device === value ? "on" : undefined}
+                  aria-pressed={device === value}
+                  onClick={() => setDevice(value)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        <div
+          className="rz-pstudio__stage"
+          data-preview={preview}
+          data-device={preview === "profile" ? device : "desktop"}
+        >
+          {preview === "profile" ? (
+            <div className="rz rz-pf-preview rz-pstudio__screen">
               <AttorneyProfile
                 titleId="studio-preview-title"
                 title={
@@ -725,7 +927,7 @@ export function ProfileStudio({
                   reviews: null,
                 }}
                 booking={null}
-                portrait={portrait}
+                portrait={shown}
               />
             </div>
           ) : (
@@ -734,5 +936,30 @@ export function ProfileStudio({
         </div>
       </details>
     </div>
+  );
+}
+
+// The framed photograph as the portrait in the preview and the thumbnail.
+function PhotoCanvasPreview({
+  bitmap,
+  frame,
+}: {
+  readonly bitmap: ImageBitmap;
+  readonly frame: Frame;
+}) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useEffect(() => {
+    if (canvas.current !== null) {
+      drawn(canvas.current, bitmap, frame);
+    }
+  }, [bitmap, frame]);
+  return (
+    <canvas
+      ref={canvas}
+      className="rz-portrait__img rz-pstudio__canvas"
+      width={480}
+      height={480}
+      aria-hidden="true"
+    />
   );
 }

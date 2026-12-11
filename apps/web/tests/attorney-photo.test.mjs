@@ -938,11 +938,11 @@ test("AP-8. the route answers GET only through the delivery module; the pages sh
       "const acknowledgmentText = ready?.configuration.acknowledgmentText ?? null;",
     ),
   );
-  assert.ok(
-    studio.includes(
-      "if (uploadBlocked || (acknowledgmentText !== null && !acknowledged)) {",
-    ),
-  );
+  // A real statement must be confirmed; a placeholder is development
+  // configuration, never consent: met silently on Staging, unavailable in
+  // Production.
+  assert.ok(studio.includes("if (needsConsent && !acknowledged) {"));
+  assert.ok(studio.includes("if (uploadBlocked) {"));
   assert.ok(studio.includes('form.set("acknowledged", "yes");'));
   assert.ok(
     studio.includes("const result = await uploadPhoto(INITIAL_PHOTO, form);"),
@@ -955,7 +955,7 @@ test("AP-8. the route answers GET only through the delivery module; the pages sh
   );
   // Through the studio, on the Public profile page and in About you; the
   // applicant workspace reads the photo for its checklist.
-  assert.equal(professional.match(/<ProfileStudio\n/g)?.length, 2);
+  assert.equal(professional.match(/<ProfileStudio\n/g)?.length, 1);
   assert.ok(
     codeOf(
       read("app/attorney/application/page.tsx") +

@@ -682,18 +682,9 @@ test("R5-7. under review the headline and biography are saved with the recorded 
     "presentation_only",
   );
   // DEV-001 release 6 (pass 18a) re-pin: the profile studio shows the name
-  // (never sends it unless it is the attorney's to change here) and, once
-  // sent, says it is kept as submitted.
+  // (never sends it unless it is the attorney's to change here).
   const studio = codeOf(read("app/attorney/professional/profile-studio.tsx"));
   assert.ok(studio.includes("{nameEditable ? ("));
-  assert.ok(
-    studio.includes("Kept as submitted while Rosuno reviews your application."),
-  );
-  assert.ok(
-    codeOf(read("app/attorney/professional/page.tsx")).includes(
-      'personalHref={view.editable ? sectionHref("personal") : null}',
-    ),
-  );
 });
 
 // DEV-001 (pass 16a corrections, M1): an approved attorney now revises a

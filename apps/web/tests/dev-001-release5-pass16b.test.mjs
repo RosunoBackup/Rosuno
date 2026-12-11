@@ -176,10 +176,12 @@ test("P16B-1. the application is five sections in the owner's order, opened by o
     "personal",
     "credentials",
     "practice-areas",
-    "about",
     "review",
   ]);
   assert.equal(sectionOf("verification"), "practice-areas");
+  // The profile is no longer part of the application: a link that named it
+  // opens the review.
+  assert.equal(sectionOf("about"), "review");
   assert.equal(SECTION_QUERY, "section");
   assert.equal(
     sectionHref("credentials"),
@@ -199,7 +201,7 @@ test("P16B-1. the application is five sections in the owner's order, opened by o
   assert.equal(sectionOf(undefined, "insurance"), "credentials");
   assert.equal(sectionOf(undefined, "practice-areas"), "practice-areas");
   assert.equal(sectionOf(undefined, "review"), "review");
-  assert.equal(sectionOf(undefined, "about"), "about");
+  assert.equal(sectionOf(undefined, "about"), "review");
   for (const legacy of ["welcome", "security", "constructor", ""]) {
     assert.equal(sectionOf(undefined, legacy), null, legacy);
   }
@@ -208,7 +210,7 @@ test("P16B-1. the application is five sections in the owner's order, opened by o
     next: "credentials",
   });
   assert.deepEqual(neighboursOf("review"), {
-    previous: "about",
+    previous: "practice-areas",
     next: null,
   });
   // The rail's labels. DEV-001 release 6 (pass 17c1) re-pin
@@ -219,7 +221,6 @@ test("P16B-1. the application is five sections in the owner's order, opened by o
     "Personal information",
     "Licences & credentials",
     "Practice areas & specializations",
-    "About you",
     "Review & submit",
   ]);
   const before = frame.railBefore();
@@ -274,7 +275,7 @@ test("P16B-1. the application is five sections in the owner's order, opened by o
   assert.equal(html.includes("Secure your account"), false);
   // On a phone the rail folds into one disclosure; no script is needed.
   assert.ok(html.includes('<details class="rz-rail-phone">'));
-  assert.ok(html.includes("2 of 5 · Needs attention"));
+  assert.ok(html.includes("2 of 4 · Needs attention"));
   // The applicant's navigation leaves through the autosave too, Overview
   // first.
   assert.match(
@@ -289,7 +290,6 @@ test("P16B-2. each section's state follows what the page read (done, to finish, 
     personal: "todo",
     credentials: "todo",
     "practice-areas": "todo",
-    about: "todo",
     review: "todo",
   });
   assert.equal(resumeSectionOf(empty, false), "personal");
@@ -322,14 +322,11 @@ test("P16B-2. each section's state follows what the page read (done, to finish, 
   );
   // DEV-001 release 6 (pass 18a) re-pin: what configuration asks is under
   // each area, so a draft missing something keeps the practice areas to
-  // finish; About you is done with a headline and a biography, and, being
-  // recommended, is never where a visit resumes.
+  // finish. The profile is the workspace's, not a section of the application.
   const incomplete = sectionStatesOf({ ...chosen, incompleteDrafts: 2 });
   assert.equal(incomplete["practice-areas"], "todo");
   assert.equal(resumeSectionOf(incomplete, false), "practice-areas");
-  assert.equal(sectionStatesOf(chosen).about, "todo");
-  assert.equal(sectionStatesOf({ ...chosen, aboutAdded: true }).about, "done");
-  // Everything required done: the review opens (About you still to add);
+  // Everything required done: the review opens;
   // the review itself is never done before sending.
   const all = sectionStatesOf(chosen);
   assert.equal(all.review, "todo");

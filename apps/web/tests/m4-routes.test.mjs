@@ -498,9 +498,7 @@ write(
       ),
       "../../../src/presentation/design-system.tsx":
         target("design-system.mjs"),
-      "../../../src/presentation/section-autosave.tsx": target(
-        "section-autosave.mjs",
-      ),
+      "next/navigation": appLinkNavigation(directory),
       "../../../src/presentation/test-configuration.tsx": target(
         "test-configuration.mjs",
       ),
@@ -979,7 +977,7 @@ test("M4-R1. the guided application opens the first step still to do, keeps the 
   // clients isn't saved yet). DEV-001 release 6 (pass 17c1) re-pin
   // (DEC-20261201-MFA-ACTIVATION): no authenticator gate before the
   // sections.
-  assert.ok(text.includes("Section 1 of 5 Personal information"));
+  assert.ok(text.includes("Section 1 of 4 Personal information"));
   assert.equal(text.includes("Secure your account"), false);
   assert.ok(html.includes('<span class="vstep cur" aria-current="step">'));
   assert.ok(html.includes('name="display_name"'));
@@ -1011,14 +1009,14 @@ test("M4-R1. the guided application opens the first step still to do, keeps the 
     attorneySources(w, me.authId),
     SECTION("review"),
   );
-  assert.ok(review.text.includes("Section 5 of 5 Review &amp; submit"));
+  assert.ok(review.text.includes("Section 4 of 4 Review &amp; submit"));
   assert.ok(review.text.includes("Before you submit"));
   assert.ok(review.text.includes("Add at least one licence"));
   assert.ok(review.text.includes("Add the name shown to clients"));
   assert.equal(review.text.includes("Submit application for review"), false);
   assert.equal(review.text.includes("How review works"), false);
   assert.ok(review.text.includes("Licences &amp; credentials To finish"));
-  assert.ok(review.text.includes("About you Recommended"));
+  assert.equal(review.text.includes("About you"), false);
   assert.ok(
     review.html.includes('href="/attorney/professional?section=credentials"'),
   );
@@ -1045,7 +1043,7 @@ test("M4-R1. the guided application opens the first step still to do, keeps the 
     SECTION("credentials"),
   );
   assert.ok(
-    licences.text.includes("Section 2 of 5 Licences &amp; credentials"),
+    licences.text.includes("Section 2 of 4 Licences &amp; credentials"),
   );
   assert.ok(licences.text.includes("Added"));
   assert.ok(licences.text.includes("Add another licence"));
@@ -1068,7 +1066,7 @@ test("M4-R1. the guided application opens the first step still to do, keeps the 
     attorneySources(w, me.authId),
     NO_STEP,
   );
-  assert.ok(next.text.includes("Section 2 of 5 Licences &amp; credentials"));
+  assert.ok(next.text.includes("Section 2 of 4 Licences &amp; credentials"));
   assert.ok(metadataIsPrivate(attorneyPage.metadata));
 });
 
@@ -1087,7 +1085,7 @@ test("M4-R2. under review, the application is shown read-only with each claim's 
   // Submitted: the review opens, and nothing can be changed.
   assert.equal(html.includes("<form"), false);
   assert.ok(text.includes("Your submitted application"));
-  assert.ok(text.includes("Section 5 of 5 Review &amp; submit"));
+  assert.ok(text.includes("Section 4 of 4 Review &amp; submit"));
   assert.ok(
     text.includes("Your application is with Rosuno&#x27;s review team"),
   );
@@ -1119,10 +1117,9 @@ test("M4-R2. under review, the application is shown read-only with each claim's 
     );
     assert.equal(page.html.includes("<form"), false, section);
   }
-  // DEV-001 release 6 (pass 18a) re-pin: the headline, biography and photo
-  // are the About you section's (the profile studio, which saves the
-  // headline and biography under review with its one Save changes), never
-  // Personal information's.
+  // The headline, biography and photo are the Public profile's, never a
+  // section of the application: a link that still names the old section
+  // opens the review.
   const personal = await render(
     attorneyPage,
     attorneySources(w, me.authId),
@@ -1134,13 +1131,8 @@ test("M4-R2. under review, the application is shown read-only with each claim's 
     attorneySources(w, me.authId),
     SECTION("about"),
   );
-  assert.ok(about.html.includes('id="studio-headline"'));
-  assert.ok(about.text.includes("Save changes"));
-  assert.ok(
-    about.text.includes(
-      "Kept as submitted while Rosuno reviews your application.",
-    ),
-  );
+  assert.equal(about.html.includes("studio-headline"), false);
+  assert.ok(about.text.includes("Section 4 of 4 Review &amp; submit"));
   // An approved stage is labeled as a stage only.
   w.attorney_profiles[0].profile_state = "approved";
   const approved = await render(

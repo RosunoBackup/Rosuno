@@ -213,14 +213,14 @@ export function checklistFromReads({
       : [];
   const profileHref = approved
     ? "/attorney/professional#profile-studio"
-    : "/attorney/professional?section=about";
+    : "/attorney/professional?section=profile#profile-studio";
   return checklistOf({
     stage,
     informationItems,
     profileHref,
     photoHref: approved
       ? "/attorney/professional?tab=photo#profile-studio"
-      : "/attorney/professional?section=about&tab=photo",
+      : "/attorney/professional?section=profile&tab=photo#profile-studio",
     profile:
       ready === null
         ? null

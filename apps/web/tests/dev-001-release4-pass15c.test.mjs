@@ -437,7 +437,8 @@ test("15C-4. 'Name shown to clients' starts from the account's own name when non
   assert.equal(studio.includes("Save and continue"), false);
   assert.equal(studio.includes("Save changes"), false);
   assert.equal(studio.includes('name="display_name"'), false);
-  assert.ok(studio.includes("Saved when you continue."));
+  // The studio saves itself: no Save button and no "when you continue".
+  assert.equal(studio.includes("Saved when you continue."), false);
   assert.ok(studio.includes("Synthetic Attorney · 7 years in practice"));
   // The wizard hands over the account's own name and email address from the
   // centralized standing, and shows the account on the review step.

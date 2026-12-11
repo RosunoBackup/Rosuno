@@ -3856,9 +3856,17 @@
   .rz.rz-pstudio {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
   }
+  /* The preview stays in view and scrolls on its own. */
   .rz .rz-pstudio__prev {
     position: sticky;
     top: 16px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 32px);
+  }
+  .rz .rz-pstudio__stage {
+    overflow-y: auto;
+    min-height: 0;
   }
 }
 .rz .rz-pstudio__edit {
@@ -3945,6 +3953,22 @@
   width: 100%;
   height: 100%;
 }
+.rz .rz-pstudio__thumb--frame {
+  width: min(100%, 280px);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 14px;
+  cursor: grab;
+  touch-action: none;
+}
+.rz .rz-pstudio__frame:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.rz .rz-pstudio__zoom {
+  width: 100%;
+  max-width: 280px;
+}
 .rz .rz-pstudio__photoside {
   display: flex;
   flex-direction: column;
@@ -4008,6 +4032,17 @@
 }
 .rz .rz-pstudio__card {
   max-width: 340px;
+}
+/* The phone preview: the same component at a phone's width, which its own
+   container rules then lay out as they would on a phone. */
+.rz .rz-pstudio__stage[data-device="phone"] .rz-pstudio__screen {
+  max-width: 390px;
+  margin-inline: auto;
+  border-radius: 22px;
+  box-shadow:
+    0 0 0 8px var(--paper),
+    0 0 0 9px var(--line-2);
+  overflow: hidden;
 }
 .rz .rz-pstudio__home {
   max-width: 300px;

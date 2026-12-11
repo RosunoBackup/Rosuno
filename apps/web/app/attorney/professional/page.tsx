@@ -340,8 +340,6 @@ const SECTION_LEADS: Readonly<Record<ApplicationSection, string>> =
       "Each bar admission you hold, and the professional liability insurance that covers your practice.",
     "practice-areas":
       "The areas of law you'll offer consultations in. Choose freely: each is saved as you tick it, and Rosuno reviews each one.",
-    about:
-      "What clients see once you're live: your headline, biography and photo, previewed as you write.",
     review: "Check each section, then send your application to Rosuno.",
   });
 
@@ -754,8 +752,6 @@ function ApplicationWizard({
       const read = requests.get(draft.id) ?? null;
       return read === null ? !draft.complete : read.gaps.length > 0;
     }).length,
-    aboutAdded:
-      view.details.headline.trim() !== "" && view.details.bio.trim() !== "",
   });
   const current = requested ?? resumeSectionOf(states, submitted);
   const sections: readonly SectionItem[] = APPLICATION_SECTIONS.map(
@@ -912,16 +908,6 @@ function ApplicationWizard({
             ? "None chosen yet"
             : chosenAreas.join("; "),
       ...stateOf("practice-areas"),
-    },
-    {
-      key: "about",
-      section: "about",
-      label: "About you",
-      value:
-        view.details.headline.trim() === "" && view.details.bio.trim() === ""
-          ? "Headline and biography not added yet (recommended)"
-          : view.details.headline.trim() || "Biography added",
-      ...stateOf("about", true),
     },
   ];
   return (
@@ -1410,57 +1396,6 @@ function ApplicationWizard({
           )}
         </>
       ) : null}
-      {current === "about" ? (
-        <ProfileStudio
-          mode={submitted ? "public" : "application"}
-          facts={{
-            ...previewFactsOf(view, areas, photo, null),
-            // Before approval the preview shows the areas being applied for.
-            practiceAreas:
-              areas.status === "ready"
-                ? [
-                    ...new Set([
-                      ...applicationDrafts.map((d) => d.practiceArea),
-                      ...areas.memberships
-                        .filter(
-                          (m) =>
-                            m.status === "requested" ||
-                            m.status === "authorised",
-                        )
-                        .map((m) => m.practiceArea),
-                    ]),
-                  ]
-                : [],
-            focus:
-              areas.status === "ready"
-                ? [
-                    ...new Map(
-                      applicationDrafts.map((d) => [
-                        d.practiceAreaId,
-                        {
-                          practiceArea: d.practiceArea,
-                          specializations: areas.subcategories
-                            .filter((sub) => d.subcategoryIds.includes(sub.id))
-                            .map((sub) => sub.name),
-                        },
-                      ]),
-                    ).values(),
-                  ]
-                : [],
-          }}
-          displayName={view.details.displayName}
-          yearsExperience={view.details.yearsExperience}
-          headline={view.details.headline}
-          bio={view.details.bio}
-          nameEditable={false}
-          detailsEditable={view.detailsEditable}
-          photo={photo}
-          practiceHref={sectionHref("practice-areas")}
-          personalHref={view.editable ? sectionHref("personal") : null}
-          testEnvironment={testEnvironment}
-          initialTab={tab}
-        />
-      ) : null}
       {current === "review" ? (
         <>
           {/* DEV-001 release 6 (pass 18a): each section's summary with its
@@ -1481,7 +1416,7 @@ function ApplicationWizard({
                   href={sectionHref(row.section)}
                   data-section-link=""
                 >
-                  {view.editable || row.section === "about" ? "Edit" : "View"}
+                  {view.editable ? "Edit" : "View"}
                 </AppLink>
               </li>
             ))}
@@ -1815,7 +1750,12 @@ export default async function ProfessionalSetupPage({
       );
     }
   }
-  if (view.stage !== "approved") {
+  // A submitted applicant prepares the public profile in the workspace too
+  // (the application itself holds no profile step).
+  const profileRequested =
+    view.stage !== "applicant" &&
+    (Array.isArray(section) ? section[0] : section) === "profile";
+  if (view.stage !== "approved" && !profileRequested) {
     const [standing, choices, identityView] = await Promise.all([
       resolveAccountStanding(ACCOUNT_STANDING_SOURCES),
       // DEV-001 release 6 (pass 17c1): the licence types and types of cover
@@ -1933,7 +1873,6 @@ export default async function ProfessionalSetupPage({
       <Card id="professional-details-title" title="Your public profile">
         {view.detailsEditable ? (
           <ProfileStudio
-            mode="public"
             facts={previewFactsOf(view, areas, photo, preview)}
             displayName={view.details.displayName}
             yearsExperience={view.details.yearsExperience}

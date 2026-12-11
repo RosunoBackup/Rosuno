@@ -28,7 +28,6 @@ export const APPLICATION_SECTIONS = Object.freeze([
   "personal",
   "credentials",
   "practice-areas",
-  "about",
   "review",
 ] as const);
 export type ApplicationSection = (typeof APPLICATION_SECTIONS)[number];
@@ -57,7 +56,7 @@ const LEGACY_STEPS: Readonly<Record<string, ApplicationSection>> =
     licences: "credentials",
     insurance: "credentials",
     "practice-areas": "practice-areas",
-    about: "about",
+    about: "review",
     review: "review",
   });
 
@@ -66,6 +65,7 @@ const LEGACY_STEPS: Readonly<Record<string, ApplicationSection>> =
 const LEGACY_SECTIONS: Readonly<Record<string, ApplicationSection>> =
   Object.freeze({
     verification: "practice-areas",
+    about: "review",
   });
 
 // The section a query value names, read strictly: exactly one of the five
@@ -115,8 +115,6 @@ export type SectionFacts = {
   // requirements ask for (answers, acknowledgments, a statement or a
   // document).
   readonly incompleteDrafts: number;
-  // DEV-001 release 6 (pass 18a): the headline and biography are saved.
-  readonly aboutAdded?: boolean;
 };
 
 export type SectionStates = Readonly<Record<ApplicationSection, SectionState>>;
@@ -129,7 +127,6 @@ export function sectionStatesOf(facts: SectionFacts): SectionStates {
       personal: "done",
       credentials: "done",
       "practice-areas": "done",
-      about: "done",
       review: "done",
     });
   }
@@ -154,7 +151,6 @@ export function sectionStatesOf(facts: SectionFacts): SectionStates {
     personal,
     credentials: claims,
     "practice-areas": areas,
-    about: facts.aboutAdded === true ? "done" : "todo",
     review: "todo",
   });
 }
@@ -171,12 +167,7 @@ export function resumeSectionOf(
   }
   return (
     APPLICATION_SECTIONS.find(
-      // DEV-001 release 6 (pass 18a): About you is recommended, so a visit
-      // never resumes there on its own.
-      (section) =>
-        section !== "review" &&
-        section !== "about" &&
-        states[section] !== "done",
+      (section) => section !== "review" && states[section] !== "done",
     ) ?? "review"
   );
 }
