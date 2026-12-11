@@ -252,20 +252,100 @@ const isRefinements = (value: Refinements): boolean =>
       value.maxPriceMinor >= 1 &&
       value.maxPriceMinor <= 1_000_000_000_000));
 
+// DEV-001 reliability (owner report 2026-12-11): the public reads are the
+// same for every visitor and each one is a heavy database function on a small
+// instance. A hover prefetch followed by the click, the profile dialog over a
+// directory that asked for the same cards, and several visitors looking at the
+// same list used to repeat identical reads, queue behind one another and time
+// out ("Something went wrong", cards that vanish). Identical public reads that
+// are in flight or were answered in the last few seconds now share one
+// database call; only an answered read is kept (a failure is never replayed),
+// for a moment, so what visitors see is never more than a few seconds old.
+// Bookings, referrals, matters and the environment identity are never shared.
+const SHARED_READS: ReadonlySet<string> = new Set([
+  "public_discovery_filters",
+  "public_attorney_directory_filtered",
+  "public_discovery_offer_options",
+  "public_directory_card_details",
+  "public_directory_card_ratings",
+  "public_attorney_talk_now_lengths",
+  "public_jurisdiction_hold_period",
+  "public_attorney_profile",
+  "public_attorney_offers",
+  "public_attorney_practice_areas",
+  "public_practice_area_presentations",
+]);
+export const SHARED_READ_TTL_MS = 6000;
+const SHARED_READ_LIMIT = 400;
+
+type SharedEntry = { readonly at: number; readonly answer: Promise<unknown> };
+type SharedMemo = Record<string, SharedEntry>;
+
+function sharingClient(source: RequestClient, memo: SharedMemo): RequestClient {
+  const rpc = (name: string, args?: Record<string, unknown>) => {
+    if (!SHARED_READS.has(name)) {
+      return source.rpc(name, args);
+    }
+    const key = `${name}|${JSON.stringify(args ?? null)}`;
+    const now = Date.now();
+    const kept = memo[key];
+    if (kept !== undefined && now - kept.at < SHARED_READ_TTL_MS) {
+      return kept.answer;
+    }
+    // Keep the memo small: expired answers go when it grows.
+    const keys = Object.keys(memo);
+    if (keys.length >= SHARED_READ_LIMIT) {
+      for (const old of keys) {
+        if (now - memo[old].at >= SHARED_READ_TTL_MS) {
+          delete memo[old];
+        }
+      }
+    }
+    const forget = () => {
+      if (memo[key]?.answer === answer) {
+        delete memo[key];
+      }
+    };
+    const answer: Promise<unknown> = Promise.resolve(
+      source.rpc(name, args),
+    ).then(
+      (result) => {
+        const failed =
+          result === null ||
+          typeof result !== "object" ||
+          (result as { error?: unknown }).error !== null;
+        if (failed) {
+          forget();
+        }
+        return result;
+      },
+      (error: unknown) => {
+        forget();
+        throw error;
+      },
+    );
+    memo[key] = { at: now, answer };
+    return answer;
+  };
+  return { rpc } as unknown as RequestClient;
+}
+
 export function createDiscoveryReads(
   clientSource: RequestClientSource = createDefaultRequestClient,
   deadlineMs: number = CALL_DEADLINE_MS,
 ): () => Promise<DiscoveryReads | null> {
   checkDeadline(deadlineMs);
+  const memo: SharedMemo = Object.create(null) as SharedMemo;
   return async () => {
-    const client: RequestClient | null = await withinDeadline(
+    const raw: RequestClient | null = await withinDeadline(
       clientSource,
       null,
       deadlineMs,
     );
-    if (client === null) {
+    if (raw === null) {
       return null;
     }
+    const client = sharingClient(raw, memo);
     return boundedPort(
       {
         filters: () =>

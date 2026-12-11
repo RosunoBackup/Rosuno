@@ -1861,3 +1861,45 @@ test("F6-5. the attorney frame provides the preferred zone to every time it show
   assert.match(local, /export function useViewerZone\(\)/);
   assert.match(local, /setText\(zonedText\(at, style, zone\)\);/);
 });
+
+test("RELIABILITY. identical public reads share one database call for a moment; failures, bookings and personal reads are never shared", async () => {
+  const log = [];
+  let fail = true;
+  const client = {
+    rpc: async (name, args) => {
+      log.push(name);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      if (name === "public_attorney_offers" && fail) {
+        fail = false;
+        return { data: null, error: { message: "timeout" } };
+      }
+      return { data: [], error: null };
+    },
+  };
+  const reads = await createDiscoveryReads(async () => client)();
+  // Concurrent identical reads (a prefetch and the click) are one call.
+  await Promise.all([
+    reads.profile(DB_ID(1), DB_ID(2)),
+    reads.profile(DB_ID(1), DB_ID(2)),
+    reads.profile(DB_ID(1), DB_ID(2)),
+  ]);
+  assert.deepEqual(log, ["public_attorney_profile"]);
+  // A different attorney is a different read.
+  await reads.profile(DB_ID(3), DB_ID(2));
+  assert.equal(log.length, 2);
+  // A failed read is never replayed: the next ask goes to the database.
+  log.length = 0;
+  const failed = await reads.offers(DB_ID(1), DB_ID(2));
+  assert.notEqual(failed.kind, "rows");
+  const again = await reads.offers(DB_ID(1), DB_ID(2));
+  assert.equal(again.kind, "rows");
+  assert.deepEqual(log, ["public_attorney_offers", "public_attorney_offers"]);
+  // Personal reads are never shared.
+  log.length = 0;
+  await reads.bookingMatters(DB_ID(1), DB_ID(2), [DB_ID(3)]);
+  await reads.bookingMatters(DB_ID(1), DB_ID(2), [DB_ID(3)]);
+  assert.deepEqual(log, [
+    "client_booking_matter_matches",
+    "client_booking_matter_matches",
+  ]);
+});

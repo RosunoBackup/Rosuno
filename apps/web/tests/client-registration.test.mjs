@@ -4099,7 +4099,9 @@ const RPC_OCCURRENCES = Object.freeze({
   [SCHEDULE_ADAPTER]: SCHEDULE_RPCS.length,
   // MVP-001 S5: the five discovery and referral functions, plus the
   // environment accessor.
-  [DISCOVERY_ADAPTER]: DISCOVERY_RPCS.length + 1,
+  // DEV-001 reliability: plus the four mentions in the sharing wrapper that
+  // lets identical public reads share one database call for a few seconds.
+  [DISCOVERY_ADAPTER]: DISCOVERY_RPCS.length + 1 + 4,
   // MVP-001 S6: the eight request functions, plus the environment accessor.
   [REQUEST_ADAPTER]: REQUEST_RPCS.length + 1,
   // MVP-001 S6 PS-A3: the four offer functions, plus the environment
