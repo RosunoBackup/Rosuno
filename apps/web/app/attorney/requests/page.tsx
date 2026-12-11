@@ -515,7 +515,7 @@ export default async function AttorneyRequestsPage({
         </section>
         <section className="w-box w-rdet" aria-label="Request details">
           {selected !== null && selected.status === "ready" ? (
-            <RequestDetailView view={selected} />
+            <RequestDetailView view={selected} embedded />
           ) : (
             <div className="w-empty">
               {view.entries.length === 0 && changes.awaiting.length === 0 ? (
@@ -533,11 +533,13 @@ export default async function AttorneyRequestsPage({
               )}
             </div>
           )}
-          <div className="w-rqd aw-rqnotes">
-            <Text size="small" tone="muted">
-              {DECIDE_BY_NOTE}
-            </Text>
-          </div>
+          {selected !== null && selected.status === "ready" ? null : (
+            <div className="w-rqd aw-rqnotes">
+              <Text size="small" tone="muted">
+                {DECIDE_BY_NOTE}
+              </Text>
+            </div>
+          )}
         </section>
       </div>
     </AttorneyWorkspace>

@@ -106,8 +106,11 @@ export type ReadyAttorneyRequest = Extract<
 
 export async function RequestDetailView({
   view,
+  embedded = false,
 }: {
   readonly view: ReadyAttorneyRequest;
+  // Inside the Requests page's own detail column (no second box).
+  readonly embedded?: boolean;
 }) {
   const record = view.request;
   const state = ATTORNEY_REQUEST_STATE_LABELS[view.displayState];
@@ -140,7 +143,10 @@ export async function RequestDetailView({
           (record.state === "accepted" && record.consultationId === null)
         }
       />
-      <section className="w-box w-rdet" aria-label="Request details">
+      <section
+        className={embedded ? undefined : "w-box w-rdet"}
+        aria-label="Request details"
+      >
         <div className="w-rqd">
           <div className="row between l-g8">
             <span className="row l-g6">
