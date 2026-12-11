@@ -86,7 +86,7 @@ function ThreadRow({ thread }: { readonly thread: MessageThread }) {
       </span>
       <span className="col grow l-g1-minw0">
         <span className="row between l-g6">
-          <span className="sm b ell">{`${state.label} consultation`}</span>
+          <span className="sm b ell">{`${state.label} consultation · ${thread.consultationId.slice(0, 8)}`}</span>
           <Pill tone={messaging.tone}>{messaging.label}</Pill>
         </span>
         <span className="xs muted aw-wraps">
