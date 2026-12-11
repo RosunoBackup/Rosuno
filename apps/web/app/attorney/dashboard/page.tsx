@@ -870,13 +870,32 @@ export default async function AttorneyDashboardPage({
             <Unavailable />
           ) : (
             <div className="w-ql">
-              {queue.length === 0 && awaitingChanges.length === 0 ? (
+              {queue.length === 0 &&
+              awaitingChanges.length === 0 &&
+              (consultations === null ||
+                consultations.awaitingCompletion.length === 0) ? (
                 <Calm
                   title="You’re all caught up"
                   note={pendingText(requests.instant, requests.scheduled)}
                 />
               ) : (
                 <>
+                  {(consultations?.awaitingCompletion ?? []).map((entry) => (
+                    <AppLink
+                      key={entry.id}
+                      className="w-lrow"
+                      href={attorneyConsultationPathFor(entry.id)}
+                    >
+                      <span className="col grow l-g1-minw0">
+                        <span className="sm b ell">
+                          Complete a consultation
+                        </span>
+                        <span className="xs muted ell">
+                          The room has closed. Open it to complete it.
+                        </span>
+                      </span>
+                    </AppLink>
+                  ))}
                   {queue.map((entry) => (
                     <QueueRow key={entry.id} entry={entry} now={now} />
                   ))}

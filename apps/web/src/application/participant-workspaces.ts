@@ -1403,6 +1403,8 @@ const sectionOf = <T>(value: T | null): Section<T> =>
 
 export type ConsultationSummary = {
   readonly active: readonly ConsultationEntry[];
+  // Live consultations whose room has closed: the attorney completes them.
+  readonly awaitingCompletion: readonly ConsultationEntry[];
   readonly next: ConsultationEntry | null;
 };
 
@@ -1459,9 +1461,17 @@ export function consultationSummaryOf(
   if (view.status !== "ready") {
     return null;
   }
+  // A room that has closed is never current and never joinable; a consultation
+  // that was live in it waits for the attorney's completion (awaitingCompletion).
+  const roomClosed = (entry: ConsultationEntry) =>
+    entry.closesAt !== null && Date.parse(entry.closesAt) <= now;
   const active = view.entries.filter(
     (entry) =>
-      entry.state === "live" || entry.state === "ready" || entry.readyDue,
+      (entry.state === "live" || entry.state === "ready" || entry.readyDue) &&
+      !roomClosed(entry),
+  );
+  const awaitingCompletion = view.entries.filter(
+    (entry) => entry.state === "live" && roomClosed(entry),
   );
   const next =
     view.entries.find(
@@ -1470,7 +1480,11 @@ export function consultationSummaryOf(
         !entry.readyDue &&
         !(entry.closesAt !== null && Date.parse(entry.closesAt) <= now),
     ) ?? null;
-  return Object.freeze({ active: Object.freeze(active), next });
+  return Object.freeze({
+    active: Object.freeze(active),
+    awaitingCompletion: Object.freeze(awaitingCompletion),
+    next,
+  });
 }
 
 // The Requests awaiting the attorney's decision, by path; one the database
