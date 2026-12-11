@@ -149,8 +149,6 @@ import {
   quoteStatusText,
   REQUEST_PATH_LABELS,
   responseWindowText,
-  REVIEW_NOTE,
-  SERVER_TIME_DECIDES_NOTE,
   validityText,
 } from "../../../../src/presentation/request-labels.ts";
 import { SitePage } from "../../../../src/presentation/site-chrome.tsx";
@@ -863,15 +861,11 @@ export default async function RequestReviewPage({
                     }
                     attorneyFirst={first}
                   />
-                  <p className="xs subtle l-mt14">
-                    {view.path === "scheduled" ? (
-                      <>
-                        <LocalZoneLabel named />. {REVIEW_NOTE}
-                      </>
-                    ) : (
-                      REVIEW_NOTE
-                    )}
-                  </p>
+                  {view.path === "scheduled" ? (
+                    <p className="xs subtle l-mt14">
+                      <LocalZoneLabel named />
+                    </p>
+                  ) : null}
                   {chooserOpen && profile !== null && view.booking !== null ? (
                     <ReviewChooser
                       referralId={view.referralId}
@@ -976,9 +970,6 @@ export default async function RequestReviewPage({
                         {view.path === "instant"
                           ? `The price is held for ${validityText(heldSeconds(quote.validitySeconds))} after you confirm.`
                           : "The price is held until your request is answered or its time to respond ends, as set out below."}
-                      </span>
-                      <span className="xs subtle">
-                        <LocalZoneLabel named />. {SERVER_TIME_DECIDES_NOTE}
                       </span>
                       {/* DEV-001 release 6 (pass 18e; owner decision #53):
                           on Staging or in development the fees come from
@@ -1249,15 +1240,11 @@ async function ChoiceReview({
                   attorneyZone={view.profile.profile.schedulingZone}
                   attorneyFirst={firstNameOf(name) ?? "the attorney"}
                 />
-                <p className="xs subtle l-mt14">
-                  {path === "scheduled" ? (
-                    <>
-                      <LocalZoneLabel named />. {REVIEW_NOTE}
-                    </>
-                  ) : (
-                    REVIEW_NOTE
-                  )}
-                </p>
+                {path === "scheduled" ? (
+                  <p className="xs subtle l-mt14">
+                    <LocalZoneLabel named />
+                  </p>
+                ) : null}
               </section>
               <section
                 className="panel l-p24-26"
