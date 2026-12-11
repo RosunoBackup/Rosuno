@@ -325,6 +325,9 @@ export function tokenPropertiesOf(input: MeetingTokenInput) {
     // The pre-call device check is Rosuno's own screen, before Join; the
     // call itself opens straight into the room.
     enable_prejoin_ui: false,
+    // "Join with audio": the participant starts with the camera off (they
+    // can turn it on in the call).
+    ...(input.startVideoOff === true ? { start_video_off: true } : {}),
     start_cloud_recording: false,
     enable_recording: false,
   };

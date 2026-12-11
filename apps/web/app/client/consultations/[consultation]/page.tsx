@@ -1169,6 +1169,7 @@ export default async function ClientConsultationPage({
             consultationId={record.id}
             joinable={copy === null ? view.joinable : copy.joinable}
             deviceCheck={record.state === "ready" || record.state === "live"}
+            videoJoin={record.modality === "video"}
             room={referenceFacts}
             reference={referenceRoom}
           />

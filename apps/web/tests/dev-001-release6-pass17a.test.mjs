@@ -495,7 +495,8 @@ test("P17A-3. every GET form is the shared AppForm (next/form, never prefetched,
   // more).
   // DEV-001 (platform design standard): and the review desk's Record (one
   // more).
-  assert.equal(shared, 188);
+  // DEV-001 (Room.dc.html): and the pre-call's "Join with audio" (one more).
+  assert.equal(shared, 189);
   assert.doesNotMatch(
     flat(read("app/client/requests/new/page.tsx")),
     /<ChoiceForm\b|type="submit"/,

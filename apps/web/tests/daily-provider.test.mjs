@@ -381,6 +381,12 @@ test("S9-L3-3 (simulated; TA section 46) meeting tokens: POST /v1/meeting-tokens
       .user_name,
     "Attorney",
   );
+  // "Join with audio": the camera starts off; absent otherwise.
+  assert.equal(
+    tokenPropertiesOf({ ...input, startVideoOff: true }).start_video_off,
+    true,
+  );
+  assert.equal("start_video_off" in tokenPropertiesOf(input), false);
   reset();
   for (const bad of [
     { ...input, role: "staff" },

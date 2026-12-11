@@ -848,6 +848,10 @@ async function join(
           role,
           notBefore: epochSeconds(grant.notBefore),
           expiresAt: epochSeconds(grant.expiresAt),
+          ...(formData.getAll("mode").length === 1 &&
+          formData.get("mode") === "audio"
+            ? { startVideoOff: true }
+            : {}),
         });
         if (token.kind !== "ok") {
           return joinOutcome("media_unavailable");

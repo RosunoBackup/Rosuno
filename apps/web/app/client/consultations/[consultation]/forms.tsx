@@ -144,11 +144,15 @@ export function JoinPanel({
   consultationId,
   joinable,
   deviceCheck = false,
+  videoJoin = false,
   room,
   reference = null,
 }: {
   readonly consultationId: string;
   readonly joinable: boolean;
+  // Room.dc.html: a video consultation offers "Join with video" and "Join
+  // with audio" (the camera starts off); an audio one offers a single Join.
+  readonly videoJoin?: boolean;
   // Offer the camera and microphone check also while the client waits for
   // the attorney to start (the room is not yet joinable).
   readonly deviceCheck?: boolean;
@@ -230,9 +234,25 @@ export function JoinPanel({
                   className="btn btn-ink"
                   data-variant="primary"
                   disabled={pending}
+                  name={videoJoin ? "mode" : undefined}
+                  value={videoJoin ? "video" : undefined}
                 >
-                  {state.status === "granted" ? REJOIN_LABEL : JOIN_LABEL}
+                  {state.status === "granted"
+                    ? REJOIN_LABEL
+                    : videoJoin
+                      ? "Join with video"
+                      : JOIN_LABEL}
                 </FormSubmit>
+                {videoJoin && state.status !== "granted" ? (
+                  <FormSubmit
+                    className="btn btn-line rz-precall__audio"
+                    disabled={pending}
+                    name="mode"
+                    value="audio"
+                  >
+                    Join with audio
+                  </FormSubmit>
+                ) : null}
               </form>
             ) : null}
           </PreCallCheck>

@@ -594,3 +594,8 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.rz .rz-precall__audio {
+  width: 100%;
+  margin-top: 8px;
+}

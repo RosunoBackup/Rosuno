@@ -350,6 +350,9 @@ export type MeetingTokenInput = {
   // Epoch seconds.
   readonly notBefore: number;
   readonly expiresAt: number;
+  // DEV-001 (owner exact-fidelity directive; Room.dc.html "Join with audio"):
+  // the participant joins with the camera off. Optional; absent means video.
+  readonly startVideoOff?: boolean;
 };
 
 export type PresenceView = {
