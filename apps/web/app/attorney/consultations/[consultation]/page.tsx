@@ -775,7 +775,11 @@ export default async function AttorneyConsultationPage({
       width="medium"
     >
       {BACK}
-      <LiveRefresh seconds={15} active={!ended} />
+      {/* Quick while an accepted Talk Now room is still being confirmed. */}
+      <LiveRefresh
+        seconds={record.state === "ready" && !view.joinable ? 5 : 15}
+        active={!ended}
+      />
       {ended && copy !== null ? (
         <section className="w-box aw-done" aria-label="Consultation ended">
           <ReferenceStage

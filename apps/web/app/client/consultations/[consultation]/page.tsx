@@ -779,7 +779,11 @@ export default async function ClientConsultationPage({
   const cancelDrawn = timing === null || timing.request_path === "scheduled";
   return (
     <ConsultationFrame session={shell.session}>
-      <LiveRefresh seconds={10} active={!ended} />
+      {/* Quick while the room is not yet joinable (the attorney starts it). */}
+      <LiveRefresh
+        seconds={record.state === "ready" && !view.joinable ? 5 : 10}
+        active={!ended}
+      />
       <section
         className="cx-card l-mt12-p22-24 rz-cx-panel"
         aria-labelledby="consultation-when"

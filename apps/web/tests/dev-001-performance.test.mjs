@@ -236,7 +236,9 @@ test("7. the attorney's following pages refresh when the incoming Requests or th
   );
   assert.match(
     read("app/attorney/consultations/[consultation]/page.tsx"),
-    /<LiveRefresh seconds=\{15\} active=\{!ended\} \/>/,
+    // DEV-001: 15 s as before; 5 s only while an accepted room is still
+    // being confirmed (ready, not yet joinable).
+    /<LiveRefresh\s+seconds=\{record\.state === "ready" && !view\.joinable \? 5 : 15\}\s+active=\{!ended\}\s+\/>/,
   );
   assert.match(
     read("app/client/requests/[request]/page.tsx"),
