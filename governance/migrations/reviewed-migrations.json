@@ -4884,6 +4884,34 @@
       "drift_check": "clean",
       "rollback_plan": "Forward-only: a separately authorized corrective migration may restore the earlier body of scheduling_attorney_policy; nothing is stored by this migration.",
       "depends_on": ["20261231070000_dev_001_identity_document_replacement"]
+    },
+    {
+      "migration_id": "20261231090000_dev_001_offering_modes",
+      "migration_kind": "product",
+      "sequence": 180,
+      "artifact_path": "supabase/migrations/20261231090000_dev_001_offering_modes.sql",
+      "authority_refs": [
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED",
+        "MVP-BUILD-SPECIFICATION-V1.0-LOCKED",
+        "TECHNICAL-ARCHITECTURE-V0.2-LOCKED",
+        "PHYSICAL-SUPABASE-POSTGRES-V1.0-LOCKED",
+        "DOMAIN-MODEL-V1.4-LOCKED",
+        "RELATIONAL-OBJECT-SPEC-V1.0-LOCKED",
+        "MASTER-BLUEPRINT-V1-LOCKED"
+      ],
+      "work_item_refs": ["WI-P2-DEV-001-ENGINEERING-PROGRAM"],
+      "decision_refs": ["DEC-20261125-DEV-001-ENGINEERING-PROGRAM"],
+      "release_refs": [],
+      "reviewed": false,
+      "reviewed_by": "pending designated human PR review",
+      "reviewed_at": null,
+      "applied_environment": "none",
+      "non_production_validation": true,
+      "drift_check": "clean",
+      "rollback_plan": "Forward-only: a separately authorized corrective migration may restore the earlier bodies of scheduling_offered_windows, attorney_marketplace_requirements and attorney_set_instant_intent and drop the two new functions; the recorded choices stay as the record.",
+      "depends_on": [
+        "20261231080000_dev_001_response_hours_follow_platform_policy"
+      ]
     }
   ]
 }

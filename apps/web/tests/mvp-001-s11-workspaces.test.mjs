@@ -485,7 +485,7 @@ test("S11C-1 (MBS section 18.6) the new pages are server pages rendered per requ
           source.includes('\nimport { redirect } from "next/navigation";\n'),
           file,
         );
-        assert.equal(code.match(/\bredirect\(/g).length, 2, file);
+        assert.equal(code.match(/\bredirect\(/g).length, 1, file);
         assert.ok(
           code.includes(
             'redirect(\n        standing.attorney === "in-progress"',

@@ -44,7 +44,6 @@ import {
 
 import {
   INITIAL_SCHEDULE_STATE,
-  type ImpactsState,
   type PublishOperation,
   type ScheduleActionState,
   type ScheduleOutcome,
@@ -65,12 +64,8 @@ import { keepEntries } from "../../../src/presentation/form-entries.ts";
 import {
   clockLabelOf,
   DRAFT_CHANGE_LABELS,
-  impactLineText,
   minutesOf,
   OUTCOME_MESSAGES,
-  PUBLISH_DIALOG_TITLE,
-  PUBLISH_NEVER_MOVED,
-  unpublishedBadgeText,
   rangeLabelOf,
   TIME_STEPS,
   timeValueOf,
@@ -84,7 +79,6 @@ import {
   deleteBlackout,
   endAvailabilityRule,
   moveToZone,
-  previewChanges,
   publishChanges,
   replaceWeeklyRule,
   saveBookingSettings,
@@ -956,8 +950,19 @@ function AddHours({
   );
   const [state, formAction, pending] = useDraftForm(addAvailabilityRule);
   useSettled(state, onSettled);
+  // Turning a day on adds 9 AM to 5 PM at once; the chip then edits it.
+  const first = last === undefined;
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (first) {
+      form.current?.requestSubmit();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <form
+      ref={form}
+      hidden={first}
       className="w-wed aw-wed2"
       action={formAction}
       aria-label={`Add hours on ${label}s`}
@@ -994,35 +999,33 @@ function AddHours({
   );
 }
 
+// DEV-001 (owner directive 2026-12-11): the switch responds at once: turning
+// a day off is sent as soon as it is chosen (bookings already made stay).
 function TurnOff({
   row,
   onSettled,
-  onCancel,
 }: {
   readonly row: WeeklyRow;
   readonly onSettled: (state: ScheduleActionState) => void;
   readonly onCancel: () => void;
 }) {
   const label = WEEKDAY_LABELS[row.weekday];
-  const [state, formAction, pending] = useDraftForm(turnOffWeekday);
+  const [state, formAction] = useDraftForm(turnOffWeekday);
   useSettled(state, onSettled);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    form.current?.requestSubmit();
+  }, []);
   return (
     <form
+      ref={form}
       className="w-wed aw-wed2"
       action={formAction}
       aria-label={`Turn off ${label}s`}
     >
       <input type="hidden" name="weekday" value={String(row.weekday)} />
       <DraftField />
-      <span className="sm grow">
-        {`Turn off ${label}s? Clients can’t request ${label}s any more. Bookings already made stay.`}
-      </span>
-      <button type="button" className="btn btn-quiet btn-sm" onClick={onCancel}>
-        Keep
-      </button>
-      <FormSubmit className="btn btn-line btn-sm" disabled={pending}>
-        {pending ? "Turning off…" : `Turn off ${label}s`}
-      </FormSubmit>
+      <span className="xs muted grow">{`Turning off ${label}s…`}</span>
     </form>
   );
 }
@@ -1580,129 +1583,43 @@ export type { Span };
 // refused change and keeps the draft; nothing was applied.
 // ---------------------------------------------------------------------------
 
-const IDLE_IMPACTS: ImpactsState = Object.freeze({ status: "idle" });
-
-function whenText(at: string, zone: string): string {
-  try {
-    return new Intl.DateTimeFormat("en-US", {
-      timeZone: zone,
-      weekday: "short",
-      month: "short",
-      day: "numeric",
-      hour: "numeric",
-      minute: "2-digit",
-    }).format(new Date(at));
-  } catch {
-    return at;
-  }
-}
-
+// DEV-001 (owner directive 2026-12-11): there is no publish step. Each change
+// the editor composes is sent as soon as it is made (one set per change,
+// attorney_publish_availability_set) and the draft is cleared; the page then
+// shows what is true now. A refusal names the refused change and nothing was
+// applied.
 export function PublishBar() {
   const { entries, clear } = useContext(DraftContext);
-  const { zone } = useZone();
-  const [open, setOpen] = useState(false);
-  const [impacts, preview, previewing] = useActionState(
-    previewChanges,
-    IDLE_IMPACTS,
-  );
   const [published, publish, publishing] = useForm(publishChanges);
-  const [, startPreview] = useTransition();
+  const [, startTransition] = useTransition();
   const operations = useMemo(
     () => JSON.stringify(entries.flatMap((entry) => entry.operations)),
     [entries],
   );
+  const sent = useRef("");
+  useEffect(() => {
+    if (entries.length === 0 || publishing || sent.current === operations) {
+      return;
+    }
+    sent.current = operations;
+    const form = new FormData();
+    form.set("operations", operations);
+    startTransition(() => publish(form));
+  }, [entries, operations, publishing, publish]);
   const done = useRef<ScheduleActionState>(published);
   useEffect(() => {
     if (published !== done.current) {
       done.current = published;
-      if (
-        published.status === "outcome" &&
-        published.outcome === "changes_published"
-      ) {
-        clear();
-        setOpen(false);
-      }
+      sent.current = "";
+      clear();
     }
   }, [published, clear]);
-  if (entries.length === 0) {
-    return published.status === "idle" ? null : <Notice state={published} />;
+  if (publishing || entries.length > 0) {
+    return (
+      <p className="xs muted" role="status">
+        Saving…
+      </p>
+    );
   }
-  const openDialog = () => {
-    setOpen(true);
-    const form = new FormData();
-    form.set("operations", operations);
-    startPreview(() => preview(form));
-  };
-  return (
-    <div className="aw-publish" role="region" aria-label="Unpublished changes">
-      <div className="row">
-        <span className="badge">{unpublishedBadgeText(entries.length)}</span>
-        <span className="grow"></span>
-        <button type="button" className="btn btn-quiet btn-sm" onClick={clear}>
-          Discard
-        </button>
-        <button
-          type="button"
-          className="btn btn-ink btn-sm"
-          onClick={openDialog}
-        >
-          Publish changes
-        </button>
-      </div>
-      {open ? (
-        <div
-          className="aw-publish-dialog"
-          role="dialog"
-          aria-modal="false"
-          aria-labelledby="publish-title"
-        >
-          <h3 className="w-h3" id="publish-title">
-            {PUBLISH_DIALOG_TITLE}
-          </h3>
-          <ul className="sm">
-            {entries.map((entry, index) => (
-              <li key={index}>{entry.label}</li>
-            ))}
-          </ul>
-          {previewing ? (
-            <p className="xs muted">Checking your bookings and requests…</p>
-          ) : impacts.status === "impacts" && impacts.impacts.length > 0 ? (
-            <>
-              <p className="sm b">Overlaps to know about</p>
-              <ul className="sm">
-                {impacts.impacts.map((impact) => (
-                  <li key={`${impact.kind}-${impact.startsAt}`}>
-                    {impactLineText(
-                      impact.kind,
-                      whenText(impact.startsAt, zone),
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : impacts.status !== "idle" && impacts.status !== "impacts" ? (
-            <p className="xs muted">
-              Your bookings and requests couldn’t be checked right now.
-            </p>
-          ) : null}
-          <p className="xs muted">{PUBLISH_NEVER_MOVED}</p>
-          <form action={publish} className="row">
-            <input type="hidden" name="operations" value={operations} />
-            <span className="grow"></span>
-            <button
-              type="button"
-              className="btn btn-quiet btn-sm"
-              onClick={() => setOpen(false)}
-            >
-              Keep editing
-            </button>
-            <FormSubmit className="btn btn-ink btn-sm" disabled={publishing}>
-              {publishing ? "Publishing…" : "Publish changes"}
-            </FormSubmit>
-          </form>
-          {published.status === "idle" ? null : <Outcome state={published} />}
-        </div>
-      ) : null}
-    </div>
-  );
+  return published.status === "idle" ? null : <Notice state={published} />;
 }

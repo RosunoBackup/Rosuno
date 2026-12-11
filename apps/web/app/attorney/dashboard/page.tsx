@@ -620,11 +620,12 @@ export default async function AttorneyDashboardPage({
   // Access belongs to each request on the server; never prerender or cache it.
   await connection();
   await requireSteppedUp("attorney", "/attorney/dashboard", null, searchParams);
-  // An attorney who has not turned on two-step sign-in prepares the account
-  // from the checklist (which asks for it); every consultation, request and
-  // earnings read of this Overview needs the second factor.
+  // An attorney who has not turned on two-step sign-in sees the preparation
+  // Overview (the checklist, which asks for it): the requests, consultations
+  // and earnings reads need the second factor, and nothing of the kind can
+  // exist before it (an attorney is not listed without it).
   if ((await attorneyTwoStepState()) === "off") {
-    redirect(APPLICANT_HUB);
+    return applicantHome();
   }
   // The Overview of an attorney whose application is not approved yet is
   // the application status with the getting-started list: nothing else is
