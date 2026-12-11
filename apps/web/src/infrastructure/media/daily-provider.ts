@@ -322,6 +322,9 @@ export function tokenPropertiesOf(input: MeetingTokenInput) {
     nbf: input.notBefore,
     exp: input.expiresAt,
     eject_at_token_exp: false,
+    // The pre-call device check is Rosuno's own screen, before Join; the
+    // call itself opens straight into the room.
+    enable_prejoin_ui: false,
     start_cloud_recording: false,
     enable_recording: false,
   };

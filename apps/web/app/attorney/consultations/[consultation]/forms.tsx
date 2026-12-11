@@ -62,6 +62,7 @@ import {
 } from "../../../../src/presentation/consultation-labels.ts";
 import { ConfirmDialog } from "../../../../src/presentation/confirm-dialog.tsx";
 import { ConsultationPresence } from "../../../../src/presentation/consultation-presence.tsx";
+import { PreCallCheck } from "../../../../src/presentation/pre-call-check.tsx";
 import { REFERENCE_JOIN_LABEL } from "../../../../src/presentation/consultation-timing-labels.ts";
 import { useServerNow } from "../../../../src/presentation/countdown.tsx";
 import {
@@ -315,6 +316,7 @@ export function RoomCommandPanel({
             </MediaFrame>
           </RoomShell>
         ) : null}
+        {!inRoom && joinable ? <PreCallCheck /> : null}
         {!inRoom && (startable || endable || joinable) ? (
           <Cluster>
             {startable ? (

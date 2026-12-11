@@ -109,6 +109,8 @@ import {
   withdrawTimeChangeAction,
 } from "../actions.ts";
 
+import { PreCallCheck } from "../../../../src/presentation/pre-call-check.tsx";
+
 function Outcome({ state }: { readonly state: JoinActionState }) {
   const message = joinMessage(state);
   if (message === null) {
@@ -210,6 +212,7 @@ export function JoinPanel({
             </MediaFrame>
           </RoomShell>
         ) : null}
+        {joinable && !inRoom ? <PreCallCheck /> : null}
         {joinable && !inRoom ? (
           <Cluster>
             <form action={action} id="join">

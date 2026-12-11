@@ -371,6 +371,7 @@ test("S9-L3-3 (simulated; TA section 46) meeting tokens: POST /v1/meeting-tokens
       nbf: NOW_SECONDS - 60,
       exp: NOW_SECONDS + 600,
       eject_at_token_exp: false,
+      enable_prejoin_ui: false,
       start_cloud_recording: false,
       enable_recording: false,
     },
