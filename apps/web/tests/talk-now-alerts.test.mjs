@@ -242,15 +242,15 @@ test("TNA-7. the server check line says when Rosuno cannot reach this browser an
     describe,
     /if \(state\.instant === null \|\| !state\.instant\.on\) \{\s*return lapsed\s*\? \{\s*text: "Talk Now turned off because Rosuno couldn’t reach this browser\. Turn it on again\.",\s*signIn: false,\s*\}\s*: null;/,
   );
-  // DEV-001 release 6 staging fixes re-pin (P4 4.9): the lease line follows
-  // the server's derived state (why Talk Now is paused, else its label).
+  // DEV-001 reliability re-pin: one line that says what clients see now; a
+  // pause says why and that it ends by itself; no clock time beside it.
   assert.match(
     describe,
-    /const lease = `On until \$\{zonedText\(\s*state\.instant\.expiresAt \?\? "",\s*"time",\s*timeZone,\s*\)\} · stays on while you’re signed in\.`;/,
+    /text: `\$\{paused\}\. Talk Now resumes by itself\.`,/,
   );
   assert.match(
     describe,
-    /text: status === null \? lease : `\$\{status\}\. \$\{lease\}`,/,
+    /text: `\$\{status\}\. Stays on while you’re signed in\.`,/,
   );
   assert.match(
     describe,

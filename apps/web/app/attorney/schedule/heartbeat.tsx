@@ -72,26 +72,29 @@ export function describeHeartbeat(
           : null;
       }
       {
-        const lease = `On until ${zonedText(
-          state.instant.expiresAt ?? "",
-          "time",
-          timeZone,
-        )} · stays on while you’re signed in.`;
-        // DEV-001 release 6 staging fixes (P4 4.9; ATT CD-C1…C3 and TNL):
-        // the server's derived state first: why Talk Now is paused, else its
-        // status label.
+        // DEV-001 reliability (owner report 2026-12-11): one line that says
+        // what clients see now. The lease renews itself while the workspace
+        // is open, so no clock time is shown (it only read as a contradiction
+        // beside a pause); a pause says why and that it ends by itself.
         const derived = state.instant.state;
-        const status =
+        const paused =
           derived === null
             ? null
-            : (talkNowPausedText(
+            : talkNowPausedText(
                 derived,
                 state.instant.stateUntil,
                 state.instant.nextProtectedStart,
                 (at) => zonedText(at, "time", timeZone),
-              ) ?? TALK_NOW_STATE_LABELS[derived]);
+              );
+        if (paused !== null) {
+          return {
+            text: `${paused}. Talk Now resumes by itself.`,
+            signIn: false,
+          };
+        }
+        const status = derived === null ? "On" : TALK_NOW_STATE_LABELS[derived];
         return {
-          text: status === null ? lease : `${status}. ${lease}`,
+          text: `${status}. Stays on while you’re signed in.`,
           signIn: false,
         };
       }
