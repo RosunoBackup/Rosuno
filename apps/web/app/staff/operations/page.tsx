@@ -33,7 +33,6 @@ import {
   DIMENSION_LABELS,
   FAMILY_LABELS,
   METRIC_TITLES,
-  OPERATIONS_INTRO,
 } from "../../../src/presentation/operations-labels.ts";
 import {
   Metric,
@@ -156,7 +155,6 @@ export default async function OperationsDashboardPage() {
     <StaffFrame
       title="Dashboard"
       subtitle="Counts as of this page loading."
-      lead={<p>{OPERATIONS_INTRO}</p>}
       local
     >
       <Metrics label="At a glance" count={4}>

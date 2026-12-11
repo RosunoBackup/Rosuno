@@ -26,10 +26,7 @@ import {
 } from "../../../src/application/administration-workspace.ts";
 import { ADMINISTRATION_SOURCES } from "../../../src/infrastructure/staff/operations-adapter.ts";
 import { AppForm, AppLink } from "../../../src/presentation/app-link.tsx";
-import {
-  ACCOUNT_STATE_LABELS,
-  CLIENTS_INTRO,
-} from "../../../src/presentation/operations-labels.ts";
+import { ACCOUNT_STATE_LABELS } from "../../../src/presentation/operations-labels.ts";
 import {
   Cell,
   Empty,
@@ -87,7 +84,6 @@ export default async function ClientAccountsPage({
     <StaffFrame
       title="Clients"
       subtitle="Client accounts and their requests."
-      lead={<p>{CLIENTS_INTRO}</p>}
       local
     >
       <TabLinks

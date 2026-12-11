@@ -27,7 +27,6 @@ import {
   codeWordsOf,
   ALLOCATION_LABELS,
   REFERRAL_COUNT_LABELS,
-  REFERRAL_INTRO,
   STATE_LABELS,
 } from "../../../src/presentation/operations-labels.ts";
 import {
@@ -76,7 +75,6 @@ export default async function ReferralOperationsPage({
     <StaffFrame
       title="Consultations"
       subtitle="Referrals, their outcomes and the requests they led to."
-      lead={<p>{REFERRAL_INTRO}</p>}
       local
     >
       <Metrics label="Referrals in your scope" count={4}>
