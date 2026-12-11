@@ -1128,6 +1128,7 @@ export default async function ClientConsultationPage({
           <JoinPanel
             consultationId={record.id}
             joinable={copy === null ? view.joinable : copy.joinable}
+            deviceCheck={record.state === "ready" || record.state === "live"}
             room={referenceFacts}
             reference={referenceRoom}
           />

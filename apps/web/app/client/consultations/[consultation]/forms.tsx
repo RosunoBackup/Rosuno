@@ -143,11 +143,15 @@ function Outcome({ state }: { readonly state: JoinActionState }) {
 export function JoinPanel({
   consultationId,
   joinable,
+  deviceCheck = false,
   room,
   reference = null,
 }: {
   readonly consultationId: string;
   readonly joinable: boolean;
+  // Offer the camera and microphone check also while the client waits for
+  // the attorney to start (the room is not yet joinable).
+  readonly deviceCheck?: boolean;
   readonly room: RoomFacts;
   readonly reference?: {
     readonly knownProposal: string | null;
@@ -212,7 +216,7 @@ export function JoinPanel({
             </MediaFrame>
           </RoomShell>
         ) : null}
-        {joinable && !inRoom ? <PreCallCheck /> : null}
+        {(joinable || deviceCheck) && !inRoom ? <PreCallCheck /> : null}
         {joinable && !inRoom ? (
           <Cluster>
             <form action={action} id="join">
