@@ -1264,7 +1264,7 @@ test("S5-12. the discovery routes are exactly the directory, the selection page,
   // jurisdiction chosen when none is asked for; tested in pass 10).
   assert.match(
     directory,
-    /const asked = discoveryQueryOf\(await searchParams\);\n {2}const view = await resolveDirectory\(DISCOVERY_SOURCES, asked, \{\n {4}chooseOnlyJurisdiction: true,\n {2}\}\);\n {2}const query = view\.status === "ready" \? view\.query : asked;/,
+    /const asked = discoveryQueryOf\(await searchParams\);[\s\S]*?const \[view, shell\] = await Promise\.all\(\[\n {4}resolveDirectory\(DISCOVERY_SOURCES, asked, \{\n {6}chooseOnlyJurisdiction: true,\n {4}\}\),\n {4}getShellView\(SUPABASE_SERVER_SESSION_SOURCE\),\n {2}\]\);\n {2}const query = view\.status === "ready" \? view\.query : asked;/,
   );
   // The filter form is a plain first-party GET of the directory's values.
   // DEV-001 pass 6 (Browse.dc.html filter bar): the form moved to its

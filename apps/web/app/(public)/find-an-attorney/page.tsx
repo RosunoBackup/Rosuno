@@ -208,13 +208,26 @@ export default async function FindAnAttorneyPage({
   // when none is asked for (as the home page does); the page then uses the
   // query the directory answered.
   const asked = discoveryQueryOf(await searchParams);
-  const view = await resolveDirectory(DISCOVERY_SOURCES, asked, {
-    chooseOnlyJurisdiction: true,
-  });
+  // The directory and the shell are independent reads: they run together,
+  // and so do the header, the bookmarks and the photos that follow.
+  const [view, shell] = await Promise.all([
+    resolveDirectory(DISCOVERY_SOURCES, asked, {
+      chooseOnlyJurisdiction: true,
+    }),
+    getShellView(SUPABASE_SERVER_SESSION_SOURCE),
+  ]);
   const query = view.status === "ready" ? view.query : asked;
-  const shell = await getShellView(SUPABASE_SERVER_SESSION_SOURCE);
   // DEV-001 pass 15c: a staff member's header offers the staff workspace.
-  const session = await siteSessionFor(shell);
+  const sessionRead = siteSessionFor(shell);
+  const bookmarksRead = view.status === "ready" ? bookmarksFor(shell) : null;
+  const photosRead =
+    view.status === "ready"
+      ? resolvePublicPhotoPaths(
+          ATTORNEY_PHOTO_SOURCES,
+          view.results?.entries.map((entry) => entry.attorneyId) ?? [],
+        )
+      : null;
+  const session = await sessionRead;
   if (view.status !== "ready") {
     await logRequestEvent("warn", "discovery.view_unavailable", {
       route: "/find-an-attorney",
@@ -236,17 +249,14 @@ export default async function FindAnAttorneyPage({
     );
   }
   const results = view.results;
-  const bookmarks = await bookmarksFor(shell);
+  const bookmarks = await bookmarksRead!;
   const jurisdiction =
     view.jurisdictions.find((option) => option.id === query.jurisdictionId) ??
     null;
   const area =
     view.practiceAreas.find((option) => option.id === query.practiceAreaId) ??
     null;
-  const photos = await resolvePublicPhotoPaths(
-    ATTORNEY_PHOTO_SOURCES,
-    results?.entries.map((entry) => entry.attorneyId) ?? [],
-  );
+  const photos = await photosRead!;
   // DEV-001 pass 6: the list's own context (its filters and page), for the
   // chips, the pager and the cards' links.
   const context: DirectoryContext | null =
