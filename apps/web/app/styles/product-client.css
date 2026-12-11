@@ -630,3 +630,32 @@
     justify-content: flex-start;
   }
 }
+
+/* DEV-001 (owner exact-fidelity directive; Room.dc.html): the consultation room is its own full-width page. While a
+   consultation is ready or live the site header, footer and account navigation step aside and the room's slim header
+   leads. */
+.rz.rz-site:has(.rz-room-page) > .app-scroll > .rz-site-header,
+.rz.rz-site:has(.rz-room-page) > .app-scroll > footer,
+.rz.rz-site:has(.rz-room-page) .cx-shell > .cx-nav {
+  display: none;
+}
+.rz.rz-site:has(.rz-room-page) .cx-shell {
+  display: block;
+}
+.rz .rz-room-page {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 24px 48px;
+}
+.rz .rz-room-bar {
+  align-items: center;
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line, #e6e4de);
+  margin-bottom: 20px;
+}
+.rz .rz-room-title {
+  margin: 0;
+}
+.rz .rz-room-private {
+  flex: none;
+}

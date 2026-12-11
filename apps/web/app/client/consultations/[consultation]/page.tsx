@@ -449,11 +449,34 @@ export const metadata: Metadata = {
 // list.
 function ConsultationFrame({
   session,
+  room = null,
   children,
 }: {
   readonly session: ShellView["session"];
+  // DEV-001 (owner exact-fidelity directive; Room.dc.html): while the
+  // consultation is ready or live the page is the dedicated room, not a card
+  // inside the workspace: the site header, footer and navigation step aside
+  // (product-client.css, `.rz-room-page`) and the room's own slim header names
+  // the consultation.
+  readonly room?: { readonly title: string; readonly sub: string } | null;
   readonly children: ReactNode;
 }) {
+  if (room !== null) {
+    return (
+      <SitePage session={session} signOut={signOut}>
+        <div className="rz-room-page">
+          <div className="rz-room-bar row between">
+            <div className="stack l-g2-minw0">
+              <h1 className="h4 rz-room-title">{room.title}</h1>
+              <p className="xs subtle">{room.sub}</p>
+            </div>
+            <span className="pill rz-room-private">Private · not recorded</span>
+          </div>
+          {children}
+        </div>
+      </SitePage>
+    );
+  }
   return (
     <SitePage session={session} signOut={signOut}>
       <ClientAccount area="consultations" heading="Your consultation">
@@ -778,7 +801,20 @@ export default async function ClientConsultationPage({
   // the cancellation is not drawn at all.
   const cancelDrawn = timing === null || timing.request_path === "scheduled";
   return (
-    <ConsultationFrame session={shell.session}>
+    <ConsultationFrame
+      session={shell.session}
+      room={
+        !ended && (record.state === "ready" || record.state === "live")
+          ? {
+              title:
+                attorneyName === null
+                  ? "Your consultation"
+                  : `Consultation with ${attorneyName}`,
+              sub: PATH_LABELS[record.path],
+            }
+          : null
+      }
+    >
       {/* Quick while the room is not yet joinable (the attorney starts it). */}
       <LiveRefresh
         seconds={record.state === "ready" && !view.joinable ? 5 : 10}
