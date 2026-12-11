@@ -115,8 +115,10 @@ export default async function AttorneyProfilePage({
   const profileRead = readProfileForLink(attorney, query.jurisdiction);
   const shell = await getShellView(SUPABASE_SERVER_SESSION_SOURCE);
   // DEV-001 pass 15c: a staff member's header offers the staff workspace.
-  const session = await siteSessionFor(shell);
-  const bookmarks = await bookmarksFor(shell);
+  const [session, bookmarks] = await Promise.all([
+    siteSessionFor(shell),
+    bookmarksFor(shell),
+  ]);
   // DEV-001: factual structured data from the same single profile read the
   // metadata and the screen draw from (production only).
   const read = await profileRead;
