@@ -349,6 +349,9 @@ export function rangeLabelOf(
   until: number,
   compact = false,
 ): string {
+  if (from <= 0 && until >= 1439) {
+    return "All day";
+  }
   const a = shortClock(from);
   const b = shortClock(until);
   if (compact) {
