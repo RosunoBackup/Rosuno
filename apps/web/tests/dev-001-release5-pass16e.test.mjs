@@ -578,36 +578,19 @@ function discovery(overrides = {}) {
 const SCHEDULED = `/find-an-attorney/select?attorney=${ATTORNEY}&jurisdiction=${J_A}&availability=any&page=1&path=scheduled&option=video-30&day=2026-12-01`;
 
 test("P16E-4. after a confirmed sign-in, a booking continuation that names how soon goes on to the request review when the client has exactly one open legal matter: the selection is decided as its page decides it and recorded exactly as its form posts it, and the review keeps the booking choice; anything else keeps the checked destination (the selection page)", async () => {
-  // One open legal matter (a draft is not open): recorded, then the review.
+  // The owner's directive (booking corrections): an existing legal matter is
+  // never attached on its own. The booking makes its own matter; when the
+  // question set cannot be answered from the booking (this harness has none),
+  // the checked destination is kept and nothing is recorded.
   const one = discovery();
   assert.deepEqual(await continuedSignInOf(one.sources, SCHEDULED), {
-    destination: `/client/requests/new?referral=${REFERRAL}&option=video-30&day=2026-12-01`,
-    selection: "created",
+    destination: SCHEDULED,
+    selection: null,
   });
-  assert.deepEqual(one.calls, [
-    ["profile", ATTORNEY, J_A],
-    ["environmentIdentity"],
-    [
-      "createReferral",
-      {
-        intakeId: INTAKE,
-        attorneyId: ATTORNEY,
-        jurisdictionId: J_A,
-        practiceAreaId: null,
-        path: "scheduled",
-        availability: "any",
-        page: 1,
-        refinements: {
-          modality: null,
-          durationMinutes: null,
-          maxPriceMinor: null,
-        },
-      },
-    ],
-  ]);
-  // The open legal matter was checked against the attorney's approved
-  // practice areas in the jurisdiction before anything was recorded.
-  assert.deepEqual(one.state.matterReads, [[ATTORNEY, J_A, [INTAKE]]]);
+  assert.equal(
+    one.calls.some(([name]) => name === "createReferral"),
+    false,
+  );
   // DEV-001 release 6 staging fixes (D-B): an open legal matter the attorney
   // cannot be booked for, or one whose match could not be read, is never
   // attached: the selection page decides, and nothing is recorded.
@@ -662,14 +645,6 @@ test("P16E-4. after a confirmed sign-in, a booking continuation that names how s
   );
   assert.equal(mixedView.matterMatch, "known");
   assert.equal(mixedView.unmatchedIntakes, 1);
-  // Without a booking choice the review has none either.
-  const plain = discovery();
-  const instant = `/find-an-attorney/select?attorney=${ATTORNEY}&jurisdiction=${J_A}&availability=instant&page=2&path=instant`;
-  assert.equal(
-    (await continuedSignInOf(plain.sources, instant)).destination,
-    `/client/requests/new?referral=${REFERRAL}`,
-  );
-  assert.equal(plain.calls.at(-1)[1].path, "instant");
   // Nothing is asked for anything but the canonical selection path that
   // already says how soon.
   for (const destination of [
@@ -768,20 +743,6 @@ test("P16E-4. after a confirmed sign-in, a booking continuation that names how s
       JSON.stringify(overrides),
     );
   }
-  // A selection not recorded keeps the selection page and says why.
-  for (const [given, status] of [
-    [answer("rate_limited"), "rate-limited"],
-    [answer("not_available"), "not-available"],
-    [{ kind: "unreadable" }, "outcome-unknown"],
-    [{ kind: "rejected" }, "unavailable"],
-    [answer("created", "not-a-uuid"), "outcome-unknown"],
-  ]) {
-    const h = discovery({ createAnswer: given });
-    assert.deepEqual(await continuedSignInOf(h.sources, SCHEDULED), {
-      destination: SCHEDULED,
-      selection: status,
-    });
-  }
   // A throwing source never throws out of it.
   const broken = discovery();
   broken.sources.reads = async () => {
@@ -795,7 +756,7 @@ test("P16E-4. after a confirmed sign-in, a booking continuation that names how s
   // cases only, and touches nothing else.
   const module = codeOf(read("src/application/booking-continuation.ts"));
   assert.equal(module.match(/await resolveSelection\(/g).length, 1);
-  assert.equal(module.match(/await createReferral\(/g).length, 1);
+  assert.equal(module.match(/await autoBookingMatter\(/g).length, 1);
   assert.doesNotMatch(
     module,
     /\.rpc\(|\.from\(|createClient|service_role|cookies|headers/,

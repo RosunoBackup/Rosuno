@@ -1123,8 +1123,9 @@ test("D-B. a refused mismatch says nothing was sent and how to go on; the select
   assert.match(page, /Change legal matter/);
   assert.match(page, /reviewSelectionPathOf\(/);
   const continuation = read("src/application/booking-continuation.ts");
-  assert.match(continuation, /matterMatch !== "known"|matterMatch === "known"/);
-  assert.match(continuation, /unmatchedIntakes/);
+  // The booking makes its own matter; an existing one is never attached.
+  assert.match(continuation, /autoBookingMatter\(/);
+  assert.doesNotMatch(continuation, /form\.append\("intake"/);
 });
 
 // --- F5 ----------------------------------------------------------------------
@@ -1921,8 +1922,8 @@ test("BOOKING. a booking creates its legal matter from the booking, only inside 
     continuation,
     /autoBookingMatter\(\s*sources,\s*view\.selection/,
   );
-  // Only when the client has no matter that fits this attorney.
-  assert.match(continuation, /view\.intakes\.length === 0/);
+  // Whatever matters the client already has: none is attached silently.
+  assert.doesNotMatch(continuation, /view\.intakes\.length/);
   // A required answer it cannot take from the booking leaves the form.
   assert.match(matter, /question\.required\)\s*\{\s*return null/);
   assert.match(matter, /form\.description\.required/);

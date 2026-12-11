@@ -363,11 +363,41 @@ export async function autoBookingMatter(
             )
           )?.[0] ?? null)
         : null;
-    const form = await resolveBookingMatterForm(sources.clientIntake, {
+    const prefill = {
       practiceAreaId: selection.practiceAreaId,
       jurisdictionId: selection.jurisdictionId,
       practiceAreaName: area,
-    });
+    };
+    let form = await resolveBookingMatterForm(sources.clientIntake, prefill);
+    if (form.status !== "ready") {
+      return null;
+    }
+    // Resume the client's draft only when it already says what this booking
+    // says (a retry of this same booking); an unrelated draft is left alone
+    // and the booking gets a legal matter of its own.
+    if (form.draft !== null) {
+      const fresh = await resolveBookingMatterForm(sources.clientIntake, {
+        ...prefill,
+        ignoreDraft: true,
+      });
+      if (fresh.status !== "ready") {
+        return null;
+      }
+      const same =
+        JSON.stringify(
+          form.questions.map((q) =>
+            q.kind === "jurisdictions" ? q.values : q.value,
+          ),
+        ) ===
+        JSON.stringify(
+          fresh.questions.map((q) =>
+            q.kind === "jurisdictions" ? q.values : q.value,
+          ),
+        );
+      if (!same) {
+        form = fresh;
+      }
+    }
     if (form.status !== "ready") {
       return null;
     }

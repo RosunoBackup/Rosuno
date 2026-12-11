@@ -2231,6 +2231,9 @@ export async function resolveBookingMatterForm(
     readonly jurisdictionId: string | null;
     // The attorney's own area, used only when the booking named none.
     readonly practiceAreaName?: string | null;
+    // A booking's own legal matter never takes over an unrelated draft the
+    // client left behind: with this set, no earlier draft is resumed.
+    readonly ignoreDraft?: boolean;
   },
 ): Promise<BookingMatterForm> {
   try {
@@ -2256,10 +2259,13 @@ export async function resolveBookingMatterForm(
       return UNAVAILABLE;
     }
     const newestDraft =
-      [...intakes]
-        .filter((intake) => intake.state === "draft")
-        .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))[0] ??
-      null;
+      prefill.ignoreDraft === true
+        ? null
+        : ([...intakes]
+            .filter((intake) => intake.state === "draft")
+            .sort(
+              (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
+            )[0] ?? null);
     const sets = await questionSetsOf(reads);
     const catalogs = await catalogsOf(reads);
     if (sets === null || catalogs === null) {

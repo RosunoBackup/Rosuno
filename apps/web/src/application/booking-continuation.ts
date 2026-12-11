@@ -43,10 +43,8 @@
 
 import { autoBookingMatter } from "./booking-matter.ts";
 import { reviewSelectionPathOf } from "./booking-review.ts";
-import { requestReviewPathFor } from "./consultation-request.ts";
 import {
   bookingChoiceOf,
-  createReferral,
   resolveSelection,
   selectionOf,
   type DiscoverySources,
@@ -58,7 +56,6 @@ import {
   bookingChoiceQuery,
   continuationOf,
   SELECTION_PATH,
-  selectionFields,
   selectionFrom,
   selectionPathWith,
   signInPathFor,
@@ -115,50 +112,20 @@ export async function continuedSignInOf(
     // needs a matching legal matter): only the client's one open legal
     // matter, and only when the database says it is in a practice area the
     // attorney is approved for here; otherwise the Review asks.
-    if (view.status !== "ready" || view.moreIntakes) {
+    if (view.status !== "ready") {
       return unchanged;
     }
     // The owner's directive: no legal-matter questionnaire in a normal
-    // booking. A client with no open matter that fits this attorney gets one
-    // created from what the booking already says, and goes straight on.
-    if (view.matterMatch === "known" && view.intakes.length === 0) {
-      const made = await autoBookingMatter(
-        sources,
-        view.selection,
-        view.choice,
-      );
-      return made === null
-        ? unchanged
-        : Object.freeze({
-            destination: made.destination,
-            selection: "created" as const,
-          });
-    }
-    if (
-      view.matterMatch !== "known" ||
-      view.unmatchedIntakes !== 0 ||
-      view.intakes.length !== 1
-    ) {
-      return unchanged;
-    }
-    // Exactly the selection form's fields: the selection's own values (its
-    // path among them), and the one open legal matter.
-    const form = new FormData();
-    for (const [name, value] of selectionFields(view.selection)) {
-      form.append(name, value);
-    }
-    form.append("intake", view.intakes[0].id);
-    const state = await createReferral(sources, form);
-    if (state.status !== "created") {
-      return Object.freeze({ destination, selection: state.status });
-    }
-    return Object.freeze({
-      destination: [
-        requestReviewPathFor(state.referralId),
-        ...bookingChoiceQuery(view.choice),
-      ].join("&"),
-      selection: state.status,
-    });
+    // booking, and no silent reuse of an unrelated matter: the booking gets a
+    // legal matter of its own, made from what it already says (practice area,
+    // jurisdiction), and goes straight on to the one Review and Send page.
+    const made = await autoBookingMatter(sources, view.selection, view.choice);
+    return made === null
+      ? unchanged
+      : Object.freeze({
+          destination: made.destination,
+          selection: "created" as const,
+        });
   } catch {
     return unchanged;
   }
