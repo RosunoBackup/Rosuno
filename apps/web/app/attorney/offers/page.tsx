@@ -277,7 +277,10 @@ export default async function AttorneyOffersPage() {
         <h2 className="w-h2" id="offer-public-title">
           What clients see
         </h2>
-        <span className="tag">Published</span>
+        {listings.status === "ready" &&
+        listings.listings.some((listing) => isListed(listing)) ? (
+          <span className="tag">Published</span>
+        ) : null}
       </div>
       <WhatClientsSee listings={listings} />
     </section>
