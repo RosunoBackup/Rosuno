@@ -2,7 +2,7 @@
 // (DEV-001; Builder autonomy amendment AUT-1 S2 step 4), at /build-info.
 //
 // GET only: {"commit":"<40 hex>"|null,"source_sha256":"<64 hex>"|null,
-// "source_files":<count>} (200). The commit comes from the build output file
+// "source_files":<count>,"embedded_payment":<boolean>} (200). The commit comes from the build output file
 // the Staging build writes (null when missing or malformed); the source digest
 // is computed once per process from the deployed source files
 // (build-commit.ts). It answers 404 with no body when the configured
@@ -14,6 +14,7 @@ import {
   readBuildCommit,
   readSourceDigest,
 } from "../../src/infrastructure/environment/build-commit.ts";
+import { readStripeApiConfiguration } from "../../src/infrastructure/payments/stripe-provider.ts";
 import { readEnvironmentConfiguration } from "../../src/infrastructure/environment/environment-configuration.ts";
 
 export const dynamic = "force-dynamic";
@@ -36,6 +37,7 @@ export async function GET(): Promise<Response> {
       commit,
       source_sha256: digest.sha256,
       source_files: digest.files,
+      embedded_payment: readStripeApiConfiguration()?.publishableKey != null,
     }),
     {
       status: 200,

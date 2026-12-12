@@ -132,7 +132,7 @@ test("BI-4. the route reads nothing of the request and answers uncacheable", () 
   assert.equal([...route.matchAll(/new Response\(/g)].length, 2);
   assert.match(
     route,
-    /JSON\.stringify\(\{\n      commit,\n      source_sha256: digest\.sha256,\n      source_files: digest\.files,\n    \}\)/,
+    /JSON\.stringify\(\{\n      commit,\n      source_sha256: digest\.sha256,\n      source_files: digest\.files,\n      embedded_payment: readStripeApiConfiguration\(\)\?\.publishableKey != null,\n    \}\)/,
   );
 });
 

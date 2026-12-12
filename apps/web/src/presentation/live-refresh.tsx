@@ -12,7 +12,7 @@
 // nothing and needs no inline script or style.
 
 import { useRouter } from "next/navigation";
-import { useEffect } from "react";
+import { useEffect, useRef, useTransition } from "react";
 
 import { REFRESH_EVENT } from "./timing.ts";
 
@@ -29,6 +29,12 @@ export function LiveRefresh({
   readonly active?: boolean;
 }) {
   const router = useRouter();
+  // DEV-001 assignment 1: a tick never starts a render while the previous one
+  // is still being served, so a slow server is not buried under queued
+  // refreshes (each is a full page render and its database reads).
+  const [isPending, startTransition] = useTransition();
+  const busy = useRef(false);
+  busy.current = isPending;
   // DEV-001 pass 3 (T0-1): a countdown that reached its server deadline asks
   // for one fresh render at once, whether or not the page still waits.
   useEffect(() => {
@@ -49,7 +55,11 @@ export function LiveRefresh({
         document.visibilityState === "visible" &&
         document.querySelector("[data-live-hold]") === null
       ) {
-        router.refresh();
+        if (!busy.current) {
+          startTransition(() => {
+            router.refresh();
+          });
+        }
       }
     };
     const every = Math.max(seconds, LIVE_REFRESH_MIN_SECONDS) * 1000;
@@ -59,6 +69,6 @@ export function LiveRefresh({
       clearInterval(timer);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, [router, seconds, active]);
+  }, [router, seconds, active, startTransition]);
   return null;
 }
