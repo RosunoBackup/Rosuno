@@ -1521,7 +1521,7 @@ test("S6-11. the request routes are exactly the review page, the request page, t
   );
   assert.deepEqual(
     [...review.matchAll(/\bredirect\(([^)]*)\)/g)].map((m) => m[1]),
-    ['"/find-an-attorney"', "view.signInHref"], // DEV-001 (pass 18b)
+    ['"/find-an-attorney"', "view.requestHref", "view.signInHref"], // DEV-001: requested Review opens the Request
   );
   // DEV-001 release 6 (pass 17b) re-pin (decision register row 39): the
   // Review chooses nothing (no choice form, no calendar, no start list); it

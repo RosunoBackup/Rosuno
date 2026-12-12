@@ -629,15 +629,10 @@ export default async function RequestReviewPage({
     );
   }
   if (view.status === "requested") {
-    return (
-      <RequestFrame session={shell.session} title="Already requested">
-        <Text>{ALREADY_REQUESTED}</Text>
-        <AppLink className="btn btn-ink rz-rq-start" href={view.requestHref}>
-          View your request
-        </AppLink>
-        {BACK_TO_ACCOUNT}
-      </RequestFrame>
-    );
+    // DEV-001: the Review is drawn again right after Send (the session
+    // refresh writes cookies); the Request now exists, so its own page,
+    // which holds the payment step, opens instead of a dead end.
+    redirect(view.requestHref);
   }
   if (view.status === "not-requestable") {
     return (
