@@ -1402,3 +1402,76 @@ body:has(.rz-nav-pending, form[data-busy], button[data-busy])::before {
   max-width: 480px;
   height: 6px;
 }
+
+/* DEV-001: the live consultation room fills the window (the design's Room: header, the video stage, one control
+   bar), in the client account and the workspace. The consultation details, attendance and payment sections stay
+   behind it and come back when the person leaves the room. */
+.rz .rz-room:has(.rz-room__stage iframe),
+.rzw .rz-room:has(.rz-room__stage iframe) {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  margin: 0;
+  padding: 10px 16px 12px;
+  gap: 8px;
+  border-radius: 0;
+  background: #0d0f14;
+  box-shadow: none;
+  color: #f3f4f6;
+}
+.rz .rz-room:has(.rz-room__stage iframe) .subtle,
+.rzw .rz-room:has(.rz-room__stage iframe) .subtle,
+.rz .rz-room:has(.rz-room__stage iframe) .rz-room__here,
+.rzw .rz-room:has(.rz-room__stage iframe) .rz-room__here {
+  color: #aeb4c0;
+}
+.rz .rz-room:has(.rz-room__stage iframe) .rz-room__private,
+.rzw .rz-room:has(.rz-room__stage iframe) .rz-room__private {
+  background: #1b1f29;
+  color: #d4d8e0;
+}
+.rz .rz-room:has(.rz-room__stage iframe) .rz-room__timer,
+.rzw .rz-room:has(.rz-room__stage iframe) .rz-room__timer {
+  position: absolute;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+}
+.rz .rz-room:has(.rz-room__stage iframe) .rz-room__stage,
+.rzw .rz-room:has(.rz-room__stage iframe) .rz-room__stage {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+}
+.rz .rz-room:has(.rz-room__stage iframe) .rz-media,
+.rzw .rz-room:has(.rz-room__stage iframe) .rz-media {
+  flex: 1 1 auto;
+  margin: 0;
+  aspect-ratio: auto;
+  display: flex;
+  min-height: 0;
+}
+.rz .rz-room:has(.rz-room__stage iframe) .rz-media__content,
+.rzw .rz-room:has(.rz-room__stage iframe) .rz-media__content {
+  flex: 1 1 auto;
+  aspect-ratio: auto;
+  height: auto;
+  min-height: 0;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.rz .rz-room:has(.rz-room__stage iframe) .rz-media__content > iframe,
+.rzw .rz-room:has(.rz-room__stage iframe) .rz-media__content > iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+.rz .rz-room:has(.rz-room__stage iframe) .rz-room__note,
+.rzw .rz-room:has(.rz-room__stage iframe) .rz-room__note {
+  display: none;
+}
+.rz .rz-room:has(.rz-room__stage iframe) .rz-room__ctl,
+.rzw .rz-room:has(.rz-room__stage iframe) .rz-room__ctl {
+  justify-content: center;
+}
