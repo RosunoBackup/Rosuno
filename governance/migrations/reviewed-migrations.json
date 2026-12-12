@@ -5070,6 +5070,58 @@
       "drift_check": "clean",
       "rollback_plan": "Forward-only: a separately authorized corrective migration may restore the earlier body of request_materials_open (20261229010000), which opens the materials only for an accepted request; no stored record is changed by this one.",
       "depends_on": ["20261231140000_dev_001_talk_now_open_nominal_end"]
+    },
+    {
+      "migration_id": "20261231160000_dev_001_a1_first_offered_start_by_halving",
+      "migration_kind": "product",
+      "sequence": 187,
+      "artifact_path": "supabase/migrations/20261231160000_dev_001_a1_first_offered_start_by_halving.sql",
+      "authority_refs": [
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED",
+        "MVP-BUILD-SPECIFICATION-V1.0-LOCKED",
+        "TECHNICAL-ARCHITECTURE-V0.2-LOCKED",
+        "PHYSICAL-SUPABASE-POSTGRES-V1.0-LOCKED",
+        "DOMAIN-MODEL-V1.4-LOCKED",
+        "RELATIONAL-OBJECT-SPEC-V1.0-LOCKED",
+        "MASTER-BLUEPRINT-V1-LOCKED"
+      ],
+      "work_item_refs": ["WI-P2-DEV-001-ENGINEERING-PROGRAM"],
+      "decision_refs": ["DEC-20261125-DEV-001-ENGINEERING-PROGRAM"],
+      "release_refs": [],
+      "reviewed": false,
+      "reviewed_by": "pending designated human PR review",
+      "reviewed_at": null,
+      "applied_environment": "none",
+      "non_production_validation": true,
+      "drift_check": "clean",
+      "rollback_plan": "Forward-only: a separately authorized corrective migration may restore the earlier body of booking_slot_starts (20261227030000), which asks the response-hours model about every candidate start; the starts it returns and no stored record are changed by this one.",
+      "depends_on": ["20261231150000_dev_001_materials_before_response"]
+    },
+    {
+      "migration_id": "20261231170000_dev_001_a1_account_identity_standing",
+      "migration_kind": "product",
+      "sequence": 188,
+      "artifact_path": "supabase/migrations/20261231170000_dev_001_a1_account_identity_standing.sql",
+      "authority_refs": [
+        "IMPLEMENTATION-MASTER-PLAN-V1.0-LOCKED",
+        "MVP-BUILD-SPECIFICATION-V1.0-LOCKED",
+        "TECHNICAL-ARCHITECTURE-V0.2-LOCKED",
+        "PHYSICAL-SUPABASE-POSTGRES-V1.0-LOCKED",
+        "DOMAIN-MODEL-V1.4-LOCKED",
+        "RELATIONAL-OBJECT-SPEC-V1.0-LOCKED",
+        "MASTER-BLUEPRINT-V1-LOCKED"
+      ],
+      "work_item_refs": ["WI-P2-DEV-001-ENGINEERING-PROGRAM"],
+      "decision_refs": ["DEC-20261125-DEV-001-ENGINEERING-PROGRAM"],
+      "release_refs": [],
+      "reviewed": false,
+      "reviewed_by": "pending designated human PR review",
+      "reviewed_at": null,
+      "applied_environment": "none",
+      "non_production_validation": true,
+      "drift_check": "clean",
+      "rollback_plan": "Forward-only: a separately authorized corrective migration may drop account_identity_standing, which only reads the caller's own rows; the application then reads them table by table as before.",
+      "depends_on": ["20261231160000_dev_001_a1_first_offered_start_by_halving"]
     }
   ]
 }
