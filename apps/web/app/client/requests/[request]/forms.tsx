@@ -9,7 +9,7 @@
 // the server sends the client to the payment provider's hosted page, or
 // answers one fixed message.
 
-import { useActionState, useState } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 
 import { INITIAL_AUTHORIZE_STATE } from "../../../../src/application/client-payments.ts";
 import { INITIAL_WITHDRAW_STATE } from "../../../../src/application/consultation-request.ts";
@@ -121,6 +121,16 @@ export function AuthorizePaymentForm({
     INITIAL_AUTHORIZE_STATE,
   );
   const message = authorizeMessage(state);
+  // DEV-001: the payment form opens at once on arrival (the Review sends
+  // the Request and lands here); one automatic start, then the button
+  // remains for a retry.
+  const formRef = useRef<HTMLFormElement>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current || state.status !== "idle") return;
+    started.current = true;
+    formRef.current?.requestSubmit();
+  }, [state.status]);
   if (state.status === "embedded") {
     return (
       <EmbeddedPayment
@@ -140,7 +150,7 @@ export function AuthorizePaymentForm({
           {message.body}
         </Alert>
       )}
-      <form action={action}>
+      <form action={action} ref={formRef}>
         <input type="hidden" name="request" value={requestId} />
         <Cluster>
           <SubmitButton variant="primary" disabled={pending}>
