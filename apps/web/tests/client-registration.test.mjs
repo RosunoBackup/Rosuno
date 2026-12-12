@@ -4056,7 +4056,7 @@ const RPC_OCCURRENCES = Object.freeze({
   // DEV-001 assignment 1: the one read-only identity function (the client type and the call).
   "src/infrastructure/identity/account-identity-standing.ts": 2,
   // ... and the request read memo that shares its answer within one request.
-  "src/infrastructure/identity/request-read-memo.ts": 1,
+  "src/infrastructure/identity/request-read-memo.ts": 2,
   // The quota decision and (MVP-001 S2) the three job worker calls and the
   // four authentication-abuse decision calls, and (MVP-001 S3 part 2) the
   // one AI suggestion recording call.
@@ -5450,7 +5450,15 @@ test("37. the privileged module stays server-only, and no public signUp or enrol
   for (const file of scope) {
     assert.ok(sources.includes(file), file);
   }
-  const codes = new Map(sources.map((file) => [file, codeOf(read(file))]));
+  // DEV-001 assignment 1: the read memo's list of stable read functions shared
+  // within one render is data, not a call: it is set aside from the scan that
+  // pins each function to its own adapter.
+  const codes = new Map(
+    sources.map((file) => [
+      file,
+      codeOf(read(file)).replace(/const STABLE_RENDER_READS[\s\S]*?\]\);/, ""),
+    ]),
+  );
   // The reviewed Staging access gate design (P2-925, DEV-001): the gate's one
   // removal is exactly the Authorization request header after its check, never a row or an account.
   const GATE = "src/infrastructure/environment/staging-access-gate.ts";
