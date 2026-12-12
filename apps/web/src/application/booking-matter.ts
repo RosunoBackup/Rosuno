@@ -351,7 +351,9 @@ export async function autoBookingMatter(
   sources: DiscoverySources,
   selection: Selection,
   choice: BookingChoice,
-): Promise<Extract<BookingMatterState, { status: "created" }> | null> {
+): Promise<
+  Extract<BookingMatterState, { status: "created" }> | "rate-limited" | null
+> {
   try {
     const area =
       selection.practiceAreaId === null
@@ -447,7 +449,43 @@ export async function autoBookingMatter(
       fd.set("description", form.description.value);
     }
     const state = await submitBookingMatter(sources, fd);
-    return state.status === "created" ? state : null;
+    return state.status === "created"
+      ? state
+      : state.status === "rate-limited"
+        ? "rate-limited"
+        : null;
+  } catch {
+    return null;
+  }
+}
+
+// DEV-001 (consultation completion): a client may start only so many legal
+// matters a day, and every booking made one of its own, so a client who
+// booked often was refused at the next booking and sent to a picker. At that
+// limit, and only then, the booking uses the client's newest open legal
+// matter that the database already lists as matching this attorney, exactly
+// as choosing it in the picker would. It answers null, creating nothing,
+// when there is none or the database refuses the selection.
+export async function reuseBookingMatter(
+  sources: DiscoverySources,
+  selection: Selection,
+  choice: BookingChoice,
+  intakeId: string,
+): Promise<Extract<BookingMatterState, { status: "created" }> | null> {
+  try {
+    const select = new FormData();
+    select.set("intake", intakeId);
+    for (const [name, value] of selectionFields(selection)) {
+      select.set(name, value);
+    }
+    const recorded = await createReferral(sources, select);
+    return recorded.status === "created"
+      ? Object.freeze({
+          status: "created" as const,
+          referralId: recorded.referralId,
+          destination: bookingReviewDestinationOf(recorded.referralId, choice),
+        })
+      : null;
   } catch {
     return null;
   }

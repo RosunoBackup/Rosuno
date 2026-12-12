@@ -23,7 +23,9 @@ test("BC-1. a started Talk Now that is past its nominal end no longer blocks a n
 test("BC-2. the booking makes its own legal matter and never attaches an existing or unrelated one", () => {
   const continuation = read("src/application/booking-continuation.ts");
   assert.match(continuation, /autoBookingMatter\(sources, view\.selection/);
-  assert.doesNotMatch(continuation, /view\.intakes/);
+  // Only at the daily limit on new matters is the newest matching one used.
+  assert.match(continuation, /auto === "rate-limited"/);
+  assert.equal((continuation.match(/view\.intakes/g) ?? []).length, 1);
   const matter = read("src/application/booking-matter.ts");
   assert.match(matter, /ignoreDraft: true/);
   const intake = read("src/application/client-intake.ts");

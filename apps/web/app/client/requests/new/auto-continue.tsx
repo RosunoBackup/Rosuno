@@ -32,11 +32,14 @@ export function AutoContinue({
     started.current = true;
     const key = `rosuno.auto-continue:${here}`;
     try {
-      if (window.sessionStorage.getItem(key) !== null) {
+      // The guard that stops a loop lasts half a minute: a slow or failed
+      // attempt must not block every later try in this tab.
+      const earlier = Number(window.sessionStorage.getItem(key));
+      if (Number.isFinite(earlier) && earlier > Date.now() - 30000) {
         setFailed(true);
         return;
       }
-      window.sessionStorage.setItem(key, "1");
+      window.sessionStorage.setItem(key, String(Date.now()));
     } catch {
       // Storage unavailable: still try once.
     }

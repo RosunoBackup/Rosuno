@@ -41,7 +41,7 @@
 // start as a UTC minute and the listed price shown), rebuilt from checked
 // values only; the Review checks it again and never substitutes another.
 
-import { autoBookingMatter } from "./booking-matter.ts";
+import { autoBookingMatter, reuseBookingMatter } from "./booking-matter.ts";
 import { reviewSelectionPathOf } from "./booking-review.ts";
 import {
   bookingChoiceOf,
@@ -119,7 +119,19 @@ export async function continuedSignInOf(
     // booking, and no silent reuse of an unrelated matter: the booking gets a
     // legal matter of its own, made from what it already says (practice area,
     // jurisdiction), and goes straight on to the one Review and Send page.
-    const made = await autoBookingMatter(sources, view.selection, view.choice);
+    const auto = await autoBookingMatter(sources, view.selection, view.choice);
+    const newest = view.intakes[0];
+    const made =
+      auto === "rate-limited"
+        ? newest === undefined
+          ? null
+          : await reuseBookingMatter(
+              sources,
+              view.selection,
+              view.choice,
+              newest.id,
+            )
+        : auto;
     return made === null
       ? unchanged
       : Object.freeze({
