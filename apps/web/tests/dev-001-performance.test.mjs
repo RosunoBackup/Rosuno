@@ -560,3 +560,42 @@ test("A1-1. the identity standing function is shared per caller, forgotten on a 
   const after = await ask(AUTH);
   assert.deepEqual(await after.json(), { n: 4 });
 });
+
+test("A1-2. in a render only, the caller's stable read functions are asked once per answer and body; a Server Action and every other function ask afresh", async () => {
+  const stable = `${BASE}/rest/v1/rpc/notification_center`;
+  const post = (url, headers = AUTH, body = "{}") => ({
+    url,
+    init: { method: "POST", headers, body },
+  });
+  const render = countingFetch();
+  const memo = createReadMemo(render.fetchFn, "render");
+  const a = post(stable);
+  await memo.fetch(a.url, a.init);
+  await memo.fetch(a.url, a.init);
+  assert.equal(render.calls.length, 1);
+  // Another body, another caller, or another function is asked afresh.
+  const b = post(stable, AUTH, '{"p_segment":"open"}');
+  await memo.fetch(b.url, b.init);
+  const c = post(stable, { ...AUTH, Authorization: "Bearer caller-b" });
+  await memo.fetch(c.url, c.init);
+  const d = post(`${BASE}/rest/v1/rpc/attorney_presence_heartbeat`);
+  await memo.fetch(d.url, d.init);
+  await memo.fetch(d.url, d.init);
+  assert.equal(render.calls.length, 5);
+  // A request that changes rows forgets the answers.
+  await memo.fetch(`${BASE}/rest/v1/users?id=eq.1`, {
+    method: "PATCH",
+    headers: AUTH,
+    body: "{}",
+  });
+  await memo.fetch(a.url, a.init);
+  assert.equal(render.calls.length, 7);
+  // A Server Action never shares them.
+  const action = countingFetch();
+  const strict = createReadMemo(action.fetchFn, "action");
+  await strict.fetch(a.url, a.init);
+  await strict.fetch(a.url, a.init);
+  assert.equal(action.calls.length, 2);
+  assert.equal(readKeyOf(a.url, a.init), null);
+  assert.notEqual(readKeyOf(a.url, a.init, "render"), null);
+});

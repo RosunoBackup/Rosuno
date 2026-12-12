@@ -35,6 +35,23 @@ const IDENTITY_STANDING_PATH = "/rest/v1/rpc/account_identity_standing";
 
 export type ReadMemoMode = "render" | "action";
 
+// DEV-001 assignment 1: in a page render only, the signed-in caller's own
+// read functions that the database declares STABLE (so they cannot write: the
+// layout and the page of one render ask several of them for the same answer).
+// Each is answered from the first answer of the same caller within the render,
+// exactly like the GET reads; a Server Action never shares them.
+const STABLE_RENDER_READS: ReadonlySet<string> = new Set([
+  "notification_center",
+  "notification_unread_count",
+  "client_requests",
+  "client_talk_now_consultation",
+  "client_time_zone",
+  "client_consultations",
+  "client_saved_attorney_keys",
+  "account_authenticator_replacement",
+]);
+const RPC_PREFIX = "/rest/v1/rpc/";
+
 type Snapshot = {
   readonly status: number;
   readonly statusText: string;
@@ -83,6 +100,7 @@ function headerPairsOf(input: RequestInfo | URL, init?: RequestInit): string[] {
 export function readKeyOf(
   input: RequestInfo | URL,
   init?: RequestInit,
+  mode: ReadMemoMode = "action",
 ): string | null {
   if (init?.signal) return null;
   if (typeof Request !== "undefined" && input instanceof Request) {
@@ -101,6 +119,23 @@ export function readKeyOf(
     return [method, url.href, headerPairsOf(input, init).join("\n")].join(
       "\n\n",
     );
+  }
+  if (
+    method === "POST" &&
+    mode === "render" &&
+    path.startsWith(RPC_PREFIX) &&
+    STABLE_RENDER_READS.has(path.slice(RPC_PREFIX.length))
+  ) {
+    const body = init?.body;
+    if (body !== undefined && body !== null && typeof body !== "string") {
+      return null;
+    }
+    return [
+      method,
+      url.href,
+      headerPairsOf(input, init).join("\n"),
+      body ?? "",
+    ].join("\n\n");
   }
   if (method !== "GET") return null;
   if (!(path.startsWith("/rest/v1/") || path === "/auth/v1/user")) return null;
@@ -144,7 +179,7 @@ export function createReadMemo(
   let shared = 0;
   let sent = 0;
   const memoFetch: typeof fetch = async (input, init) => {
-    const key = readKeyOf(input, init);
+    const key = readKeyOf(input, init, mode);
     if (key === null) {
       // Not a shareable read: unless the mode keeps them for this request,
       // every stored answer is forgotten first.
