@@ -5,13 +5,17 @@ of truth. This file is the hosting contract for any Replit app that runs it (P2-
 
 ## Replit's role
 
-Replit is a runtime, preview and deployment target only (DL-ENG-1 R2). Code is written, reviewed and merged on GitHub
-through owner-adopted Packets, designated human approval and required CI. A Replit app:
+Replit is a runtime, preview and deployment target only (DL-ENG-1 R2). Code is written on GitHub; Replit never
+originates code. A Replit app:
 
-- runs a clean checkout of an owner-`main` commit: `git status --porcelain` prints nothing and `git rev-parse HEAD` is
-  that commit;
-- is never edited: no Replit Agent or Assistant changes, no commits, and no pushes to GitHub;
-- updates only by `git pull --ff-only` from owner `main`, followed by a clean-tree check and a republish.
+- runs a clean checkout of an exact commit: `git status --porcelain` prints nothing and `git rev-parse HEAD` is that
+  commit;
+- is never edited: no Replit Agent or Assistant changes to application code, no commits, and no pushes to GitHub;
+- updates only by the owner-authorized exact-commit sync, followed by a clean-tree check and a republish. For
+  owner `main` releases this is `git pull --ff-only`. For Staging (ASW-1, DEV-001) the source is the Builder-fork
+  branch `staging` (`RosunoBackup/Rosuno`) and the sync is exactly: create a backup branch, `git fetch` the commit,
+  `git reset --hard` to it (each with `DANGEROUSLY_ALLOW_GIT=1`), then read back `HEAD`, its tree and
+  `git status --porcelain`. The sync is a deliberate, owner-authorized operation, not application development.
 
 The earlier Replit app "Rosuno" (`83ab90bb-a9ea-4302-bc30-2aeca40eb0f2`) is a historical development workspace. It is
 not canonical, is preserved unchanged, and is never a hosting target.

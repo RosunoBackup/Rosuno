@@ -134,7 +134,7 @@ export function AuthorizePaymentForm({
   if (state.status === "embedded") {
     return (
       <EmbeddedPayment
-        clientSecret={state.clientSecret}
+        handle={state.handle}
         publishableKey={state.publishableKey}
       />
     );

@@ -97,7 +97,7 @@ export type CreateRequestActionState = RequestActionState & {
   readonly destination?: string;
   // DEV-001 (booking correction): the payment form drawn inside the Review.
   readonly embedded?: {
-    readonly clientSecret: string;
+    readonly handle: string;
     readonly publishableKey: string;
   };
 };
@@ -145,7 +145,7 @@ export async function createRequestAction(
       return Object.freeze({
         ...state,
         embedded: Object.freeze({
-          clientSecret: next.clientSecret,
+          handle: next.handle,
           publishableKey: next.publishableKey,
         }),
       });

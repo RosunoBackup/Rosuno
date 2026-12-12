@@ -131,7 +131,7 @@ export function ReviewDesk({
     );
   };
 
-  const credential = (record: (typeof live)[number]) => (
+  const credentialRow = (record: (typeof live)[number]) => (
     <Row
       key={record.id}
       title={record.title}
@@ -261,13 +261,13 @@ export function ReviewDesk({
 
         {licences.length === 0 ? null : (
           <Section title="Bar admissions">
-            <ul className="dk-list">{licences.map(credential)}</ul>
+            <ul className="dk-list">{licences.map(credentialRow)}</ul>
           </Section>
         )}
 
         {policies.length === 0 ? null : (
           <Section title="Insurance">
-            <ul className="dk-list">{policies.map(credential)}</ul>
+            <ul className="dk-list">{policies.map(credentialRow)}</ul>
           </Section>
         )}
 

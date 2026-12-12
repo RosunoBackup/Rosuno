@@ -201,7 +201,7 @@ export type CheckoutView = {
   // The hosted page, only while it is open.
   readonly url: string | null;
   // The embedded form's client secret, only while an embedded one is open.
-  readonly clientSecret?: string | null;
+  readonly handle?: string | null;
 };
 
 export type ProviderPaymentStatus =

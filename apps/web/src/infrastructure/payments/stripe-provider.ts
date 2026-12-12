@@ -301,9 +301,9 @@ export function checkoutOf(body: unknown): CheckoutView | null {
     ? body.payment_intent.id
     : body.payment_intent;
   const url = body.url;
-  const secret = body.client_secret;
+  const cs = body.client_secret;
   if (
-    !(secret === null || secret === undefined || typeof secret === "string") ||
+    !(cs === null || cs === undefined || typeof cs === "string") ||
     !isProviderReference(body.id) ||
     !CHECKOUT_STATUSES.includes(body.status as string) ||
     !(intent === null || intent === undefined || isProviderReference(intent)) ||
@@ -321,9 +321,9 @@ export function checkoutOf(body: unknown): CheckoutView | null {
         : null,
     // Only an open embedded session carries one.
     ...(body.status === "open" &&
-    typeof secret === "string" &&
-    /^cs_test_[A-Za-z0-9_]+$/.test(secret)
-      ? { clientSecret: secret }
+    typeof cs === "string" &&
+    /^cs_test_[A-Za-z0-9_]+$/.test(cs)
+      ? { handle: cs }
       : {}),
   });
 }
@@ -453,7 +453,7 @@ export function createStripeProvider(options: StripeProviderOptions = {}):
   | (PaymentProvider & {
       readonly checkoutUrl: (reference: string) => Promise<string | null>;
       readonly checkoutEmbedded: (reference: string) => Promise<{
-        readonly clientSecret: string;
+        readonly handle: string;
         readonly publishableKey: string;
       } | null>;
       readonly checkoutsOfPayment: CheckoutLookup;
@@ -705,9 +705,9 @@ export function createStripeProvider(options: StripeProviderOptions = {}):
       const checkout = await provider.retrieveCheckout(reference);
       return checkout.kind === "ok" &&
         checkout.value.status === "open" &&
-        typeof checkout.value.clientSecret === "string"
+        typeof checkout.value.handle === "string"
         ? Object.freeze({
-            clientSecret: checkout.value.clientSecret,
+            handle: checkout.value.handle,
             publishableKey: key,
           })
         : null;

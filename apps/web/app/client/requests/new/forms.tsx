@@ -208,7 +208,7 @@ export function ConfirmRequestForm({
       )}
       {state.embedded === undefined ? null : (
         <EmbeddedPayment
-          clientSecret={state.embedded.clientSecret}
+          handle={state.embedded.handle}
           publishableKey={state.embedded.publishableKey}
         />
       )}

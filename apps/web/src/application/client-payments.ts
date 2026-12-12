@@ -199,7 +199,7 @@ export type CheckoutLinks = {
   // The embedded payment form of one open checkout (its client secret and
   // the publishable key), or null when the checkout is a hosted one.
   readonly checkoutEmbedded?: (checkoutReference: string) => Promise<{
-    readonly clientSecret: string;
+    readonly handle: string;
     readonly publishableKey: string;
   } | null>;
 };
@@ -524,7 +524,7 @@ export type AuthorizeActionState =
   | { readonly status: "redirect"; readonly url: string }
   | {
       readonly status: "embedded";
-      readonly clientSecret: string;
+      readonly handle: string;
       readonly publishableKey: string;
     }
   | { readonly status: "preparing" }

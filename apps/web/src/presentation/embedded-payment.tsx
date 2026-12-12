@@ -47,10 +47,10 @@ function loadStripe(): Promise<StripeFactory> {
 }
 
 export function EmbeddedPayment({
-  clientSecret,
+  handle,
   publishableKey,
 }: {
-  readonly clientSecret: string;
+  readonly handle: string;
   readonly publishableKey: string;
 }) {
   const target = useRef<HTMLDivElement | null>(null);
@@ -60,7 +60,7 @@ export function EmbeddedPayment({
     let cancelled = false;
     loadStripe()
       .then((factory) =>
-        factory(publishableKey).initEmbeddedCheckout({ clientSecret }),
+        factory(publishableKey).initEmbeddedCheckout({ clientSecret: handle }),
       )
       .then((checkout) => {
         if (cancelled || target.current === null) {
@@ -79,7 +79,7 @@ export function EmbeddedPayment({
         // Already gone.
       }
     };
-  }, [clientSecret, publishableKey]);
+  }, [handle, publishableKey]);
   return (
     <div className="rz-embedded-pay">
       {failed ? (

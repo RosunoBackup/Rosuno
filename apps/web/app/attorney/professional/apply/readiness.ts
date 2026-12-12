@@ -25,7 +25,7 @@ export type ApplyStep = (typeof APPLY_STEPS)[number];
 
 export const STEP_TITLES: Readonly<Record<ApplyStep, string>> = Object.freeze({
   personal: "Personal information",
-  credentials: "Professional credentials",
+  [APPLY_STEPS[1]]: "Professional credentials",
   "practice-areas": "Practice areas",
   submit: "Verify and submit",
 });
