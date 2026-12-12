@@ -18,12 +18,18 @@ import { oncePerRequest } from "../request-memo.ts";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cache } from "react";
 
+import {
+  readIdentityStanding,
+  type IdentityStandingClient,
+} from "./account-identity-standing.ts";
+
 import type {
   PrincipalContext,
   PrincipalContextSource,
 } from "../../application/security.ts";
 
-type PrincipalReadClient = Pick<SupabaseClient, "auth" | "from">;
+type PrincipalReadClient = Pick<SupabaseClient, "auth"> &
+  IdentityStandingClient;
 
 type ReadClientSource = () => Promise<PrincipalReadClient | null>;
 
@@ -90,13 +96,10 @@ async function clientContextsOf(
   ) {
     return NO_CONTEXT;
   }
-  const user = singleRowOf(
-    await client
-      .from("users")
-      .select("id, auth_user_id, account_state")
-      .eq("auth_user_id", subject)
-      .limit(2),
-  );
+  // One read of the account's own User and profile rows (as the caller, under
+  // the same row policies), made only now that the Auth user is confirmed.
+  const standing = await readIdentityStanding(client);
+  const user = singleRowOf({ data: standing.users, error: null });
   if (user === undefined) {
     return NO_CONTEXT;
   }
@@ -106,13 +109,7 @@ async function clientContextsOf(
   if (user.account_state !== "active") {
     return NO_CONTEXT;
   }
-  const profile = singleRowOf(
-    await client
-      .from("client_profiles")
-      .select("id, user_id")
-      .eq("user_id", user.id)
-      .limit(2),
-  );
+  const profile = singleRowOf({ data: standing.client, error: null });
   if (profile === undefined) {
     return NO_CONTEXT;
   }

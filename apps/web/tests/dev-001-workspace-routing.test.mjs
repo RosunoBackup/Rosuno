@@ -1077,6 +1077,20 @@ function recordingClient(user, tables = {}) {
           return { data: { user }, error: null };
         },
       },
+      // DEV-001 assignment 1: the account's own User and profile rows in one
+      // call (as the caller, keyed by auth.uid() and then by the User row).
+      rpc: async (name, ...args) => {
+        calls.push(["rpc", name, ...args]);
+        return {
+          data: {
+            users: tables.users ?? [],
+            staff: tables.staff_profiles ?? [],
+            attorney: tables.attorney_profiles ?? [],
+            client: tables.client_profiles ?? [],
+          },
+          error: null,
+        };
+      },
       from: (table) => {
         const call = [table];
         calls.push(call);
@@ -1134,32 +1148,11 @@ test("DWR-10. the standing adapter reads the request's own Auth user (with the h
   await reads.staffProfilesOf(USER_ID);
   await reads.attorneyProfilesOf(USER_ID);
   await reads.clientProfilesOf(USER_ID);
+  // The Auth user first, then the one read of the account's own User and
+  // profile rows (the function keys them by auth.uid(), then by the User row).
   assert.deepEqual(recording.calls, [
     ["getUser"],
-    [
-      "users",
-      ["select", "id, auth_user_id, display_name, account_state"],
-      ["eq", "auth_user_id", SUBJECT],
-      ["limit", 2],
-    ],
-    [
-      "staff_profiles",
-      ["select", "id, user_id, staff_state"],
-      ["eq", "user_id", USER_ID],
-      ["limit", 2],
-    ],
-    [
-      "attorney_profiles",
-      ["select", "id, user_id, profile_state"],
-      ["eq", "user_id", USER_ID],
-      ["limit", 2],
-    ],
-    [
-      "client_profiles",
-      ["select", "id, user_id"],
-      ["eq", "user_id", USER_ID],
-      ["limit", 2],
-    ],
+    ["rpc", "account_identity_standing"],
   ]);
   // No metadata, or metadata without the key, is no hint.
   const plain = recordingClient({

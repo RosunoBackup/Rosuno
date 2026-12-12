@@ -4053,6 +4053,10 @@ const CAPABILITY_PREDICATE_RPC =
 const CONFIGURATION_REQUEST_CLIENT =
   "const client: RequestClient | null = await withinDeadline(\n      clientSource,\n      null,\n      deadlineMs,\n    );";
 const RPC_OCCURRENCES = Object.freeze({
+  // DEV-001 assignment 1: the one read-only identity function (the client type and the call).
+  "src/infrastructure/identity/account-identity-standing.ts": 2,
+  // ... and the request read memo that shares its answer within one request.
+  "src/infrastructure/identity/request-read-memo.ts": 1,
   // The quota decision and (MVP-001 S2) the three job worker calls and the
   // four authentication-abuse decision calls, and (MVP-001 S3 part 2) the
   // one AI suggestion recording call.

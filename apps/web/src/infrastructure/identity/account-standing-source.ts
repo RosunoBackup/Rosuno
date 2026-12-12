@@ -23,10 +23,6 @@ import {
 } from "../../application/professional-identity.ts";
 import {
   REGISTRATION_PATH_KEY,
-  STANDING_ATTORNEY_COLUMNS,
-  STANDING_CLIENT_COLUMNS,
-  STANDING_STAFF_COLUMNS,
-  STANDING_USER_COLUMNS,
   type AccountStandingReads,
   type AccountStandingSources,
   type IdentityAccountRead,
@@ -39,6 +35,7 @@ import {
   type RequestClientSource,
 } from "../professional/professional-request-client.ts";
 import { createBoundedProfessionalProvisioning } from "../professional/attorney-professional-adapter.ts";
+import { readIdentityStanding } from "./account-identity-standing.ts";
 import { SUPABASE_SERVER_SESSION_SOURCE } from "./server-session-source.ts";
 
 const UNREADABLE_ACCOUNT: IdentityAccountRead = Object.freeze({
@@ -82,14 +79,33 @@ export function createAccountStandingReads(
         UNREADABLE_ROWS,
         deadlineMs,
       );
-    const own =
-      (table: string, columns: readonly string[], key: string) =>
+    // One read of the account's own User and profile rows (the request
+    // shares the answer with the identity sources), made on first use and
+    // only after the Auth user was read: the routing asks for the User row
+    // only for the account that read named.
+    let standing: ReturnType<typeof readIdentityStanding> | null = null;
+    const standingOnce = () => (standing ??= readIdentityStanding(client));
+    const rowsOf =
+      (
+        pick: (
+          s: Awaited<ReturnType<typeof readIdentityStanding>>,
+        ) => unknown[],
+        key: string,
+        owner: "auth" | "user",
+      ) =>
       (id: string) =>
-        bounded(() =>
-          Promise.resolve(
-            client.from(table).select(columns.join(", ")).eq(key, id).limit(2),
-          ),
-        );
+        bounded(async () => {
+          const found = await standingOnce();
+          const users = found.users as readonly Record<string, unknown>[];
+          // A profile is read only for the User row this standing names.
+          if (owner === "user" && !users.some((row) => row.id === id)) {
+            return { data: null, error: true };
+          }
+          return {
+            data: pick(found).filter((row) => isRecord(row) && row[key] === id),
+            error: null,
+          };
+        });
     return Object.freeze({
       currentAccount: () =>
         withinDeadline(
@@ -112,18 +128,14 @@ export function createAccountStandingReads(
           UNREADABLE_ACCOUNT,
           deadlineMs,
         ),
-      usersOf: own("users", STANDING_USER_COLUMNS, "auth_user_id"),
-      staffProfilesOf: own("staff_profiles", STANDING_STAFF_COLUMNS, "user_id"),
-      attorneyProfilesOf: own(
-        "attorney_profiles",
-        STANDING_ATTORNEY_COLUMNS,
+      usersOf: rowsOf((found) => [...found.users], "auth_user_id", "auth"),
+      staffProfilesOf: rowsOf((found) => [...found.staff], "user_id", "user"),
+      attorneyProfilesOf: rowsOf(
+        (found) => [...found.attorney],
         "user_id",
+        "user",
       ),
-      clientProfilesOf: own(
-        "client_profiles",
-        STANDING_CLIENT_COLUMNS,
-        "user_id",
-      ),
+      clientProfilesOf: rowsOf((found) => [...found.client], "user_id", "user"),
     } satisfies AccountStandingReads);
   };
 }

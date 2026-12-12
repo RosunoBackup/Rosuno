@@ -8,7 +8,9 @@
 // - Only reads: a GET to the data API (/rest/v1/..., which cannot write; the
 //   data API runs every GET in a read-only transaction) and the GET of the
 //   request's own Auth user (/auth/v1/user). Database function calls (POST)
-//   are never shared: each is always asked.
+//   are never shared: each is always asked, except the one read-only,
+//   argument-less account_identity_standing, which replaces the identity
+//   GETs and is shared like them.
 // - Identical means the same method, URL and every header (the caller's
 //   token among them), so one caller's answer never reaches another caller.
 // - A write forgets every stored answer first, so a read made after it in the
@@ -24,6 +26,12 @@
 //   caller, and a request carrying its own abort signal is never shared.
 // - The store lives for one request (React's request cache); outside a
 //   request scope no store is used at all (supabase-server.ts).
+
+// DEV-001 assignment 1: the account's own User and profile rows in one
+// function call (account_identity_standing: security invoker, argument-less,
+// read-only). It is answered from the first answer like the reads it
+// replaces, with the same forgetting rules (a write forgets it).
+const IDENTITY_STANDING_PATH = "/rest/v1/rpc/account_identity_standing";
 
 export type ReadMemoMode = "render" | "action";
 
@@ -85,6 +93,15 @@ export function readKeyOf(
   if (url === null) return null;
   const method = methodOf(input, init);
   const path = url.pathname;
+  if (method === "POST" && path === IDENTITY_STANDING_PATH) {
+    // The one database function shared like a read: the caller's own
+    // identity standing, a read-only, argument-less function.
+    const body = init?.body;
+    if (body !== undefined && body !== null && body !== "{}") return null;
+    return [method, url.href, headerPairsOf(input, init).join("\n")].join(
+      "\n\n",
+    );
+  }
   if (method !== "GET") return null;
   if (!(path.startsWith("/rest/v1/") || path === "/auth/v1/user")) return null;
   if (init?.body !== undefined && init.body !== null) return null;

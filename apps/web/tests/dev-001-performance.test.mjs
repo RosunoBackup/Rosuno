@@ -522,3 +522,41 @@ test("14. the workspace stamp is accepted only as a 32-hex digest; anything else
     null,
   );
 });
+
+// DEV-001 assignment 1: the account's own User and profile rows come from one
+// read-only function, shared within a request like the reads it replaces.
+test("A1-1. the identity standing function is shared per caller, forgotten on a write, and no other function is shared", async () => {
+  const { calls, fetchFn } = countingFetch();
+  const memo = createReadMemo(fetchFn, "render");
+  const standing = `${BASE}/rest/v1/rpc/account_identity_standing`;
+  const ask = (headers, body = "{}") =>
+    memo.fetch(standing, { method: "POST", headers, body });
+  await ask(AUTH);
+  const second = await ask(AUTH);
+  assert.deepEqual(await second.json(), { n: 1 });
+  assert.equal(calls.length, 1);
+  // Another caller never receives this caller's answer.
+  const other = await ask({ ...AUTH, Authorization: "Bearer caller-b" });
+  assert.deepEqual(await other.json(), { n: 2 });
+  // An argument (or any other body) is never shared.
+  assert.equal(
+    readKeyOf(standing, { method: "POST", body: '{"x":1}', headers: AUTH }),
+    null,
+  );
+  assert.equal(
+    readKeyOf(`${BASE}/rest/v1/rpc/other_function`, {
+      method: "POST",
+      body: "{}",
+      headers: AUTH,
+    }),
+    null,
+  );
+  // A write forgets it.
+  await memo.fetch(`${BASE}/rest/v1/users?id=eq.1`, {
+    method: "PATCH",
+    headers: AUTH,
+    body: "{}",
+  });
+  const after = await ask(AUTH);
+  assert.deepEqual(await after.json(), { n: 4 });
+});

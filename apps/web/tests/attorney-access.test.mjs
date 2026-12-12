@@ -198,6 +198,31 @@ function readClient({
         },
       },
       from: query,
+      rpc: async (name, ...args) => {
+        calls.push(["rpc", name, ...args]);
+        const own = await answer(answers.users);
+        const attorney = await answer(answers.attorney_profiles);
+        for (const result of [own, attorney]) {
+          if (result.error !== null) {
+            return { data: null, error: result.error };
+          }
+        }
+        let client = [];
+        try {
+          client = (await answer(answers.client_profiles)).data ?? [];
+        } catch {
+          client = [];
+        }
+        return {
+          data: {
+            users: own.data,
+            staff: [],
+            attorney: attorney.data,
+            client,
+          },
+          error: null,
+        };
+      },
     },
   };
 }
@@ -228,24 +253,13 @@ function workspaceFor(attorney, subject = SUBJECT) {
   };
 }
 
+// DEV-001 assignment 1: the fresh Auth read, then the one read of the
+// account's own User and profile rows (as the caller; keyed by auth.uid()).
+const STANDING_PATH = "/rest/v1/rpc/account_identity_standing";
+
 const EXPECTED_READS = Object.freeze([
   ["getUser"],
-  [
-    "users",
-    [
-      ["select", "id, auth_user_id, account_state"],
-      ["eq", "auth_user_id", SUBJECT],
-      ["limit", 2],
-    ],
-  ],
-  [
-    "attorney_profiles",
-    [
-      ["select", "id, user_id, profile_state"],
-      ["eq", "user_id", USER_ID],
-      ["limit", 2],
-    ],
-  ],
+  ["rpc", "account_identity_standing"],
 ]);
 
 async function assertFixedRejection(promise, name) {
@@ -376,7 +390,11 @@ test("3. another account, an unconfirmed email, a missing or non-active User, no
     const { source } = sourceOver(stand);
     assertExactly(await source.principalOf(SUBJECT), NO_ATTORNEY, name);
     // Reading stops at the definite absence, and only reads were made.
-    assert.deepEqual(stand.calls, EXPECTED_READS.slice(0, reads), name);
+    assert.deepEqual(
+      stand.calls,
+      EXPECTED_READS.slice(0, Math.min(reads, 2)),
+      name,
+    );
     assertExactly(await source.contextsOf(SUBJECT), [], name);
     assert.deepEqual(
       await authorize(sourcesFor(source), { context: "attorney" }),
@@ -486,10 +504,7 @@ test("4. anything unreadable, malformed, multiple, inconsistent, or of an unknow
     );
     // Only reads were made, whatever failed.
     for (const call of stand.calls) {
-      assert.ok(
-        ["getUser", "users", "attorney_profiles"].includes(call[0]),
-        name,
-      );
+      assert.ok(["getUser", "rpc"].includes(call[0]), name);
     }
   }
   // An unconfigured, failing, or malformed read client is unavailable too.
@@ -733,14 +748,9 @@ test("8. reads are keyed only by the trusted subject and the User row it names, 
     await authorize(sourcesFor(source, OTHER), { context: "attorney" }),
     UNAVAILABLE,
   );
-  assert.deepEqual(stand.calls[1], [
-    "users",
-    [
-      ["select", "id, auth_user_id, account_state"],
-      ["eq", "auth_user_id", OTHER],
-      ["limit", 2],
-    ],
-  ]);
+  // The rows come from the one function that reads only through the
+  // caller's own auth.uid(): no subject or User id is sent from here at all.
+  assert.deepEqual(stand.calls[1], ["rpc", "account_identity_standing"]);
   // A reviewer-visible Attorney Profile of another User, returned beside or
   // instead of the subject's own, never lends its state.
   for (const attorneys of [
@@ -766,7 +776,7 @@ test("8. reads are keyed only by the trusted subject and the User row it names, 
       await resolveAttorneyWorkspaceAccess(workspaceFor(crossedSource)),
       WORKSPACE_UNAVAILABLE,
     );
-    assert.deepEqual(crossed.calls[2][1][1], ["eq", "user_id", USER_ID]);
+    assert.deepEqual(crossed.calls[1], ["rpc", "account_identity_standing"]);
   }
 });
 
@@ -978,6 +988,7 @@ test("11. the source module is unprivileged, read-only, attorney-only, and loads
   assert.deepEqual(importsOf(source), [
     "@supabase/supabase-js",
     "react",
+    "./account-identity-standing.ts",
     "../../application/attorney-access.ts",
     "../../application/security.ts",
   ]);
@@ -1002,19 +1013,20 @@ test("11. the source module is unprivileged, read-only, attorney-only, and loads
     code,
     /registration-|client-principal-source|ROSUNO_SUPABASE|service_role|sb_secret_|createClient\b|createServerClient|process\.env|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\brpc\b|admin|\bconsole\b|cookies|headers|getSession|getClaims|user_metadata|app_metadata|\.email\b|\brole\b|searchParams|globalThis|localStorage/,
   );
+  // The User and profile rows come from the one read-only identity function
+  // (account-identity-standing.ts), called only after the Auth read, and
+  // keyed there by the caller's own auth.uid(): this source sends no id.
   assert.deepEqual(
     [...code.matchAll(/\.from\("([a-z_]+)"\)/g)].map((match) => match[1]),
-    ["users", "attorney_profiles"],
+    [],
   );
-  assert.deepEqual(
-    [...code.matchAll(/\.select\("([^"]+)"\)/g)].map((match) => match[1]),
-    ["id, auth_user_id, account_state", "id, user_id, profile_state"],
+  assert.ok(
+    code.indexOf(".getUser()") < code.indexOf("readIdentityStanding(client)"),
   );
-  assert.deepEqual(
-    [...code.matchAll(/\.eq\(([^)]*)\)/g)].map((match) => match[1]),
-    ['"auth_user_id", subject', '"user_id", user.id'],
+  assert.match(
+    codeOf(read("src/infrastructure/identity/account-identity-standing.ts")),
+    /IDENTITY_STANDING_FUNCTION = "account_identity_standing"/,
   );
-  assert.equal(code.match(/\.limit\(2\)/g).length, 2);
   assert.equal(code.match(/\.getUser\(\)/g).length, 1);
   assert.deepEqual(
     [...code.matchAll(/^export (?:const|function) (\w+)/gm)].map(
@@ -1730,7 +1742,11 @@ function syntheticApi({
         status,
         headers: { "content-type": "application/json" },
       });
-    if (failing.includes(url.pathname)) {
+    if (
+      failing.includes(url.pathname) ||
+      (url.pathname === STANDING_PATH &&
+        failing.some((path) => path.startsWith("/rest/v1/")))
+    ) {
       return json(500, { message: DETAIL });
     }
     if (url.pathname === "/auth/v1/user") {
@@ -1754,6 +1770,17 @@ function syntheticApi({
     };
     if (Object.hasOwn(tables, url.pathname)) {
       return json(200, authorized(request) ? tables[url.pathname] : []);
+    }
+    // DEV-001 assignment 1: the same own rows in one function call (security
+    // invoker: the same own-row policies decide what it returns).
+    if (url.pathname === STANDING_PATH) {
+      const own = authorized(request);
+      return json(200, {
+        users: own ? tables["/rest/v1/users"] : [],
+        staff: [],
+        attorney: own ? tables["/rest/v1/attorney_profiles"] : [],
+        client: own ? tables["/rest/v1/client_profiles"] : [],
+      });
     }
     return json(404, { message: "not found" });
   };
@@ -1799,8 +1826,13 @@ function trustedWiring(api, options) {
 function assertReadOnlyAndUnprivileged(api) {
   assert.ok(api.requests.length > 0);
   for (const { method, url, headers } of api.requests) {
-    // Reads only: nothing is created, changed, or removed.
-    assert.equal(method, "GET", url.pathname);
+    // Reads only: nothing is created, changed, or removed. The one function
+    // call is the read-only identity standing.
+    assert.equal(
+      method,
+      url.pathname === STANDING_PATH ? "POST" : "GET",
+      url.pathname,
+    );
     assert.equal(url.origin, PROJECT_URL);
     // Every read carries the request's own session and the publishable key,
     // and nothing privileged.
@@ -1829,22 +1861,7 @@ test("17. through the installed clients, the request's own session reads its own
       ]),
       [
         ["/auth/v1/user", {}],
-        [
-          "/rest/v1/users",
-          {
-            select: "id,auth_user_id,account_state",
-            auth_user_id: `eq.${SUBJECT}`,
-            limit: "2",
-          },
-        ],
-        [
-          "/rest/v1/attorney_profiles",
-          {
-            select: "id,user_id,profile_state",
-            user_id: `eq.${USER_ID}`,
-            limit: "2",
-          },
-        ],
+        [STANDING_PATH, {}],
       ],
       stage,
     );

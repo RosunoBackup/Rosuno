@@ -112,6 +112,28 @@ function readClient({
         },
       },
       from: query,
+      // DEV-001 assignment 1: the account's own User and profile rows in one
+      // call, composed from the same configured answers.
+      rpc: async (name, ...args) => {
+        calls.push(["rpc", name, ...args]);
+        for (const answer of [users, profiles]) {
+          if (answer instanceof Error) {
+            throw answer;
+          }
+          if (answer.error !== null) {
+            return { data: null, error: answer.error };
+          }
+        }
+        return {
+          data: {
+            users: users.data,
+            staff: [],
+            attorney: [],
+            client: profiles.data,
+          },
+          error: null,
+        };
+      },
     },
   };
 }
@@ -141,25 +163,11 @@ test("1. an active User with exactly one Client profile and a fresh, confirmed, 
   const contexts = await source.contextsOf(SUBJECT);
   assert.deepEqual(contexts, ["client"]);
   assert.ok(Object.isFrozen(contexts));
-  // A fresh Auth user read, then the exact-key User and profile reads.
+  // A fresh Auth user read, then the one read of the account's own User and
+  // profile rows (as the caller; the function keys them by auth.uid()).
   assert.deepEqual(stand.calls, [
     ["getUser"],
-    [
-      "users",
-      [
-        ["select", "id, auth_user_id, account_state"],
-        ["eq", "auth_user_id", SUBJECT],
-        ["limit", 2],
-      ],
-    ],
-    [
-      "client_profiles",
-      [
-        ["select", "id, user_id"],
-        ["eq", "user_id", USER_ID],
-        ["limit", 2],
-      ],
-    ],
+    ["rpc", "account_identity_standing"],
   ]);
   // Through the unchanged Security Shell.
   stand.calls.length = 0;
@@ -167,7 +175,7 @@ test("1. an active User with exactly one Client profile and a fresh, confirmed, 
     await authorize(sourcesFor(source), { context: "client" }),
     AUTHORIZED,
   );
-  assert.equal(stand.calls.length, 3);
+  assert.equal(stand.calls.length, 2);
 });
 
 test("2. an anonymous request is refused before the source is asked", async () => {
@@ -451,6 +459,7 @@ test("9. the source module is unprivileged, read-only, and loads the request-sco
     "../request-memo.ts",
     "@supabase/supabase-js",
     "react",
+    "./account-identity-standing.ts",
     "../../application/security.ts",
   ]);
   assert.match(code, /^import \{ cache \} from "react";$/m);
@@ -474,11 +483,31 @@ test("9. the source module is unprivileged, read-only, and loads the request-sco
     code,
     /registration-provisioning|ROSUNO_SUPABASE|service_role|createClient\b|process\.env|\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.rpc\(|admin|\bconsole\b|cookies|headers/,
   );
+  // The User and profile rows come from the one read-only identity function
+  // (account-identity-standing.ts), called only after the Auth read.
   assert.deepEqual(
     [...code.matchAll(/\.from\("([a-z_]+)"\)/g)].map((match) => match[1]),
-    ["users", "client_profiles"],
+    [],
   );
   assert.equal(code.match(/\.getUser\(\)/g).length, 1);
+  assert.ok(
+    code.indexOf(".getUser()") < code.indexOf("readIdentityStanding(client)"),
+  );
+  const standing = codeOf(
+    read("src/infrastructure/identity/account-identity-standing.ts"),
+  );
+  assert.deepEqual(
+    [...standing.matchAll(/\.rpc\(([A-Z_]+)\)/g)].map((match) => match[1]),
+    ["IDENTITY_STANDING_FUNCTION"],
+  );
+  assert.match(
+    standing,
+    /IDENTITY_STANDING_FUNCTION = "account_identity_standing"/,
+  );
+  assert.doesNotMatch(
+    standing,
+    /\.insert\(|\.update\(|\.upsert\(|\.delete\(|\.from\(|service_role|process\.env/,
+  );
   assert.deepEqual(
     [...code.matchAll(/^export (?:const|function) (\w+)/gm)].map(
       (match) => match[1],
@@ -556,6 +585,17 @@ function syntheticApi({ confirmedAt = CONFIRMED_AT, users, profiles } = {}) {
         authorized(request) ? (profiles ?? [clientProfile()]) : [],
       );
     }
+    // DEV-001 assignment 1: the account's own rows in one function call
+    // (security invoker: the same own-row policies decide what it returns).
+    if (url.pathname === "/rest/v1/rpc/account_identity_standing") {
+      const own = authorized(request);
+      return json(200, {
+        users: own ? (users ?? [activeUser()]) : [],
+        staff: [],
+        attorney: [],
+        client: own ? (profiles ?? [clientProfile()]) : [],
+      });
+    }
     return json(404, { message: "not found" });
   };
   const rt = "r";
@@ -592,20 +632,11 @@ test("10. through the installed clients, the request's own session reads its own
     url.pathname,
     Object.fromEntries(url.searchParams),
   ]);
+  // The Auth read first, then the one function call that returns the account's
+  // own rows (it takes no argument: it reads only through auth.uid()).
   assert.deepEqual(sent, [
     ["/auth/v1/user", {}],
-    [
-      "/rest/v1/users",
-      {
-        select: "id,auth_user_id,account_state",
-        auth_user_id: `eq.${SUBJECT}`,
-        limit: "2",
-      },
-    ],
-    [
-      "/rest/v1/client_profiles",
-      { select: "id,user_id", user_id: `eq.${USER_ID}`, limit: "2" },
-    ],
+    ["/rest/v1/rpc/account_identity_standing", {}],
   ]);
   // Every read carries the request's own session and the publishable key,
   // and nothing privileged.

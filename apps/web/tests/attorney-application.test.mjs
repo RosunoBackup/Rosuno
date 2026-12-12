@@ -1187,6 +1187,41 @@ function readClientOver(
         },
       },
       from: query,
+      // DEV-001 assignment 1: the account's own rows in one call, keyed by
+      // the Auth user (auth.uid()) and then by the User rows it names.
+      rpc: async (name, ...args) => {
+        calls.push(["rpc", name, ...args]);
+        await tick();
+        const users = (db.users ?? [])
+          .filter((row) => row.auth_user_id === user.id)
+          .slice(0, 2);
+        const ids = users.map((row) => row.id);
+        const ownOf = (table, fields) =>
+          (db[table] ?? [])
+            .filter((row) => ids.includes(row.user_id))
+            .slice(0, 2)
+            .map((row) => pick(row, fields));
+        return {
+          data: {
+            users: users.map((row) =>
+              pick(row, [
+                "id",
+                "auth_user_id",
+                "display_name",
+                "account_state",
+              ]),
+            ),
+            staff: ownOf("staff_profiles", ["id", "user_id", "staff_state"]),
+            attorney: ownOf("attorney_profiles", [
+              "id",
+              "user_id",
+              "profile_state",
+            ]),
+            client: ownOf("client_profiles", ["id", "user_id"]),
+          },
+          error: null,
+        };
+      },
     },
   };
 }
@@ -1490,6 +1525,31 @@ function syntheticApi({
       };
       db.attorney_profiles.push(row);
       return json(200, [row]);
+    }
+    if (route === "POST /rest/v1/rpc/account_identity_standing") {
+      // DEV-001 assignment 1: security invoker, so the request's own session
+      // reads only its own rows (as the own-row policies below decide).
+      if (!own) {
+        return json(401, { code: "42501", message: "permission denied" });
+      }
+      const mine = db.users
+        .filter((row) => row.auth_user_id === SUBJECT)
+        .slice(0, 2);
+      const ids = mine.map((row) => row.id);
+      return json(200, {
+        users: mine.map((row) =>
+          pick(row, ["id", "auth_user_id", "display_name", "account_state"]),
+        ),
+        staff: [],
+        attorney: db.attorney_profiles
+          .filter((row) => ids.includes(row.user_id))
+          .slice(0, 2)
+          .map((row) => pick(row, ["id", "user_id", "profile_state"])),
+        client: db.client_profiles
+          .filter((row) => ids.includes(row.user_id))
+          .slice(0, 2)
+          .map((row) => pick(row, ["id", "user_id"])),
+      });
     }
     const table = url.pathname.replace(/^\/rest\/v1\//, "");
     if (!["users", "attorney_profiles"].includes(table)) {
